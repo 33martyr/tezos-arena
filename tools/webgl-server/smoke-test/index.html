@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TEZOS ARENA — Milestone 1 WebGL2 &amp; Gamepad Diagnostics</title>
+  <style>
+    :root {
+      --bg: #0b0e17;
+      --panel: #13192b;
+      --border: #25304d;
+      --text: #e8eefc;
+      --muted: #8b98b8;
+      --cyan: #22d3ee;
+      --purple: #a855f7;
+      --amber: #f59e0b;
+      --green: #22c55e;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #171f38 0%, var(--bg) 60%);
+      color: var(--text);
+      padding: 20px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 1.4rem; letter-spacing: 0.06em; }
+    .badge {
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--purple);
+      color: var(--cyan);
+      background: rgba(168, 85, 247, 0.14);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1rem;
+      color: var(--cyan);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    canvas {
+      width: 100%;
+      height: 220px;
+      border-radius: 8px;
+      background: #060911;
+      border: 1px solid var(--border);
+      display: block;
+      cursor: crosshair;
+    }
+    .kv {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 6px 10px;
+      font-size: 0.88rem;
+      margin-top: 10px;
+    }
+    .kv .k { color: var(--muted); }
+    .ok { color: var(--green); font-weight: 600; }
+    .warn { color: var(--amber); font-weight: 600; }
+    .fail { color: var(--red); font-weight: 600; }
+    .sticks {
+      display: flex;
+      gap: 20px;
+      justify-content: center;
+      margin: 12px 0;
+    }
+    .stick-wrap { text-align: center; font-size: 0.8rem; color: var(--muted); }
+    .stick {
+      position: relative;
+      width: 100px;
+      height: 100px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      background: #090d18;
+      margin-bottom: 6px;
+    }
+    .stick-dz {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 1px dashed rgba(34, 211, 238, 0.4);
+    }
+    .stick-dot {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--cyan);
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 8px var(--cyan);
+    }
+    .buttons-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .btn-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: #0d1220;
+      border: 1px solid var(--border);
+      font-size: 0.82rem;
+    }
+    .btn-row.active {
+      border-color: var(--cyan);
+      background: rgba(34, 211, 238, 0.16);
+      color: #fff;
+    }
+    .log {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.78rem;
+      background: #080b13;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      height: 120px;
+      overflow-y: auto;
+      color: #b7c4e0;
+      margin-top: 10px;
+    }
+    label.slider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>TEZOS ARENA — Browser WebGL2 &amp; Controller Harness</h1>
+      <div style="color:var(--muted);font-size:0.85rem;margin-top:4px;">
+        Milestone 1 pre-Unity diagnostics: verifies WebGL 2.0, 60 FPS loop, Brotli WASM streaming, Pointer Lock, and DualShock/Xbox Gamepad API.
+      </div>
+    </div>
+    <span class="badge">Milestone 1 Harness</span>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>1. WebGL 2.0 &amp; Pointer Lock Test</h2>
+      <canvas id="glCanvas" width="640" height="360" title="Click canvas to test Pointer Lock (Esc to release)"></canvas>
+      <div class="kv">
+        <div class="k">WebGL 2.0</div><div id="webglStatus">Checking...</div>
+        <div class="k">GPU Renderer</div><div id="gpuRenderer">-</div>
+        <div class="k">FPS / Frame Time</div><div id="fpsReadout">-</div>
+        <div class="k">Brotli WASM Test</div><div id="wasmStatus">Running...</div>
+        <div class="k">Pointer Lock</div><div id="ptrStatus" class="warn">Click canvas to lock mouse (Esc to release)</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2. Gamepad API (DualShock / Xbox)</h2>
+      <div id="padStatus" class="warn">Press any button on your controller to unlock browser Gamepad API...</div>
+
+      <label class="slider">
+        Stick Dead Zone: <strong id="dzVal" style="color:var(--text);">0.12</strong>
+        <input id="dzSlider" type="range" min="0" max="0.35" step="0.01" value="0.12" />
+      </label>
+
+      <div class="sticks">
+        <div class="stick-wrap">
+          <div class="stick"><div id="dzL" class="stick-dz"></div><div id="dotL" class="stick-dot"></div></div>
+          <div id="txtL">L: 0.00, 0.00</div>
+        </div>
+        <div class="stick-wrap">
+          <div class="stick"><div id="dzR" class="stick-dz"></div><div id="dotR" class="stick-dot"></div></div>
+          <div id="txtR">R: 0.00, 0.00</div>
+        </div>
+      </div>
+
+      <div class="buttons-grid" id="btnGrid"></div>
+      <div class="log" id="eventLog"></div>
+    </section>
+  </div>
+
+  <script type="module">
+    const logEl = document.getElementById("eventLog");
+    function addLog(msg) {
+      const ts = new Date().toLocaleTimeString();
+      logEl.textContent = `[${ts}] ${msg}\n` + logEl.textContent;
+    }
+
+    // 1. Brotli + Streaming WebAssembly verification
+    const wasmEl = document.getElementById("wasmStatus");
+    (async () => {
+      try {
+        const resp = await fetch("/__selftest/hello.wasm.br");
+        const ct = resp.headers.get("content-type");
+        const ce = resp.headers.get("content-encoding");
+        await WebAssembly.instantiateStreaming(resp);
+        wasmEl.className = "ok";
+        wasmEl.textContent = `PASS (Content-Type: ${ct}, Encoding: ${ce || "decoded by browser"})`;
+        addLog("Brotli streaming WebAssembly self-test PASSED.");
+      } catch (err) {
+        wasmEl.className = "fail";
+        wasmEl.textContent = `FAIL: ${err.message}`;
+        addLog(`Brotli WASM self-test FAILED: ${err.message}`);
+      }
+    })();
+
+    // 2. WebGL 2.0 3D spinning cube + FPS meter + Pointer Lock
+    const canvas = document.getElementById("glCanvas");
+    const gl = canvas.getContext("webgl2", { antialias: true });
+    const webglEl = document.getElementById("webglStatus");
+    const gpuEl = document.getElementById("gpuRenderer");
+    const fpsEl = document.getElementById("fpsReadout");
+    const ptrEl = document.getElementById("ptrStatus");
+
+    let yaw = 0.5;
+    let pitch = 0.35;
+
+    canvas.addEventListener("click", () => {
+      if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+        canvas.requestPointerLock();
+      }
+    });
+    document.addEventListener("pointerlockchange", () => {
+      if (document.pointerLockElement === canvas) {
+        ptrEl.className = "ok";
+        ptrEl.textContent = "LOCKED (move mouse to orbit preview cube; Esc to release)";
+        addLog("Pointer Lock acquired.");
+      } else {
+        ptrEl.className = "warn";
+        ptrEl.textContent = "Unlocked (click canvas to test Free Camera mouse lock)";
+        addLog("Pointer Lock released.");
+      }
+    });
+    document.addEventListener("mousemove", (e) => {
+      if (document.pointerLockElement === canvas) {
+        yaw += e.movementX * 0.006;
+        pitch = Math.max(-1.2, Math.min(1.2, pitch + e.movementY * 0.006));
+      }
+    });
+
+    let prog = null;
+    let vao = null;
+    let uAngleLoc = null;
+
+    if (!gl) {
+      webglEl.className = "fail";
+      webglEl.textContent = "UNSUPPORTED";
+    } else {
+      webglEl.className = "ok";
+      webglEl.textContent = `ACTIVE (${gl.getParameter(gl.VERSION)})`;
+      const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+      gpuEl.textContent = dbg
+        ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)
+        : gl.getParameter(gl.RENDERER);
+
+      const vsSrc = `#version 300 es
+        in vec3 aPos;
+        in vec3 aCol;
+        uniform vec2 uAngles;
+        out vec3 vCol;
+        void main() {
+          float cy = cos(uAngles.x), sy = sin(uAngles.x);
+          float cp = cos(uAngles.y), sp = sin(uAngles.y);
+          vec3 p = vec3(cy * aPos.x + sy * aPos.z, aPos.y, -sy * aPos.x + cy * aPos.z);
+          p = vec3(p.x, cp * p.y - sp * p.z, sp * p.y + cp * p.z);
+          p.z -= 3.2;
+          float aspect = 640.0 / 360.0;
+          gl_Position = vec4(p.x / (aspect * 0.6), p.y / 0.6, -p.z * 0.1, -p.z);
+          vCol = aCol;
+        }`;
+      const fsSrc = `#version 300 es
+        precision mediump float;
+        in vec3 vCol;
+        out vec4 outColor;
+        void main() { outColor = vec4(vCol, 1.0); }`;
+
+      const compile = (type, src) => {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        return sh;
+      };
+      prog = gl.createProgram();
+      gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
+      gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSrc));
+      gl.linkProgram(prog);
+      uAngleLoc = gl.getUniformLocation(prog, "uAngles");
+
+      // Stylized hero palette cube (copper-orange, cyan, purple)
+      const verts = new Float32Array([
+        // Front (cyan)
+        -0.7,-0.7, 0.7, 0.13,0.83,0.93,  0.7,-0.7, 0.7, 0.13,0.83,0.93,  0.7, 0.7, 0.7, 0.13,0.83,0.93,
+        -0.7,-0.7, 0.7, 0.13,0.83,0.93,  0.7, 0.7, 0.7, 0.13,0.83,0.93, -0.7, 0.7, 0.7, 0.13,0.83,0.93,
+        // Back (purple)
+        -0.7,-0.7,-0.7, 0.66,0.33,0.97, -0.7, 0.7,-0.7, 0.66,0.33,0.97,  0.7, 0.7,-0.7, 0.66,0.33,0.97,
+        -0.7,-0.7,-0.7, 0.66,0.33,0.97,  0.7, 0.7,-0.7, 0.66,0.33,0.97,  0.7,-0.7,-0.7, 0.66,0.33,0.97,
+        // Top (amber)
+        -0.7, 0.7,-0.7, 0.96,0.62,0.04, -0.7, 0.7, 0.7, 0.96,0.62,0.04,  0.7, 0.7, 0.7, 0.96,0.62,0.04,
+        -0.7, 0.7,-0.7, 0.96,0.62,0.04,  0.7, 0.7, 0.7, 0.96,0.62,0.04,  0.7, 0.7,-0.7, 0.96,0.62,0.04,
+        // Bottom (copper)
+        -0.7,-0.7,-0.7, 0.80,0.40,0.18,  0.7,-0.7,-0.7, 0.80,0.40,0.18,  0.7,-0.7, 0.7, 0.80,0.40,0.18,
+        -0.7,-0.7,-0.7, 0.80,0.40,0.18,  0.7,-0.7, 0.7, 0.80,0.40,0.18, -0.7,-0.7, 0.7, 0.80,0.40,0.18,
+        // Right (violet)
+         0.7,-0.7,-0.7, 0.50,0.28,0.86,  0.7, 0.7,-0.7, 0.50,0.28,0.86,  0.7, 0.7, 0.7, 0.50,0.28,0.86,
+         0.7,-0.7,-0.7, 0.50,0.28,0.86,  0.7, 0.7, 0.7, 0.50,0.28,0.86,  0.7,-0.7, 0.7, 0.50,0.28,0.86,
+        // Left (orange-copper)
+        -0.7,-0.7,-0.7, 0.90,0.48,0.20, -0.7,-0.7, 0.7, 0.90,0.48,0.20, -0.7, 0.7, 0.7, 0.90,0.48,0.20,
+        -0.7,-0.7,-0.7, 0.90,0.48,0.20, -0.7, 0.7, 0.7, 0.90,0.48,0.20, -0.7, 0.7,-0.7, 0.90,0.48,0.20,
+      ]);
+      vao = gl.createVertexArray();
+      gl.bindVertexArray(vao);
+      const buf = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+      const pLoc = gl.getAttribLocation(prog, "aPos");
+      const cLoc = gl.getAttribLocation(prog, "aCol");
+      gl.enableVertexAttribArray(pLoc);
+      gl.vertexAttribPointer(pLoc, 3, gl.FLOAT, false, 24, 0);
+      gl.enableVertexAttribArray(cLoc);
+      gl.vertexAttribPointer(cLoc, 3, gl.FLOAT, false, 24, 12);
+      gl.enable(gl.DEPTH_TEST);
+    }
+
+    // 3. Gamepad mapping matching TEZOS ARENA controls (W3C Standard Gamepad layout)
+    const ACTIONS = [
+      { idx: 0, label: "Jump (A / Cross)" },
+      { idx: 1, label: "Dodge (B / Circle)" },
+      { idx: 2, label: "Melee / Wrench (X / Square)" },
+      { idx: 3, label: "Boss Lock-On (Y / Triangle)" },
+      { idx: 5, label: "Special Weapon (RB / R1)" },
+      { idx: 6, label: "Aim OTS (LT / L2)" },
+      { idx: 7, label: "Shoot (RT / R2)" },
+      { idx: 9, label: "Pause (Start / Options)" },
+    ];
+    const btnGrid = document.getElementById("btnGrid");
+    const btnEls = new Map();
+    for (const a of ACTIONS) {
+      const row = document.createElement("div");
+      row.className = "btn-row";
+      row.innerHTML = `<span>${a.label}</span><span>0.00</span>`;
+      btnGrid.appendChild(row);
+      btnEls.set(a.idx, row);
+    }
+
+    const padStatus = document.getElementById("padStatus");
+    const dzSlider = document.getElementById("dzSlider");
+    const dzVal = document.getElementById("dzVal");
+    const dzL = document.getElementById("dzL");
+    const dzR = document.getElementById("dzR");
+    const dotL = document.getElementById("dotL");
+    const dotR = document.getElementById("dotR");
+    const txtL = document.getElementById("txtL");
+    const txtR = document.getElementById("txtR");
+
+    function updateDeadZoneVisual() {
+      const dz = Number(dzSlider.value);
+      dzVal.textContent = dz.toFixed(2);
+      const px = `${Math.round(dz * 100)}px`;
+      dzL.style.width = dzL.style.height = px;
+      dzR.style.width = dzR.style.height = px;
+    }
+    dzSlider.addEventListener("input", updateDeadZoneVisual);
+    updateDeadZoneVisual();
+
+    window.addEventListener("gamepadconnected", (e) => {
+      addLog(`CONNECTED [${e.gamepad.index}]: ${e.gamepad.id} (mapping=${e.gamepad.mapping || "non-standard"})`);
+    });
+    window.addEventListener("gamepaddisconnected", (e) => {
+      addLog(`DISCONNECTED [${e.gamepad.index}]: ${e.gamepad.id}`);
+    });
+
+    function applyDeadZone(v, dz) {
+      if (Math.abs(v) < dz) return 0;
+      return Math.sign(v) * ((Math.abs(v) - dz) / (1 - dz));
+    }
+
+    let lastTime = performance.now();
+    let frameCount = 0;
+    let fpsAccum = 0;
+
+    function tick(now) {
+      const dt = Math.min(0.1, (now - lastTime) / 1000);
+      lastTime = now;
+      frameCount++;
+      fpsAccum += dt;
+      if (fpsAccum >= 0.5) {
+        const fps = frameCount / fpsAccum;
+        const ms = (fpsAccum / frameCount) * 1000;
+        fpsEl.className = fps >= 55 ? "ok" : "warn";
+        fpsEl.textContent = `${fps.toFixed(1)} FPS (${ms.toFixed(2)} ms/frame)`;
+        frameCount = 0;
+        fpsAccum = 0;
+      }
+
+      // Poll connected gamepads
+      const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter(Boolean) : [];
+      const pad = pads[0] || null;
+      const dz = Number(dzSlider.value);
+
+      if (pad) {
+        padStatus.className = "ok";
+        padStatus.textContent = `ACTIVE: ${pad.id} (mapping: ${pad.mapping || "non-standard"}, axes: ${pad.axes.length}, buttons: ${pad.buttons.length})`;
+        const lx = applyDeadZone(pad.axes[0] || 0, dz);
+        const ly = applyDeadZone(pad.axes[1] || 0, dz);
+        const rx = applyDeadZone(pad.axes[2] || 0, dz);
+        const ry = applyDeadZone(pad.axes[3] || 0, dz);
+
+        dotL.style.left = `${50 + lx * 42}%`;
+        dotL.style.top = `${50 + ly * 42}%`;
+        dotR.style.left = `${50 + rx * 42}%`;
+        dotR.style.top = `${50 + ry * 42}%`;
+        txtL.textContent = `L: ${lx.toFixed(2)}, ${ly.toFixed(2)}`;
+        txtR.textContent = `R: ${rx.toFixed(2)}, ${ry.toFixed(2)}`;
+
+        // Right stick rotates WebGL preview cube!
+        yaw += rx * dt * 2.5;
+        pitch = Math.max(-1.2, Math.min(1.2, pitch + ry * dt * 2.0));
+
+        for (const a of ACTIONS) {
+          const b = pad.buttons[a.idx];
+          const el = btnEls.get(a.idx);
+          const val = b ? b.value : 0;
+          const pressed = Boolean(b && (b.pressed || val > 0.15));
+          el.classList.toggle("active", pressed);
+          el.lastElementChild.textContent = val.toFixed(2);
+        }
+      } else {
+        padStatus.className = "warn";
+        padStatus.textContent = "Waiting — press any button on your DualShock / Xbox controller...";
+        yaw += dt * 0.6;
+      }
+
+      if (gl && prog) {
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.clearColor(0.03, 0.05, 0.09, 1.0);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.useProgram(prog);
+        gl.bindVertexArray(vao);
+        gl.uniform2f(uAngleLoc, yaw, pitch);
+        gl.drawArrays(gl.TRIANGLES, 0, 36);
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    addLog("Harness ready. Waiting for controller input or canvas click.");
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

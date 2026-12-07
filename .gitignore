@@ -1,0 +1,71 @@
+# ==============================================================================
+# TEZOS ARENA — Root .gitignore (Unity 6 + Web + Backend + Art + OS)
+# ==============================================================================
+
+# --- Unity Generated Folders ---
+unity/[Ll]ibrary/
+unity/[Tt]emp/
+unity/[Oo]bj/
+unity/[Bb]uild/
+unity/[Bb]uilds/
+unity/[Ll]ogs/
+unity/[Uu]ser[Ss]ettings/
+unity/[Mm]emoryCaptures/
+unity/[Rr]ecordings/
+unity/Assets/AssetStoreTools*
+unity/Assets/AddressableAssetsData/*/*.bin*
+unity/Assets/StreamingAssets/aa.meta
+unity/Assets/StreamingAssets/aa/*
+
+# --- Unity Auto-generated IDE / C# Project Files ---
+unity/*.csproj
+unity/*.unityproj
+unity/*.sln
+unity/*.suo
+unity/*.tmp
+unity/*.user
+unity/*.userprefs
+unity/*.pidb
+unity/*.booproj
+unity/*.svd
+unity/*.pdb
+unity/*.mdb
+unity/*.opendb
+unity/*.VC.db
+unity/*.pidb.meta
+unity/*.pdb.meta
+unity/*.mdb.meta
+unity/sysinfo.txt
+unity/*.apk
+unity/*.aab
+unity/*.unitypackage
+unity/*.app
+unity/crashlytics-build.properties
+unity/.vs/
+unity/.vscode/
+
+# --- Web (React + TypeScript + Vite) & Backend (Cloudflare Workers) ---
+node_modules/
+web/dist/
+web/public/game/
+backend/.wrangler/
+backend/dist/
+.dev.vars
+.env
+.env.local
+.env.*.local
+*.tsbuildinfo
+
+# --- Blender / Art Temporary Files ---
+*.blend1
+*.blend2
+*.bak
+
+# --- OS & Editor Noise ---
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.swp
+*.swo
+*~

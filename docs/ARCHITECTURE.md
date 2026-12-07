@@ -6,9 +6,9 @@ This document records the core architectural decisions, constraints, and trade-o
 
 ## 1. Engine & Render Pipeline
 
-- **Engine:** **Unity 6.3 LTS (`6000.3.x`)**
-  - *Why 6.3 LTS over 6.0 LTS:* Unity 6.0 LTS standard support ended in October 2026; Unity 6.3 LTS is actively supported through December 2027 with Render Graph URP stability and WebGL-friendly post-processing (e.g., Kawase / Dual-filter Bloom).
-- **Build Target:** **WebGL 2.0** + **WebAssembly 2023** (SIMD, bulk memory, native exceptions).
+- **Engine:** **Unity 6.6 (`6000.6.12f1`)** *(installed and verified)*
+  - *Web Capabilities:* Ships with **WebGL 2.0** (default for maximum Chrome/Firefox reach), **WebAssembly 2023** (`PlayerSettings.WebGL.wasm2023 = true`), production-ready **WebGPU** (optional future upgrade with WebGL 2 automatic fallback), and **Progressive Asset Loading** (per-scene data splitting to help stay well below Cloudflare Pages' 25 MiB per-file ceiling).
+- **Build Target:** **WebGL 2.0** + **WebAssembly 2023** (SIMD, bulk memory, native exceptions), Brotli compression (`WebGL.wasm.br` = `7.97 MiB`, `WebGL.data.br` = `3.20 MiB` on Milestone 1 smoke build).
 - **Render Pipeline:** **Universal Render Pipeline (URP)** tuned specifically for stylized 60 FPS desktop browser gameplay:
   - SRP Batcher enabled; GPU instancing for repeated props/barrels/foliage.
   - Stylized toon/PBR-lite shaders avoiding expensive screen-space reflections, volumetric fog, or heavy real-time multi-light shadows.

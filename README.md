@@ -8,8 +8,9 @@ A browser-native **third-person 3D sci-fi action-adventure & boss-fighting game*
 
 ## Current Status
 
-- **Active Milestone:** Milestone 1 — Project Foundation *(in progress)*
-- **Engine Target:** Unity 6.3 LTS (`6000.3.x`) + Universal Render Pipeline (URP) + WebGL 2.0 / WebAssembly 2023
+- **Active Milestone:** Milestone 1 — Project Foundation *(Unity WebGL smoke build exported & verified in Chromium; awaiting hands-on DualShock 4 verification in Chrome & Firefox)*
+- **Engine Version:** Unity 6.6 (`6000.6.12f1`) + Universal Render Pipeline (URP `17.6.0`) + Unity Input System (`1.20.0`) + WebGL 2.0 / WebAssembly 2023
+- **Latest Verified Build Size:** `11.26 MiB` total — largest file `Build/WebGL.wasm.br` at **`7.97 MiB` / `25.00 MiB`** Cloudflare Pages limit (PASS)
 - **Perspective & Camera:** Third-person action with **Free Camera**, **Locked / Auto-Follow Camera**, **Over-the-Shoulder Aim (`LT / L2`)**, and dedicated **Boss Lock-On (`Y / Triangle`)**
 - **First Playable Objective:** Original alien mechanic hero running, jumping, double-jumping, dodging, and rotating the camera in a 3D browser test arena at 60 FPS with full DualShock/Xbox + Keyboard/Mouse support.
 

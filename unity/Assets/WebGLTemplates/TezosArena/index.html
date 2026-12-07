@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+    <title>{{{ PRODUCT_NAME }}}</title>
+    <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #090d16;
+        color: #e8eefc;
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      }
+      #unity-fullscreen-container {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at center, #141c32 0%, #070a12 75%);
+      }
+      #unity-canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        outline: none;
+        background: #070a12;
+      }
+      #unity-loading-container {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background: rgba(7, 10, 18, 0.94);
+        z-index: 10;
+      }
+      .loading-title {
+        font-size: 1.5rem;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        color: #22d3ee;
+      }
+      .loading-sub {
+        font-size: 0.9rem;
+        color: #94a3b8;
+      }
+      .progress-track {
+        width: min(380px, 80vw);
+        height: 10px;
+        border-radius: 999px;
+        background: #1e293b;
+        border: 1px solid #334155;
+        overflow: hidden;
+      }
+      #unity-progress-bar-full {
+        width: 0%;
+        height: 100%;
+        background: linear-gradient(90deg, #a855f7, #22d3ee);
+        transition: width 0.12s ease-out;
+      }
+      #unity-fullscreen-button {
+        position: absolute;
+        right: 14px;
+        bottom: 14px;
+        z-index: 5;
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid #334155;
+        background: rgba(15, 23, 42, 0.82);
+        color: #e2e8f0;
+        font-size: 0.82rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      #unity-fullscreen-button:hover {
+        border-color: #22d3ee;
+        color: #22d3ee;
+      }
+      #unity-warning {
+        position: absolute;
+        top: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 20;
+        max-width: 80vw;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="unity-fullscreen-container">
+      <canvas id="unity-canvas" tabindex="0"></canvas>
+      <div id="unity-loading-container">
+        <div class="loading-title">{{{ PRODUCT_NAME }}}</div>
+        <div class="progress-track">
+          <div id="unity-progress-bar-full"></div>
+        </div>
+        <div id="loading-pct" class="loading-sub">Loading WebGL runtime...</div>
+      </div>
+      <div id="unity-warning"></div>
+      <button id="unity-fullscreen-button" type="button">Fullscreen</button>
+    </div>
+
+    <script>
+      const canvas = document.querySelector("#unity-canvas");
+      const loadingContainer = document.querySelector("#unity-loading-container");
+      const progressBarFull = document.querySelector("#unity-progress-bar-full");
+      const loadingPct = document.querySelector("#loading-pct");
+      const warningBanner = document.querySelector("#unity-warning");
+
+      function unityShowBanner(msg, type) {
+        const div = document.createElement("div");
+        div.textContent = msg;
+        div.style.padding = "10px 14px";
+        div.style.marginBottom = "6px";
+        div.style.borderRadius = "8px";
+        div.style.fontSize = "0.85rem";
+        div.style.background = type === "error" ? "#b91c1c" : "#b45309";
+        warningBanner.appendChild(div);
+        if (type !== "error") {
+          setTimeout(() => div.remove(), 5000);
+        }
+      }
+
+      const buildUrl = "Build";
+      const loaderUrl = buildUrl + "/{{{ LOADER_FILENAME }}}";
+      const config = {
+        arguments: [],
+#if PROGRESSIVE_ASSET_LOADING
+        primaryDataUrls: {{{ JSON.stringify(PRIMARY_DATA_FILES) }}},
+        secondaryDataUrls: {{{ JSON.stringify(SECONDARY_DATA_FILES) }}},
+#else
+        dataUrl: buildUrl + "/{{{ DATA_FILENAME }}}",
+#endif
+        frameworkUrl: buildUrl + "/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_WASM
+        codeUrl: buildUrl + "/{{{ CODE_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+        symbolsUrl: buildUrl + "/{{{ SYMBOLS_FILENAME }}}",
+#endif
+        streamingAssetsUrl: "StreamingAssets",
+        fullscreenElementID: "unity-fullscreen-container",
+        companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+        productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+        productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        showBanner: unityShowBanner,
+      };
+
+      const script = document.createElement("script");
+      script.src = loaderUrl;
+      script.onload = () => {
+        createUnityInstance(canvas, config, (progress) => {
+          const pct = Math.round(progress * 100);
+          progressBarFull.style.width = pct + "%";
+          loadingPct.textContent = `Loading TEZOS ARENA (${pct}%)...`;
+        }).then((unityInstance) => {
+          loadingContainer.style.display = "none";
+          canvas.focus();
+          canvas.addEventListener("pointerdown", () => canvas.focus());
+          document.querySelector("#unity-fullscreen-button").onclick = () => {
+            unityInstance.SetFullscreen(1);
+          };
+        }).catch((message) => {
+          unityShowBanner("Failed to initialize Unity WebGL: " + message, "error");
+        });
+      };
+      document.body.appendChild(script);
+    </script>
+  </body>
+</html>

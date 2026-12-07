@@ -2,8 +2,9 @@
 
 ## 1. Verified Local Environment Baseline
 
-Already installed on this machine:
+Already installed and verified on this machine:
 - **OS / Hardware:** Windows, Ryzen 5 5600X, NVIDIA RTX 3070, 32 GB RAM
+- **Game Engine:** Unity Hub `4.0.2` + **Unity 6.6 (`6000.6.12f1`)** with `WebGLSupport` and `windowsstandalonesupport`
 - **Version Control:** Git `2.56.0` + Git LFS `3.8.0`
 - **Web / Tooling:** Node.js `v24.21.0`, npm `11.19.0`, Python `3.14.10`
 - **IDEs:** Visual Studio Professional 2026 (`18.10.3`), VS Code `1.149.0`
@@ -12,34 +13,20 @@ Already installed on this machine:
 
 ---
 
-## 2. Required Software to Install (Milestone 1+)
+## 2. Optional Tools for Upcoming Milestones
 
-1. **Unity Hub** (Official Unity download)
-2. **Unity 6.3 LTS (`6000.3.x`, latest patch)** via Unity Hub with modules:
-   - **WebGL Build Support** *(mandatory)*
-   - Windows Build Support (IL2CPP) *(optional, helpful for local sanity comparisons)*
-3. **C# IDE Integration (pick one):**
-   - **Recommended:** Open Visual Studio Installer -> Modify Visual Studio Professional 2026 -> check **Game development with Unity** workload.
-   - *Alternative:* VS Code with Unity + C# Dev Kit extensions and a `.NET 8/9/10 SDK`.
-4. **Blender 4.x LTS** *(needed starting Milestone 2/4/5 for original 3D character, environment, and boss art; not required for Milestone 1).*
+1. **Visual Studio Professional 2026 — `Game development with Unity` workload** *(recommended for C# editing/debugging in Milestone 2+)*.
+2. **Blender 4.x LTS** *(needed when replacing Milestone 2–3 greybox proxies with custom hero/environment/boss models)*.
 
 ---
 
-## 3. Unity 6.3 LTS Project Creation Checklist (When Unity Is Installed)
+## 3. Rebuilding the WebGL Project From CLI or Unity Editor
 
-Create a new project via Unity Hub inside `C:\Users\007\Desktop\tezos\unity`:
-1. **Template:** `Universal 3D (URP)`
-2. **Location:** `C:\Users\007\Desktop\tezos` with Project Name `unity` (so project root is `C:\Users\007\Desktop\tezos\unity`)
-3. **Platform Switch:** Switch Build Profile to **Web** (`WebGL`)
-4. **Player Settings (Web):**
-   - Graphics API: **WebGL 2**
-   - WebAssembly Language Features: **WebAssembly 2023**
-   - Compression Format: **Brotli**
-   - Decompression Fallback: **Disabled** (we serve proper `Content-Encoding: br` headers via `web/public/_headers` and `tools/webgl-server/`)
-   - Code Optimization: **Runtime Speed** for Milestone 1–2 testing, evaluate **Disk Size** as build grows (avoid aggressive LTO without browser testing)
-   - Active Input Handling: **Input System Package (New)**
-5. **Packages:** Ensure `com.unity.inputsystem` is installed and up to date.
-6. **Version Control Settings:** Mode = `Visible Meta Files`, Asset Serialization = `Force Text`.
+- **Inside Unity Editor:** Open `C:\Users\007\Desktop\tezos\unity` in Unity `6000.6.12f1` -> top menu **TezosArena -> Milestone 1 -> Build WebGL Smoke Test**.
+- **From PowerShell (headless batchmode):**
+  ```powershell
+  & "C:\Program Files\Unity\Hub\Editor\6000.6.12f1\Editor\Unity.exe" -batchmode -nographics -quit -projectPath C:\Users\007\Desktop\tezos\unity -buildTarget WebGL -executeMethod TezosArena.Editor.TezosArenaProjectBootstrap.ConfigureAndBuildSmokeTest
+  ```
 
 ---
 

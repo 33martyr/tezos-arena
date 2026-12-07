@@ -4,18 +4,20 @@ Work proceeds strictly **one milestone at a time**. Every gameplay milestone mus
 
 ---
 
-## Milestone 1 — Project Foundation *(In Progress)*
-**Goal:** Clean monorepo, verified toolchain, Unity 6.3 LTS URP WebGL baseline, and a working browser/gamepad smoke build.
+## Milestone 1 — Project Foundation *(In Progress — Ready for Controller Verification)*
+**Goal:** Clean monorepo, verified toolchain, Unity 6.6 (`6000.6.12f1`) URP WebGL baseline, and a working browser/gamepad smoke build.
 
-- [x] Audit local hardware, dev tools, DualShock 4 detection, Unity 6.3 LTS lifecycle, and Tezos WebGL SDK compatibility
+- [x] Audit local hardware, dev tools, DualShock 4 detection, Unity 6 lifecycle, and Tezos WebGL SDK compatibility
 - [x] Initialize Git repository with Git LFS and monorepo layout (`unity/`, `art/`, `web/`, `backend/`, `docs/`, `tools/`)
 - [x] Write foundational docs (`README.md`, `ROADMAP.md`, `ARCHITECTURE.md`, `SETUP.md`, `KNOWN_ISSUES.md`, `ASSET_LICENSES.md`)
 - [x] Build and verify local WebGL test harness (`tools/webgl-server/`) with Brotli/WASM headers, 25 MiB Cloudflare Pages file-size checks, and browser WebGL2 + Gamepad diagnostics
-- [ ] Install Unity Hub + Unity 6.3 LTS (`6000.3.x`) + WebGL Build Support *(awaiting user install approval)*
-- [ ] Create Unity 6.3 LTS URP project in `unity/` with Assembly Definitions, Input System, and WebGL 2.0 / WebAssembly 2023 settings
-- [ ] Export and verify first Unity WebGL smoke build (lit 3D floor + FPS counter + live DualShock 4 & KB+M input HUD) in Chrome and Firefox at 60 FPS
+- [x] Install Unity Hub (`4.0.2`) + Unity 6.6 (`6000.6.12f1`) + WebGL Build Support
+- [x] Create Unity 6.6 URP project in `unity/` with Assembly Definitions (`TezosArena.Core`, `Input`, `UI`, `Editor`), Input System (`1.20.0`), custom `TezosArena` WebGL template, and WebGL 2.0 / WebAssembly 2023 Brotli settings
+- [x] Export first Brotli Unity WebGL smoke build (`SmokeTest.unity`, `11.26 MiB` total, largest file `WebGL.wasm.br` `7.97 MiB` < `25 MiB` CF limit) and verify zero console errors, `Content-Encoding: br`, URP 3D rendering, and keyboard jump/move in Chromium
+- [ ] Verify hands-on DualShock 4 controller input (sticks, dead zone, buttons, `L2`/`R2` triggers, disconnect/reconnect) and 60 FPS foreground frame rate in **Google Chrome** and **Mozilla Firefox**
+- [ ] Push `main` to GitHub remote once repository URL is provided
 
-**Exit Gate:** Unity 6.3 LTS WebGL build compiles cleanly with Brotli compression, stays well under 25 MiB per file, loads with zero console errors in Chrome and Firefox, and reads DualShock 4 sticks/triggers/buttons + disconnect/reconnect events.
+**Exit Gate:** Unity WebGL build compiles cleanly with Brotli compression, stays well under 25 MiB per file, loads with zero console errors in Chrome and Firefox, and reads DualShock 4 sticks/triggers/buttons + disconnect/reconnect events.
 
 ---
 

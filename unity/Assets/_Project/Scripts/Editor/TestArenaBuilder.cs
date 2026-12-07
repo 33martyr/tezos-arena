@@ -49,7 +49,7 @@ namespace TezosArena.Editor
             ExportWebGL();
         }
 
-        private static void ConfigureWebGLPlayerSettings()
+        public static void ConfigureWebGLPlayerSettings()
         {
             PlayerSettings.companyName = "TezosArena";
             PlayerSettings.productName = "TEZOS ARENA";
@@ -87,7 +87,7 @@ namespace TezosArena.Editor
             }
         }
 
-        private static Material MakeUrpMat(string name, Color color, float smoothness = 0.35f, float metallic = 0f, Color? emission = null)
+        public static Material MakeUrpMat(string name, Color color, float smoothness = 0.35f, float metallic = 0f, Color? emission = null)
         {
             Directory.CreateDirectory(MaterialsDir);
             string path = $"{MaterialsDir}/{name}.mat";
@@ -117,7 +117,7 @@ namespace TezosArena.Editor
             return mat;
         }
 
-        private static GameObject AddPart(
+        public static GameObject AddPart(
             Transform parent,
             string name,
             PrimitiveType primitive,
@@ -538,19 +538,22 @@ namespace TezosArena.Editor
             return asset;
         }
 
-        private static RiftWorldCatalog CreateOrUpdateRiftWorldCatalog()
+        public static RiftWorldCatalog CreateOrUpdateRiftWorldCatalog()
         {
             RiftWorldDefinition pirates = CreateOrUpdateWorldAsset("World_01_PiratesCove", w =>
             {
                 w.worldId = "pirates-cove";
                 w.displayName = "PIRATE'S COVE";
-                w.biomeTag = "Tropical Boss Arena — Captain Scrapbeard";
-                w.description = "Turquoise seas, mechanical pirate galleons, explosive barrels, and Captain Scrapbeard's cannon stronghold.";
+                w.biomeTag = "Tropical Battleplex — Captain Scrapbeard";
+                w.description = "Turquoise energy ring, floating pirate galleon stands, jump pads, explosive barrels, and Captain Scrapbeard.";
                 w.targetSceneName = "PiratesCove";
+                w.defaultBossName = "CAPTAIN SCRAPBEARD";
+                w.defaultBossSubtitle = "Dread Mechanical Pirate Captain";
+                w.isRandomizedChaosMode = false;
                 w.coreColor = new Color(0.02f, 0.28f, 0.42f, 1f);
                 w.midColor = new Color(0.05f, 0.78f, 0.88f, 1f);
                 w.edgeColor = new Color(0.22f, 0.96f, 1.00f, 1f);
-                w.sparkColor = new Color(1.00f, 0.80f, 0.24f, 1f);
+                w.sparkColor = new Color(1.00f, 0.76f, 0.20f, 1f);
                 w.lightColor = new Color(0.14f, 0.88f, 0.96f, 1f);
                 w.lightIntensity = 7.0f;
                 w.patternStyle = RiftPatternStyle.OceanVortex;
@@ -558,13 +561,13 @@ namespace TezosArena.Editor
                 w.turbulence = 1.15f;
                 w.waveScale = 4.2f;
                 w.distortionStrength = 0.26f;
-                w.primaryParticleColor = new Color(0.36f, 0.94f, 1.00f, 0.75f);
+                w.primaryParticleColor = new Color(0.36f, 0.94f, 1.00f, 0.78f);
                 w.sparkParticleColor = new Color(1.00f, 0.82f, 0.28f, 0.95f);
                 w.primaryEmissionRate = 28f;
                 w.sparkEmissionRate = 16f;
                 w.primarySpeed = 1.15f;
                 w.primaryGravity = -0.06f;
-                w.primarySize = 0.28f;
+                w.primarySize = 0.30f;
             });
 
             RiftWorldDefinition infernal = CreateOrUpdateWorldAsset("World_02_InfernalRealm", w =>
@@ -574,6 +577,9 @@ namespace TezosArena.Editor
                 w.biomeTag = "Volcanic Hellfire Dimension";
                 w.description = "Churning molten magma chasms, scorched obsidian bridges, rising embers, and relentless hellfire storms.";
                 w.targetSceneName = "InfernalRealm";
+                w.defaultBossName = "PYRO-FORGE WARDEN";
+                w.defaultBossSubtitle = "Molten Obsidian Colossus";
+                w.isRandomizedChaosMode = false;
                 w.coreColor = new Color(0.24f, 0.02f, 0.02f, 1f);
                 w.midColor = new Color(0.92f, 0.16f, 0.02f, 1f);
                 w.edgeColor = new Color(1.00f, 0.52f, 0.06f, 1f);
@@ -585,13 +591,13 @@ namespace TezosArena.Editor
                 w.turbulence = 2.20f;
                 w.waveScale = 5.2f;
                 w.distortionStrength = 0.42f;
-                w.primaryParticleColor = new Color(1.00f, 0.38f, 0.06f, 0.82f);
+                w.primaryParticleColor = new Color(1.00f, 0.38f, 0.06f, 0.85f);
                 w.sparkParticleColor = new Color(1.00f, 0.88f, 0.32f, 1.00f);
                 w.primaryEmissionRate = 36f;
                 w.sparkEmissionRate = 24f;
                 w.primarySpeed = 1.85f;
                 w.primaryGravity = -0.35f;
-                w.primarySize = 0.24f;
+                w.primarySize = 0.28f;
             });
 
             RiftWorldDefinition frozen = CreateOrUpdateWorldAsset("World_03_FrozenWastes", w =>
@@ -601,6 +607,9 @@ namespace TezosArena.Editor
                 w.biomeTag = "Cryogenic Glacial Frontier";
                 w.description = "Razor-sharp ice spires, howling snowstorms, shattered frozen crystals, and sub-zero ancient reactors.";
                 w.targetSceneName = "FrozenWastes";
+                w.defaultBossName = "CRYO-LEVIATHAN";
+                w.defaultBossSubtitle = "Sub-Zero Glacial Dreadnought";
+                w.isRandomizedChaosMode = false;
                 w.coreColor = new Color(0.06f, 0.22f, 0.42f, 1f);
                 w.midColor = new Color(0.36f, 0.78f, 0.98f, 1f);
                 w.edgeColor = new Color(0.88f, 0.97f, 1.00f, 1f);
@@ -612,13 +621,13 @@ namespace TezosArena.Editor
                 w.turbulence = 0.90f;
                 w.waveScale = 5.6f;
                 w.distortionStrength = 0.18f;
-                w.primaryParticleColor = new Color(0.86f, 0.96f, 1.00f, 0.80f);
+                w.primaryParticleColor = new Color(0.86f, 0.96f, 1.00f, 0.82f);
                 w.sparkParticleColor = new Color(0.68f, 0.94f, 1.00f, 0.95f);
                 w.primaryEmissionRate = 34f;
                 w.sparkEmissionRate = 18f;
                 w.primarySpeed = 0.95f;
                 w.primaryGravity = 0.10f;
-                w.primarySize = 0.20f;
+                w.primarySize = 0.24f;
             });
 
             RiftWorldDefinition alien = CreateOrUpdateWorldAsset("World_04_AlienDimension", w =>
@@ -628,6 +637,9 @@ namespace TezosArena.Editor
                 w.biomeTag = "Fractured Astral Anomaly";
                 w.description = "Warped gravity reefs, bioluminescent monoliths, eerie neon plasma, and reality-bending space rifts.";
                 w.targetSceneName = "AlienDimension";
+                w.defaultBossName = "ASTRAL VOIDLORD";
+                w.defaultBossSubtitle = "Gravity-Warping Rift Sovereign";
+                w.isRandomizedChaosMode = false;
                 w.coreColor = new Color(0.12f, 0.03f, 0.24f, 1f);
                 w.midColor = new Color(0.62f, 0.18f, 0.96f, 1f);
                 w.edgeColor = new Color(0.22f, 1.00f, 0.56f, 1f);
@@ -639,13 +651,43 @@ namespace TezosArena.Editor
                 w.turbulence = 1.95f;
                 w.waveScale = 4.8f;
                 w.distortionStrength = 0.45f;
-                w.primaryParticleColor = new Color(0.68f, 0.26f, 1.00f, 0.80f);
+                w.primaryParticleColor = new Color(0.68f, 0.26f, 1.00f, 0.82f);
                 w.sparkParticleColor = new Color(0.24f, 1.00f, 0.58f, 1.00f);
                 w.primaryEmissionRate = 32f;
                 w.sparkEmissionRate = 22f;
                 w.primarySpeed = 1.35f;
                 w.primaryGravity = -0.14f;
-                w.primarySize = 0.25f;
+                w.primarySize = 0.28f;
+            });
+
+            RiftWorldDefinition chaos = CreateOrUpdateWorldAsset("World_05_ChaosRift", w =>
+            {
+                w.worldId = "chaos-rift";
+                w.displayName = "CHAOS RIFT [RANDOM]";
+                w.biomeTag = "Randomized Boss + Portal Theme Remix";
+                w.description = "Fuses all 4 realms! Randomizes the arena palette, lighting, Boss encounter, and environmental modifiers on entry.";
+                w.targetSceneName = "PiratesCove";
+                w.defaultBossName = "RANDOMIZED BOSS";
+                w.defaultBossSubtitle = "Chaos Dimension Remix";
+                w.isRandomizedChaosMode = true;
+                w.coreColor = new Color(0.16f, 0.04f, 0.26f, 1f);
+                w.midColor = new Color(0.92f, 0.22f, 0.88f, 1f);
+                w.edgeColor = new Color(0.98f, 0.44f, 1.00f, 1f);
+                w.sparkColor = new Color(0.24f, 0.98f, 1.00f, 1f);
+                w.lightColor = new Color(0.86f, 0.28f, 1.00f, 1f);
+                w.lightIntensity = 8.6f;
+                w.patternStyle = RiftPatternStyle.ChaosPrismatic;
+                w.swirlSpeed = 2.15f;
+                w.turbulence = 2.05f;
+                w.waveScale = 5.0f;
+                w.distortionStrength = 0.44f;
+                w.primaryParticleColor = new Color(0.95f, 0.36f, 1.00f, 0.85f);
+                w.sparkParticleColor = new Color(0.24f, 0.96f, 1.00f, 1.00f);
+                w.primaryEmissionRate = 38f;
+                w.sparkEmissionRate = 26f;
+                w.primarySpeed = 1.65f;
+                w.primaryGravity = -0.18f;
+                w.primarySize = 0.28f;
             });
 
             string catPath = $"{WorldsDir}/RiftWorldCatalog.asset";
@@ -660,11 +702,12 @@ namespace TezosArena.Editor
             catalog.worlds.Add(infernal);
             catalog.worlds.Add(frozen);
             catalog.worlds.Add(alien);
+            catalog.worlds.Add(chaos);
             EditorUtility.SetDirty(catalog);
             return catalog;
         }
 
-        private static Material CreateOrUpdatePortalMaterial()
+        public static Material CreateOrUpdatePortalMaterial()
         {
             Directory.CreateDirectory(MaterialsDir);
             string path = $"{MaterialsDir}/Mat_RiftPortalSurface.mat";
@@ -725,15 +768,15 @@ namespace TezosArena.Editor
             return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
-        private static Material CreateOrUpdateParticleMaterial()
+        public static Material CreateOrUpdateParticleMaterial()
         {
             Directory.CreateDirectory(MaterialsDir);
-            Texture2D softTex = CreateOrUpdateSoftParticleTexture();
             string path = $"{MaterialsDir}/Mat_RiftParticle.mat";
-            Shader psShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            Shader psShader = Shader.Find("TezosArena/RiftSoftParticle")
+                ?? Shader.Find("Universal Render Pipeline/Particles/Unlit");
             if (psShader == null)
             {
-                throw new InvalidOperationException("URP Particles/Unlit shader not found.");
+                throw new InvalidOperationException("RiftSoftParticle shader not found.");
             }
 
             Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -747,18 +790,13 @@ namespace TezosArena.Editor
                 mat.shader = psShader;
             }
 
-            mat.SetTexture("_BaseMap", softTex);
             mat.SetColor("_BaseColor", Color.white);
-            mat.SetFloat("_Surface", 1f); // Transparent
-            mat.SetFloat("_Blend", 2f);   // Additive glow
-            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            mat.EnableKeyword("_BLENDMODE_ADD");
-            mat.renderQueue = 3050;
+            mat.SetFloat("_Softness", 2.2f);
             EditorUtility.SetDirty(mat);
             return mat;
         }
 
-        private static ParticleSystem CreateRiftParticleSystem(
+        public static ParticleSystem CreateRiftParticleSystem(
             Transform parent,
             string name,
             Material particleMat,

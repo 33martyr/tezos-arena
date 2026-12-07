@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using TezosArena.Camera;
 using TezosArena.Core;
 using TezosArena.Input;
@@ -21,6 +22,8 @@ namespace TezosArena.UI
         public HeroProceduralAnimator heroAnimator;
         public ThirdPersonCameraRig cameraRig;
         public RiftGateController riftGate;
+        public bool isBossArenaScene = false;
+        public string sceneBannerTitle = "TEZOS ARENA — Hub (M2)";
 
         private GameSettings _settings;
         private bool _isPaused;
@@ -252,6 +255,10 @@ namespace TezosArena.UI
 
             DrawTopLeftStatus();
             DrawBottomLeftMobilityAndControls();
+            if (isBossArenaScene)
+            {
+                DrawBossArenaBanner();
+            }
             DrawRiftGateSelectorPanel();
 
             if (!_isPaused)
@@ -265,15 +272,16 @@ namespace TezosArena.UI
                 DrawDiagnosticsDrawer();
             }
 
+            // Place transient status/toast banners cleanly at bottom-center so they never overlap top HUD cards
             if (riftGate != null && riftGate.StatusNoticeTimer > 0f && !string.IsNullOrEmpty(riftGate.StatusNotice))
             {
-                float tw = Mathf.Min(640f, Screen.width - 40f);
-                GUI.Box(new Rect((Screen.width - tw) * 0.5f, 14f, tw, 52f), riftGate.StatusNotice, _centerBannerStyle);
+                float tw = Mathf.Min(680f, Screen.width - 40f);
+                GUI.Box(new Rect((Screen.width - tw) * 0.5f, Screen.height - 86f, tw, 54f), riftGate.StatusNotice, _centerBannerStyle);
             }
             else if (inputMonitor != null && inputMonitor.ToastTimer > 0f && !string.IsNullOrEmpty(inputMonitor.LastToastMessage))
             {
-                float tw = Mathf.Min(460f, Screen.width - 40f);
-                GUI.Box(new Rect((Screen.width - tw) * 0.5f, 14f, tw, 44f), inputMonitor.LastToastMessage, _centerBannerStyle);
+                float tw = Mathf.Min(480f, Screen.width - 40f);
+                GUI.Box(new Rect((Screen.width - tw) * 0.5f, Screen.height - 80f, tw, 44f), inputMonitor.LastToastMessage, _centerBannerStyle);
             }
 
             if (_isPaused)
@@ -284,7 +292,7 @@ namespace TezosArena.UI
             {
                 float bw = Mathf.Min(590f, Screen.width - 40f);
                 GUI.Box(
-                    new Rect((Screen.width - bw) * 0.5f, Screen.height - 96f, bw, 68f),
+                    new Rect((Screen.width - bw) * 0.5f, Screen.height - 210f, bw, 64f),
                     "CLICK THE ARENA OR PRESS ANY BUTTON ON YOUR DUALSHOCK / XBOX CONTROLLER TO PLAY",
                     _centerBannerStyle);
             }
@@ -296,7 +304,10 @@ namespace TezosArena.UI
         {
             GUILayout.BeginArea(new Rect(14f, 14f, 400f, 134f), _panelStyle);
             GUILayout.BeginHorizontal();
-            GUILayout.Label("TEZOS ARENA — Test Arena (M2)", _titleStyle);
+            string headerLabel = isBossArenaScene && RiftRunContext.HasActiveRun
+                ? RiftRunContext.ArenaDisplayName
+                : sceneBannerTitle;
+            GUILayout.Label(headerLabel, _titleStyle);
             GUILayout.FlexibleSpace();
             if (GUILayout.Button(_isPaused ? "Resume" : "Settings", _buttonStyle, GUILayout.Width(82f)))
             {
@@ -438,6 +449,41 @@ namespace TezosArena.UI
             GUILayout.EndArea();
         }
 
+        private void DrawBossArenaBanner()
+        {
+            float bw = Mathf.Min(420f, Screen.width - 820f);
+            if (bw < 240f) bw = 320f;
+            float bh = RiftRunContext.IsChaosRandomized ? 88f : 68f;
+            float bx = (Screen.width - bw) * 0.5f;
+            float by = Screen.width < 1180f ? 156f : 14f;
+
+            GUILayout.BeginArea(new Rect(bx, by, bw, bh), _panelStyle);
+            string bossName = RiftRunContext.HasActiveRun ? RiftRunContext.BossDisplayName : "CAPTAIN SCRAPBEARD";
+            string bossSub = RiftRunContext.HasActiveRun ? RiftRunContext.BossSubtitle : "Dread Mechanical Pirate Captain";
+
+            GUIStyle bossTitle = new GUIStyle(_titleStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 15 };
+            bossTitle.normal.textColor = RiftRunContext.HasActiveRun
+                ? Color.Lerp(RiftRunContext.PrimaryEnergyColor, Color.white, 0.35f)
+                : new Color(0.98f, 0.76f, 0.22f);
+            GUILayout.Label(bossName, bossTitle);
+
+            Rect hpRect = GUILayoutUtility.GetRect(bw - 24f, 10f);
+            GUI.DrawTexture(hpRect, _barBgTex);
+            Color prev = GUI.color;
+            GUI.color = RiftRunContext.HasActiveRun ? RiftRunContext.SecondaryAccentColor : new Color(0.98f, 0.62f, 0.14f);
+            GUI.DrawTexture(hpRect, _whiteTex);
+            GUI.color = prev;
+
+            GUIStyle subStyle = new GUIStyle(_smallMutedStyle) { alignment = TextAnchor.MiddleCenter };
+            GUILayout.Label(bossSub, subStyle);
+            if (RiftRunContext.IsChaosRandomized && !string.IsNullOrEmpty(RiftRunContext.ChaosModifierLabel))
+            {
+                GUIStyle modStyle = new GUIStyle(_okStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 11 };
+                GUILayout.Label(RiftRunContext.ChaosModifierLabel, modStyle);
+            }
+            GUILayout.EndArea();
+        }
+
         private void DrawRiftGateSelectorPanel()
         {
             if (riftGate == null || riftGate.CurrentWorld == null) return;
@@ -445,7 +491,36 @@ namespace TezosArena.UI
             RiftWorldDefinition world = riftGate.CurrentWorld;
             bool inInteract = riftGate.IsInInteractRange;
             float w = 368f;
-            float h = inInteract ? 242f : 206f;
+
+            // Inside a Boss Arena, show a compact Return Rift Gate card (expands cleanly when near the exit portal)
+            if (riftGate.isReturnToHubGate)
+            {
+                float rh = inInteract ? 156f : 112f;
+                GUILayout.BeginArea(new Rect(Screen.width - w - 14f, 14f, w, rh), _panelStyle);
+                Color pc = GUI.color;
+                GUI.color = world.edgeColor;
+                GUI.DrawTexture(GUILayoutUtility.GetRect(w - 24f, 4f), _whiteTex);
+                GUI.color = pc;
+                GUILayout.Space(4f);
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("RETURN RIFT GATE", _titleStyle);
+                GUILayout.FlexibleSpace();
+                GUILayout.Label(inInteract ? "READY" : "SOUTH RIM", inInteract ? _okStyle : _smallMutedStyle);
+                GUILayout.EndHorizontal();
+                GUILayout.Label("Step to the South Rift Gate (or press Settings -> Return to Hub) to pick another world.", _smallMutedStyle);
+                if (inInteract)
+                {
+                    GUILayout.Space(4f);
+                    if (GUILayout.Button("Return to Hub  (E / D-Pad Up)", _activeButtonStyle))
+                    {
+                        riftGate.BeginEnterSelectedWorld();
+                    }
+                }
+                GUILayout.EndArea();
+                return;
+            }
+
+            float h = inInteract ? 248f : 212f;
             Rect area = new Rect(Screen.width - w - 14f, 14f, w, h);
 
             GUILayout.BeginArea(area, _panelStyle);
@@ -499,7 +574,7 @@ namespace TezosArena.UI
                 ? (inInteract ? "D-Pad L/R: Switch World  |  D-Pad Up: Enter Rift" : "D-Pad L/R: Switch World  |  Approach to Enter")
                 : g == InputGlyphSet.Xbox
                     ? (inInteract ? "D-Pad L/R: Switch World  |  D-Pad Up: Enter Rift" : "D-Pad L/R: Switch World  |  Approach to Enter")
-                    : (inInteract ? "1-4 or [ / ]: Switch World  |  E / Enter: Enter Rift" : "1-4 or [ / ]: Switch World  |  Approach Portal to Enter");
+                    : (inInteract ? "1-5 or [ / ]: Switch World  |  E / Enter: Enter Rift" : "1-5 or [ / ]: Switch World  |  Approach Portal to Enter");
             GUILayout.Label(hint, _smallMutedStyle);
 
             GUILayout.EndArea();
@@ -581,7 +656,17 @@ namespace TezosArena.UI
             {
                 SetPaused(false);
             }
-            if (GUILayout.Button("Reset Position", _buttonStyle, GUILayout.Height(36f)))
+            if (isBossArenaScene)
+            {
+                if (GUILayout.Button("Return to Hub", _buttonStyle, GUILayout.Height(36f)))
+                {
+                    RiftRunContext.Clear();
+                    Cursor.lockState = CursorLockMode.None;
+                    Cursor.visible = true;
+                    SceneManager.LoadSceneAsync("TestArena");
+                }
+            }
+            else if (GUILayout.Button("Reset Position", _buttonStyle, GUILayout.Height(36f)))
             {
                 if (heroMotor != null) heroMotor.ResetToSpawn();
                 if (cameraRig != null) cameraRig.SnapBehindHero();

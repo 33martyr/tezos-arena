@@ -29,6 +29,8 @@ namespace TezosArena.RiftGate
         public float presenceRadius = 12.5f;
         public float interactRadius = 6.5f;
         public float worldTransitionDuration = 0.65f;
+        public bool isReturnToHubGate = false;
+        public string hubSceneName = "TestArena";
 
         // Cached shader property IDs (zero string hashing in Update)
         private static readonly int PropCoreColor = Shader.PropertyToID("_CoreColor");
@@ -73,6 +75,7 @@ namespace TezosArena.RiftGate
         private bool _isEntering;
         private float _enterTimer;
         private bool _sceneLoadAttempted;
+        private string _pendingSceneToLoad = string.Empty;
         private float _statusNoticeTimer;
 
         public int CurrentWorldIndex => _currentIndex;
@@ -139,13 +142,70 @@ namespace TezosArena.RiftGate
             _isEntering = true;
             _enterTimer = 0f;
             _sceneLoadAttempted = false;
-            WarpOverlayColor = _targetWorld.midColor;
-            WarpHeadline = $"ENTERING {_targetWorld.displayName}";
-            WarpSubline = _targetWorld.biomeTag;
+
+            if (isReturnToHubGate)
+            {
+                RiftRunContext.Clear();
+                _pendingSceneToLoad = hubSceneName;
+                WarpOverlayColor = _targetWorld.midColor;
+                WarpHeadline = "RETURNING TO TEZOS ARENA HUB";
+                WarpSubline = "Rift Gate Central Sanctuary";
+            }
+            else if (_targetWorld.isRandomizedChaosMode)
+            {
+                ConfigureChaosRollAndScene();
+            }
+            else
+            {
+                RiftRunContext.ConfigureStandardRun(_targetWorld);
+                _pendingSceneToLoad = _targetWorld.targetSceneName;
+                WarpOverlayColor = _targetWorld.midColor;
+                WarpHeadline = $"ENTERING {_targetWorld.displayName}";
+                WarpSubline = $"{RiftRunContext.BossDisplayName} — {RiftRunContext.BossSubtitle}";
+            }
 
             if (heroMotor != null) heroMotor.IsPaused = true;
             if (primaryParticles != null) primaryParticles.Emit(24);
             if (sparkParticles != null) sparkParticles.Emit(32);
+        }
+
+        private void ConfigureChaosRollAndScene()
+        {
+            var realWorlds = new System.Collections.Generic.List<RiftWorldDefinition>();
+            var playableMaps = new System.Collections.Generic.List<RiftWorldDefinition>();
+
+            if (catalog != null && catalog.worlds != null)
+            {
+                for (int i = 0; i < catalog.worlds.Count; i++)
+                {
+                    RiftWorldDefinition w = catalog.worlds[i];
+                    if (w == null || w.isRandomizedChaosMode) continue;
+                    realWorlds.Add(w);
+                    if (!string.IsNullOrEmpty(w.targetSceneName) &&
+                        Application.CanStreamedLevelBeLoaded(w.targetSceneName))
+                    {
+                        playableMaps.Add(w);
+                    }
+                }
+            }
+
+            RiftWorldDefinition chosenMap = playableMaps.Count > 0
+                ? playableMaps[Random.Range(0, playableMaps.Count)]
+                : (realWorlds.Count > 0 ? realWorlds[0] : _targetWorld);
+
+            RiftWorldDefinition chosenPalette = realWorlds.Count > 0
+                ? realWorlds[Random.Range(0, realWorlds.Count)]
+                : _targetWorld;
+
+            RiftWorldDefinition chosenBoss = realWorlds.Count > 0
+                ? realWorlds[Random.Range(0, realWorlds.Count)]
+                : _targetWorld;
+
+            RiftRunContext.ConfigureChaosRun(chosenMap, chosenPalette, chosenBoss);
+            _pendingSceneToLoad = chosenMap != null ? chosenMap.targetSceneName : "PiratesCove";
+            WarpOverlayColor = RiftRunContext.PrimaryEnergyColor;
+            WarpHeadline = $"CHAOS RIFT -> {(chosenMap != null ? chosenMap.displayName : "ARENA")}";
+            WarpSubline = $"Theme: {RiftRunContext.ThemeSourceName}  |  Boss: {RiftRunContext.BossDisplayName}";
         }
 
         private void SnapVisualsToWorld(RiftWorldDefinition w)
@@ -222,17 +282,20 @@ namespace TezosArena.RiftGate
 
         private void HandleInputs(InputSnapshot input)
         {
-            if (input.RiftDirectSlot >= 0 && input.RiftDirectSlot < WorldCount)
+            if (!isReturnToHubGate)
             {
-                SelectWorld(input.RiftDirectSlot);
-            }
-            else if (input.RiftNextPressed || (IsInPresenceRange && input.SpecialPressed && inputMonitor.ActiveGlyphSet != InputGlyphSet.KeyboardMouse))
-            {
-                SelectNextWorld();
-            }
-            else if (input.RiftPrevPressed)
-            {
-                SelectPreviousWorld();
+                if (input.RiftDirectSlot >= 0 && input.RiftDirectSlot < WorldCount)
+                {
+                    SelectWorld(input.RiftDirectSlot);
+                }
+                else if (input.RiftNextPressed || (IsInPresenceRange && input.SpecialPressed && inputMonitor.ActiveGlyphSet != InputGlyphSet.KeyboardMouse))
+                {
+                    SelectNextWorld();
+                }
+                else if (input.RiftPrevPressed)
+                {
+                    SelectPreviousWorld();
+                }
             }
 
             if (IsInInteractRange && input.RiftInteractPressed)
@@ -311,10 +374,12 @@ namespace TezosArena.RiftGate
             if (_enterTimer >= 1.25f && !_sceneLoadAttempted)
             {
                 _sceneLoadAttempted = true;
-                if (!string.IsNullOrEmpty(_targetWorld.targetSceneName) &&
-                    Application.CanStreamedLevelBeLoaded(_targetWorld.targetSceneName))
+                if (!string.IsNullOrEmpty(_pendingSceneToLoad) &&
+                    Application.CanStreamedLevelBeLoaded(_pendingSceneToLoad))
                 {
-                    SceneManager.LoadSceneAsync(_targetWorld.targetSceneName);
+                    Cursor.lockState = CursorLockMode.None;
+                    Cursor.visible = true;
+                    SceneManager.LoadSceneAsync(_pendingSceneToLoad);
                     return 1f;
                 }
 
@@ -328,8 +393,8 @@ namespace TezosArena.RiftGate
                     if (cc != null) cc.enabled = true;
                 }
 
-                StatusNotice = $"{_targetWorld.displayName} arena is scheduled for an upcoming milestone — Rift Gate returned you to Hub.";
-                _statusNoticeTimer = 4.5f;
+                StatusNotice = $"{_targetWorld.displayName} dedicated arena is coming next — use Pirate's Cove [1] or Chaos Rift [5] to enter now!";
+                _statusNoticeTimer = 5.0f;
             }
 
             // Fade back out smoothly (1.35s -> 1.90s)

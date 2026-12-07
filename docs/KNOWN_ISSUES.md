@@ -7,27 +7,28 @@ This file is kept updated at the end of every milestone and work session.
 ## Active Verification Items
 
 - **[M2-VERIFY-001] DualShock 4 & Firefox hands-on check pending:**
-  - *Status:* Milestone 2 + **Rift Gate** Unity `6000.6.12f1` WebGL build (`TestArena.unity`) is verified live in Chromium at `240 FPS` with zero console errors, Brotli headers, `8.17 MiB` largest file, movement/jump/dodge, Boss Lock-On, Pause/Settings Resume, and all 4 Rift Gate worlds + `Enter Rift` warp. Ready for hands-on DualShock 4 testing in Chrome and Firefox before starting Milestone 3 (Combat).
+  - *Status:* Dual-scene Unity `6000.6.12f1` WebGL build (`TestArena.unity` Hub + `PiratesCove.unity` Pirate Battleplex Arena + `Chaos Rift [Randomized]`) is verified live in Chromium at `240 FPS` with `0` console errors, `0` JS alerts, Brotli headers, `8.17 MiB` largest file, soft glowing circular particles, live Hub <-> Pirate Arena Rift travel, Boss Lock-On on Captain Scrapbeard, and Chaos Rift dynamic arena recoloring. Ready for hands-on DualShock 4 verification in Chrome & Firefox and Milestone 3 (Combat).
 - **[M1-GIT-001] GitHub remote not yet configured:**
   - *Status:* Local commits are clean on `main`; awaiting target GitHub repository URL to add `origin` and push.
 
 ---
 
-## Minor Visual Polish Queued for Next Build
+## Recently Fixed Bugs & Visual Polish
 
-- **[RIFT-VFX-001] Particle soft-circle blend state on `Mat_RiftParticle.mat`:**
-  - URP `Particles/Unlit` renders square quads when `_Surface`/`_Blend` are set via script without explicit `_SrcBlend`/`_DstBlend` overrides. Replace with a lightweight custom additive radial-glow particle shader in the next build so mist/embers/snowflakes/sparks render as soft circular orbs.
-- **[HUD-003] Transient Rift status banner vertical placement:**
-  - Move the transient 4.5s Rift status notice from top-center (`y = 14px`, which briefly overlaps left/right HUD cards on `1144px` widths) to bottom-center (`y = Screen.height - 84px`) in the next build.
-- **[RIFT-FUTURE-001] Live animated destination preview inside the Rift Gate:**
-  - Intentionally deferred to a future visual milestone once world scenes (`PiratesCove.unity`, etc.) exist; `RiftGatePortal.shader` (`_PreviewTex`, `_PreviewBlend`) and `RiftWorldDefinition` already expose the hook.
+- **[ARENA-COL-001] Fixed:** Replaced default Unity `Cylinder` `CapsuleCollider` on non-uniform scaled `BattleplexMainCylinder` and `BossPedestalBase` with exact `MeshCollider`s so the hero spawns cleanly inside the Pirate Battleplex ring.
+- **[RIFT-VFX-001] Fixed:** Replaced URP `Particles/Unlit` square quads with custom WebGL2 additive radial shader (`RiftSoftParticle.shader`) — verified soft glowing circular orbs in browser.
+- **[HUD-003] Fixed:** Moved transient Rift status banners to bottom-center so they never overlap top HUD cards.
+- **[WEBGL-PTR-001] Fixed:** `WrongDocumentError` unhandled Pointer Lock Promise rejection on `Resume Game`.
+- **[HUD-002] Fixed:** Boss Lock-On label and `2x JUMP: READY` single-line wrapping.
 
 ---
 
-## Recently Fixed Bugs
+## Upcoming Worlds & Future Visual Milestones
 
-- **[WEBGL-PTR-001] Fixed:** `WrongDocumentError` unhandled Promise rejection when `Cursor.lockState = Locked` ran inside `OnGUI` (`Resume Game`). Resolved by guarding `canvas.requestPointerLock` promises in `Assets/WebGLTemplates/TezosArena/index.html` and moving lock acquisition strictly to intentional focused clicks in `Update()`. Verified 0 errors in browser re-test.
-- **[HUD-002] Fixed:** Boss Lock-On label and `2x JUMP: READY` single-line wrapping in `TestArenaHud.cs`. Verified clean in browser re-test.
+- **[WORLDS-001] Remaining 3 Dedicated Main Arenas (`InfernalRealm`, `FrozenWastes`, `AlienDimension`):**
+  - Each will have its own unique arena geometry and dedicated Boss; once added to Build Settings, **Chaos Rift [Randomized]** automatically includes all 4 main maps in its random pool alongside dynamic portal-color theming and boss randomization.
+- **[RIFT-FUTURE-001] Live animated destination preview inside the Rift Gate:**
+  - Intentionally deferred to a future visual milestone; `RiftGatePortal.shader` (`_PreviewTex`, `_PreviewBlend`) and `RiftWorldDefinition` already expose the hook.
 
 ---
 

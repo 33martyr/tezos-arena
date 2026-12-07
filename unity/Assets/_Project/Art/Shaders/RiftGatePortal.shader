@@ -162,7 +162,7 @@ Shader "TezosArena/RiftGatePortal"
                     energy = saturate(crystal * 0.85 + nBase * 0.3);
                     sparkMask = pow(max(saturate(facets * nDetail), 0.0001), 4.2) * 2.0;
                 }
-                else
+                else if (_PatternStyle < 3.5)
                 {
                     // 3: Alien Dimension — reality-warping concentric astral rings & plasma distortion
                     float warp = sin(r * 18.0 - t * 4.2 + sin(angle * 4.0 + t * 1.7) * 2.2) * 0.5 + 0.5;
@@ -170,11 +170,33 @@ Shader "TezosArena/RiftGatePortal"
                     energy = saturate(nebula * 0.65 + warp * 0.55);
                     sparkMask = pow(max(saturate(warp * nDetail), 0.0001), 3.8) * 1.9;
                 }
+                else
+                {
+                    // 4: Chaos Rift (Randomized Mode) — blends all 4 realms in a prismatic swirling anomaly
+                    float wave = sin(r * 15.0 - t * 4.0 + nBase * 4.5) * 0.5 + 0.5;
+                    float shards = abs(sin(angle * 5.0 - t * 1.4));
+                    energy = saturate(nBase * 0.45 + wave * 0.45 + shards * 0.30);
+                    sparkMask = pow(max(saturate(nDetail * wave * shards), 0.0001), 3.2) * 2.4;
+                }
 
                 // Combine core -> mid -> edge rim glow -> world spark glints
-                half3 col = lerp(_CoreColor.rgb, _MidColor.rgb, smoothstep(0.15, 0.72, energy));
+                half3 activeMid = _MidColor.rgb;
+                half3 activeEdge = _EdgeColor.rgb;
+                if (_PatternStyle >= 3.5)
+                {
+                    // Prismatic cycling across Turquoise -> Infernal -> Frost -> Alien purple/green
+                    float cyc = _Time.y * 0.9 + angle * 0.45 + r * 1.4;
+                    half3 prism = half3(
+                        0.55 + 0.45 * sin(cyc),
+                        0.55 + 0.45 * sin(cyc + 2.094),
+                        0.55 + 0.45 * sin(cyc + 4.188));
+                    activeMid = lerp(activeMid, prism, 0.72);
+                    activeEdge = lerp(activeEdge, prism * 1.25, 0.65);
+                }
+
+                half3 col = lerp(_CoreColor.rgb, activeMid, smoothstep(0.15, 0.72, energy));
                 float rim = smoothstep(0.55, 0.98, r);
-                col = lerp(col, _EdgeColor.rgb * 1.35, saturate(rim * 0.82 + pow(max(energy, 0.0001), 3.0) * 0.35));
+                col = lerp(col, activeEdge * 1.35, saturate(rim * 0.82 + pow(max(energy, 0.0001), 3.0) * 0.35));
                 col += _SparkColor.rgb * sparkMask;
 
                 // Optional future live RenderTexture preview blended inside the dimensional window

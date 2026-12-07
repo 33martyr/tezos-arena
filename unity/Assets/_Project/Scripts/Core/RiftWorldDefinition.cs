@@ -7,7 +7,8 @@ namespace TezosArena.Core
         OceanVortex = 0,
         InfernalHellfire = 1,
         FrozenCrystals = 2,
-        AlienDistortion = 3
+        AlienDistortion = 3,
+        ChaosPrismatic = 4
     }
 
     /// <summary>
@@ -24,6 +25,9 @@ namespace TezosArena.Core
         [TextArea(2, 4)]
         public string description = "Turquoise waters, mechanical pirate ships, and Captain Scrapbeard's cannon-lined stronghold.";
         public string targetSceneName = "PiratesCove";
+        public string defaultBossName = "CAPTAIN SCRAPBEARD";
+        public string defaultBossSubtitle = "Dread Mechanical Pirate Captain";
+        public bool isRandomizedChaosMode = false;
 
         [Header("Portal Palette")]
         public Color coreColor = new Color(0.03f, 0.30f, 0.44f, 1f);

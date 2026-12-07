@@ -94,6 +94,15 @@ namespace TezosArena.Player
             _wasGrounded = true;
         }
 
+        public void ApplyExternalLaunch(float launchVelocity)
+        {
+            _verticalVelocity = Mathf.Max(_verticalVelocity, launchVelocity);
+            IsGrounded = false;
+            _coyoteTimer = 0f;
+            _airJumpsRemaining = maxAirJumps;
+            _usedAirDodge = false;
+        }
+
         public void ResetToSpawn()
         {
             if (_controller == null) _controller = GetComponent<CharacterController>();

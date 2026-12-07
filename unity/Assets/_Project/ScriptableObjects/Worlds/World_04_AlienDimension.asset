@@ -17,6 +17,9 @@ MonoBehaviour:
   biomeTag: Fractured Astral Anomaly
   description: Warped gravity reefs, bioluminescent monoliths, eerie neon plasma, and reality-bending space rifts.
   targetSceneName: AlienDimension
+  defaultBossName: ASTRAL VOIDLORD
+  defaultBossSubtitle: Gravity-Warping Rift Sovereign
+  isRandomizedChaosMode: 0
   coreColor: {r: 0.12, g: 0.03, b: 0.24, a: 1}
   midColor: {r: 0.62, g: 0.18, b: 0.96, a: 1}
   edgeColor: {r: 0.22, g: 1, b: 0.56, a: 1}
@@ -28,12 +31,12 @@ MonoBehaviour:
   turbulence: 1.95
   waveScale: 4.8
   distortionStrength: 0.45
-  primaryParticleColor: {r: 0.68, g: 0.26, b: 1, a: 0.8}
+  primaryParticleColor: {r: 0.68, g: 0.26, b: 1, a: 0.82}
   sparkParticleColor: {r: 0.24, g: 1, b: 0.58, a: 1}
   primaryEmissionRate: 32
   sparkEmissionRate: 22
   primarySpeed: 1.35
   primaryGravity: -0.14
-  primarySize: 0.25
+  primarySize: 0.28
   optionalPreviewTexture: {fileID: 0}
   previewBlend: 0

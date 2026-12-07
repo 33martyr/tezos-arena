@@ -40,7 +40,12 @@ Work proceeds strictly **one milestone at a time**. Every gameplay milestone mus
   - Authored WebGL 2.0–safe URP HLSL shader (`RiftGatePortal.shader`) with 4 distinct biome surface profiles (`Pirate's Cove`, `Infernal Realm`, `Frozen Wastes`, `Alien Dimension`), smooth transitions, proximity reactivity, frame runes, dynamic point light, particles, and cinematic `Enter Rift` warp sequence (`SceneManager.LoadSceneAsync` when scene is built, safe Hub fallback until then)
   - Built-in `_PreviewTex` / `_PreviewBlend` shader hook reserved for a future visual milestone showing live animated destination previews inside the portal
   - Verified all 4 worlds, proximity attunement, and `Enter Rift` warp at `240 FPS` with `0` console errors (`11.55 MiB` total; `WebGL.wasm.br` = `8.17 MiB` < `25 MiB` CF limit)
-- [ ] Confirm hands-on DualShock 4 controller feel (sticks, dead zone, triggers, lock-on, camera modes, Rift Gate switching/entry, disconnect/reconnect) in **Google Chrome** and **Mozilla Firefox** before starting Milestone 3 Combat
+- [x] **Pirate Battleplex Arena (`PiratesCove.unity`) & Chaos Rift Randomized Mode:**
+  - Built first playable boss arena (`PiratesCove.unity`) reachable live through the Hub Rift Gate (`[1/5] PIRATE'S COVE`) and linked back via a South Return Rift Gate + Pause `Return to Hub`
+  - Arena features: octagonal battleplex deck, crossed perimeter laser barriers, 5 hovering pirate spectator barges with thruster jets & stadium floodlights, 4 functional launch Jump Pads, explosive barrel clusters, animated **Captain Scrapbeard** (`LockOnTarget`), and Boss Arena HUD banner
+  - Added 5th prismatic Rift mode (**`CHAOS RIFT [RANDOM]`**) + `RiftRunContext` + `ArenaThemeApplier`: dynamically randomizes Boss, portal color palette, lighting, lasers, thrusters, sky/fog, and gravity modifiers across any loaded arena (ready to automatically fan out across all 4 main maps as `InfernalRealm`, `FrozenWastes`, and `AlienDimension` are built)
+  - Fixed soft circular particles (`RiftSoftParticle.shader`) and transient banner placement; verified full **Hub -> Pirate's Cove -> Return to Hub -> Chaos Rift** loop at `240 FPS` with `0` console errors (`11.56 MiB` total; `WebGL.wasm.br` = `8.17 MiB` < `25 MiB` CF limit)
+- [ ] Confirm hands-on DualShock 4 controller feel (sticks, dead zone, triggers, lock-on, camera modes, Rift Gate switching/entry, Pirate Arena jump pads, disconnect/reconnect) in **Google Chrome** and **Mozilla Firefox** before starting Milestone 3 Combat
 
 ---
 

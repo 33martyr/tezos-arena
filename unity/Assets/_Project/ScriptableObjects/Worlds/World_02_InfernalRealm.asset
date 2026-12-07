@@ -17,6 +17,9 @@ MonoBehaviour:
   biomeTag: Volcanic Hellfire Dimension
   description: Churning molten magma chasms, scorched obsidian bridges, rising embers, and relentless hellfire storms.
   targetSceneName: InfernalRealm
+  defaultBossName: PYRO-FORGE WARDEN
+  defaultBossSubtitle: Molten Obsidian Colossus
+  isRandomizedChaosMode: 0
   coreColor: {r: 0.24, g: 0.02, b: 0.02, a: 1}
   midColor: {r: 0.92, g: 0.16, b: 0.02, a: 1}
   edgeColor: {r: 1, g: 0.52, b: 0.06, a: 1}
@@ -28,12 +31,12 @@ MonoBehaviour:
   turbulence: 2.2
   waveScale: 5.2
   distortionStrength: 0.42
-  primaryParticleColor: {r: 1, g: 0.38, b: 0.06, a: 0.82}
+  primaryParticleColor: {r: 1, g: 0.38, b: 0.06, a: 0.85}
   sparkParticleColor: {r: 1, g: 0.88, b: 0.32, a: 1}
   primaryEmissionRate: 36
   sparkEmissionRate: 24
   primarySpeed: 1.85
   primaryGravity: -0.35
-  primarySize: 0.24
+  primarySize: 0.28
   optionalPreviewTexture: {fileID: 0}
   previewBlend: 0

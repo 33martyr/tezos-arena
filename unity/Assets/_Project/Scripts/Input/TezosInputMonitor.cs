@@ -246,6 +246,7 @@ namespace TezosArena.Input
                 if (kb.digit2Key.wasPressedThisFrame) { snap.RiftDirectSlot = 1; kbmActiveThisFrame = true; }
                 if (kb.digit3Key.wasPressedThisFrame) { snap.RiftDirectSlot = 2; kbmActiveThisFrame = true; }
                 if (kb.digit4Key.wasPressedThisFrame) { snap.RiftDirectSlot = 3; kbmActiveThisFrame = true; }
+                if (kb.digit5Key.wasPressedThisFrame) { snap.RiftDirectSlot = 4; kbmActiveThisFrame = true; }
                 if (kb.qKey.isPressed) { snap.SpecialHeld = true; kbmActiveThisFrame = true; }
                 if (kb.qKey.wasPressedThisFrame) { snap.SpecialPressed = true; kbmActiveThisFrame = true; }
                 if (kb.tabKey.wasPressedThisFrame) { snap.LockOnPressed = true; kbmActiveThisFrame = true; }

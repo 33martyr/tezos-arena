@@ -17,6 +17,9 @@ MonoBehaviour:
   biomeTag: Cryogenic Glacial Frontier
   description: Razor-sharp ice spires, howling snowstorms, shattered frozen crystals, and sub-zero ancient reactors.
   targetSceneName: FrozenWastes
+  defaultBossName: CRYO-LEVIATHAN
+  defaultBossSubtitle: Sub-Zero Glacial Dreadnought
+  isRandomizedChaosMode: 0
   coreColor: {r: 0.06, g: 0.22, b: 0.42, a: 1}
   midColor: {r: 0.36, g: 0.78, b: 0.98, a: 1}
   edgeColor: {r: 0.88, g: 0.97, b: 1, a: 1}
@@ -28,12 +31,12 @@ MonoBehaviour:
   turbulence: 0.9
   waveScale: 5.6
   distortionStrength: 0.18
-  primaryParticleColor: {r: 0.86, g: 0.96, b: 1, a: 0.8}
+  primaryParticleColor: {r: 0.86, g: 0.96, b: 1, a: 0.82}
   sparkParticleColor: {r: 0.68, g: 0.94, b: 1, a: 0.95}
   primaryEmissionRate: 34
   sparkEmissionRate: 18
   primarySpeed: 0.95
   primaryGravity: 0.1
-  primarySize: 0.2
+  primarySize: 0.24
   optionalPreviewTexture: {fileID: 0}
   previewBlend: 0

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using TezosArena.Core;
 
 namespace TezosArena.Input
 {
@@ -11,23 +12,28 @@ namespace TezosArena.Input
     public struct InputSnapshot
     {
         public Vector2 Move;
-        public Vector2 Look;
+        public Vector2 LookStick;
+        public Vector2 LookMouseDelta;
+        public Vector2 Look; // Combined look (used by M1 smoke rig; M2 camera scales stick & mouse separately)
         public bool JumpHeld;
         public bool JumpPressed;
+        public bool JumpReleased;
         public bool DodgePressed;
         public bool MeleeHeld;
+        public bool MeleePressed;
         public bool ShootHeld;
         public float ShootAnalog;
         public bool AimHeld;
         public float AimAnalog;
         public bool SpecialHeld;
+        public bool SpecialPressed;
         public bool LockOnPressed;
         public bool PausePressed;
     }
 
     /// <summary>
-    /// Browser-safe Unity Input System wrapper tracking DualShock/Xbox gamepads, KB+M,
-    /// configurable stick dead zones, browser focus unlock, and disconnect/reconnect events.
+    /// Browser-safe Unity Input System wrapper tracking DualShock/DualSense, Xbox gamepads, KB+M,
+    /// configurable stick dead zones, glyph-set auto-detection, browser focus unlock, and disconnect/reconnect logs.
     /// </summary>
     public sealed class TezosInputMonitor : MonoBehaviour
     {
@@ -42,7 +48,12 @@ namespace TezosArena.Input
         public bool HasActiveGamepad { get; private set; }
         public string ActiveGamepadName { get; private set; } = "None detected (press a controller button)";
         public string ActiveSourceLabel { get; private set; } = "Waiting for input";
+        public InputGlyphSet ActiveGlyphSet { get; private set; } = InputGlyphSet.KeyboardMouse;
+        public string LastToastMessage { get; private set; } = string.Empty;
+        public float ToastTimer { get; private set; }
         public IReadOnlyList<string> DeviceEvents => _deviceEvents;
+
+        public event Action<bool> OnBrowserFocusChanged;
 
         private void OnEnable()
         {
@@ -56,6 +67,22 @@ namespace TezosArena.Input
             InputSystem.onDeviceChange -= HandleDeviceChange;
         }
 
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            OnBrowserFocusChanged?.Invoke(hasFocus);
+        }
+
+        public void NotifyPointerUnlockInteraction()
+        {
+            if (!HasUserInteracted)
+            {
+                HasUserInteracted = true;
+                ActiveSourceLabel = "Keyboard & Mouse";
+                ActiveGlyphSet = InputGlyphSet.KeyboardMouse;
+                LogEvent("Unlocked via canvas click.");
+            }
+        }
+
         private void HandleDeviceChange(InputDevice device, InputDeviceChange change)
         {
             if (device is not Gamepad) return;
@@ -64,39 +91,58 @@ namespace TezosArena.Input
             {
                 case InputDeviceChange.Added:
                     LogEvent($"CONNECTED: {device.displayName}");
+                    ShowToast($"Controller connected: {device.displayName}");
                     break;
                 case InputDeviceChange.Removed:
                     LogEvent($"DISCONNECTED: {device.displayName}");
+                    ShowToast($"Controller disconnected: {device.displayName}");
                     break;
                 case InputDeviceChange.Reconnected:
                     LogEvent($"RECONNECTED: {device.displayName}");
+                    ShowToast($"Controller reconnected: {device.displayName}");
                     break;
                 case InputDeviceChange.Disconnected:
                     LogEvent($"LOST CONNECTION: {device.displayName}");
+                    ShowToast($"Controller lost connection: {device.displayName}");
                     break;
             }
 
             RefreshConnectedGamepadsSummary();
         }
 
+        private void ShowToast(string msg)
+        {
+            LastToastMessage = msg;
+            ToastTimer = 3.5f;
+        }
+
         private void RefreshConnectedGamepadsSummary()
         {
-            Gamepad pad = Gamepad.current;
+            Gamepad pad = Gamepad.current ?? (Gamepad.all.Count > 0 ? Gamepad.all[0] : null);
             if (pad != null)
             {
                 HasActiveGamepad = true;
                 ActiveGamepadName = pad.displayName;
-            }
-            else if (Gamepad.all.Count > 0)
-            {
-                HasActiveGamepad = true;
-                ActiveGamepadName = Gamepad.all[0].displayName;
             }
             else
             {
                 HasActiveGamepad = false;
                 ActiveGamepadName = "None detected (press a controller button)";
             }
+        }
+
+        private static InputGlyphSet DetectGamepadGlyphSet(Gamepad pad)
+        {
+            if (pad == null) return InputGlyphSet.KeyboardMouse;
+            string name = (pad.displayName + " " + pad.name + " " + pad.description.manufacturer + " " + pad.description.product).ToLowerInvariant();
+            if (name.Contains("dualshock") || name.Contains("dualsense") ||
+                name.Contains("playstation") || name.Contains("sony") ||
+                name.Contains("ps4") || name.Contains("ps5") ||
+                name.Contains("054c") || name.Contains("wireless controller"))
+            {
+                return InputGlyphSet.PlayStation;
+            }
+            return InputGlyphSet.Xbox;
         }
 
         private void LogEvent(string message)
@@ -111,6 +157,11 @@ namespace TezosArena.Input
 
         private void Update()
         {
+            if (ToastTimer > 0f)
+            {
+                ToastTimer = Mathf.Max(0f, ToastTimer - Time.unscaledDeltaTime);
+            }
+
             InputSnapshot snap = default;
 
             Gamepad pad = Gamepad.current ?? (Gamepad.all.Count > 0 ? Gamepad.all[0] : null);
@@ -129,13 +180,17 @@ namespace TezosArena.Input
                 Vector2 rStick = ApplyRadialDeadZone(pad.rightStick.ReadValue(), stickDeadZone);
 
                 snap.Move = lStick;
+                snap.LookStick = rStick;
                 snap.Look = rStick;
                 snap.JumpHeld = pad.buttonSouth.isPressed;
                 snap.JumpPressed = pad.buttonSouth.wasPressedThisFrame;
+                snap.JumpReleased = pad.buttonSouth.wasReleasedThisFrame;
                 snap.DodgePressed = pad.buttonEast.wasPressedThisFrame;
                 snap.MeleeHeld = pad.buttonWest.isPressed;
+                snap.MeleePressed = pad.buttonWest.wasPressedThisFrame;
                 snap.LockOnPressed = pad.buttonNorth.wasPressedThisFrame;
                 snap.SpecialHeld = pad.rightShoulder.isPressed;
+                snap.SpecialPressed = pad.rightShoulder.wasPressedThisFrame;
                 snap.AimAnalog = pad.leftTrigger.ReadValue();
                 snap.AimHeld = snap.AimAnalog > 0.15f || pad.leftTrigger.isPressed;
                 snap.ShootAnalog = pad.rightTrigger.ReadValue();
@@ -171,9 +226,12 @@ namespace TezosArena.Input
 
                 if (kb.spaceKey.isPressed) { snap.JumpHeld = true; kbmActiveThisFrame = true; }
                 if (kb.spaceKey.wasPressedThisFrame) { snap.JumpPressed = true; kbmActiveThisFrame = true; }
+                if (kb.spaceKey.wasReleasedThisFrame) { snap.JumpReleased = true; }
                 if (kb.leftShiftKey.wasPressedThisFrame) { snap.DodgePressed = true; kbmActiveThisFrame = true; }
                 if (kb.fKey.isPressed || kb.eKey.isPressed) { snap.MeleeHeld = true; kbmActiveThisFrame = true; }
+                if (kb.fKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame) { snap.MeleePressed = true; kbmActiveThisFrame = true; }
                 if (kb.qKey.isPressed) { snap.SpecialHeld = true; kbmActiveThisFrame = true; }
+                if (kb.qKey.wasPressedThisFrame) { snap.SpecialPressed = true; kbmActiveThisFrame = true; }
                 if (kb.tabKey.wasPressedThisFrame) { snap.LockOnPressed = true; kbmActiveThisFrame = true; }
                 if (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame) { snap.PausePressed = true; kbmActiveThisFrame = true; }
             }
@@ -191,32 +249,40 @@ namespace TezosArena.Input
                     snap.AimHeld = true;
                     snap.AimAnalog = Mathf.Max(snap.AimAnalog, 1f);
                     kbmActiveThisFrame = true;
-
-                    // Right-mouse drag orbits preview camera in Milestone 1 smoke test
-                    Vector2 delta = mouse.delta.ReadValue();
-                    if (delta.sqrMagnitude > 0.001f)
-                    {
-                        snap.Look += delta * 0.06f;
-                    }
                 }
                 if (mouse.middleButton.wasPressedThisFrame)
                 {
                     snap.LockOnPressed = true;
                     kbmActiveThisFrame = true;
                 }
+
+                Vector2 delta = mouse.delta.ReadValue();
+                if (Cursor.lockState == CursorLockMode.Locked)
+                {
+                    snap.LookMouseDelta = delta;
+                    snap.Look += delta * 0.06f;
+                    if (delta.sqrMagnitude > 0.25f) kbmActiveThisFrame = true;
+                }
+                else if (mouse.rightButton.isPressed && delta.sqrMagnitude > 0.001f)
+                {
+                    snap.LookMouseDelta = delta;
+                    snap.Look += delta * 0.06f;
+                }
             }
 
             if (gamepadActiveThisFrame)
             {
+                ActiveGlyphSet = DetectGamepadGlyphSet(pad);
                 if (!HasUserInteracted)
                 {
                     HasUserInteracted = true;
                     LogEvent($"Unlocked via Gamepad ({ActiveGamepadName}).");
                 }
-                ActiveSourceLabel = $"Gamepad ({ActiveGamepadName})";
+                ActiveSourceLabel = $"{ActiveGlyphSet} ({ActiveGamepadName})";
             }
             else if (kbmActiveThisFrame)
             {
+                ActiveGlyphSet = InputGlyphSet.KeyboardMouse;
                 if (!HasUserInteracted)
                 {
                     HasUserInteracted = true;

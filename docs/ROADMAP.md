@@ -21,20 +21,21 @@ Work proceeds strictly **one milestone at a time**. Every gameplay milestone mus
 
 ---
 
-## Milestone 2 — Playable Character & Camera *(Next)*
-**Goal:** Original alien hero blockout moving, jumping, double-jumping, dodging, and rotating a console-quality third-person camera in `TestArena.unity` inside the browser.
+## Milestone 2 — Playable Character & Camera *(Built & Verified in Browser — Ready for DualShock 4 Sign-Off)*
+**Goal:** Original alien hero moving, jumping, double-jumping, dodging, and rotating a console-quality 4-mode third-person camera in `TestArena.unity` inside the browser.
 
-- [ ] Build sunlit stylized `TestArena.unity` (platforms, slopes, dodge gaps, boss lock-on dummy totem)
-- [ ] Create proportioned stylized hero proxy matching the hero's locked silhouette (copper-orange/cream palette, split-tip ears, striped tail, backpack, wrench)
-- [ ] Implement responsive third-person `CharacterController` (analog run/walk, coyote time, jump buffering, double jump, dodge with i-frames + cooldown)
-- [ ] Implement custom deterministic third-person camera:
-  - **Free Camera** (right stick / mouse, configurable H/V sensitivity, distance, smooth spherecast collision)
-  - **Locked / Auto-Follow Camera**
-  - **Over-the-Shoulder Aim (`LT / L2`)**
-  - **Boss Lock-On (`Y / Triangle`)** targeting the boss dummy
-- [ ] Add browser-safe *"Press any button or click to start"* focus/gamepad gate + in-game Settings menu (camera mode, sensitivities, dead zones, invert Y)
-- [ ] Set up Animator state machine structure ready for final Blender rig swap
-- [ ] Verify 60 FPS in Chrome & Firefox with DualShock 4 and KB+M
+- [x] Build sunlit stylized `TestArena.unity` (courtyard, turquoise ocean backdrop, jump & double-jump staircase, slope ramp, camera-collision pillars & archway, dodge gate, Captain Scrapbeard Prototype Boss Totem with `LockOnTarget`)
+- [x] Build articulated original alien mechanic hero rig matching the locked silhouette (copper-orange/sandy/cream fur, large split-tip ears, big amber eyes & brows, asymmetrical purple/cyan mechanic armor, backpack with cyan thruster glow, 4-segment striped tail with mechanical tip, oversized modular wrench)
+- [x] Implement responsive third-person `HeroCharacterMotor` (analog walk/run, coyote time, jump buffering, variable jump height, double jump, directional dodge with i-frames + cooldown, OTS aim & lock-on strafing, fall respawn)
+- [x] Implement deterministic 4-mode `ThirdPersonCameraRig`:
+  - **Free Camera** (Right Stick / Pointer-Lock Mouse, configurable H/V sensitivity, distance, invert Y, SphereCast collision avoidance)
+  - **Locked / Auto-Follow Camera** (auto-aligns behind movement with gentle temporary manual adjustment)
+  - **Over-the-Shoulder Aim (`LT / L2` / RMB)** (tight shoulder framing + FOV zoom + dynamic reticle)
+  - **Boss Lock-On (`Y / Triangle` / `Tab` / MMB)** framing hero & boss with screen-projected lock brackets
+- [x] Add browser-safe Pointer Lock guard, focus unlock banner, auto-switching PlayStation/Xbox/KB+M control glyphs, and persistent Pause & Settings Menu (`PlayerPrefs` / WebGL IndexedDB)
+- [x] Implement explicit `HeroProceduralAnimator` state machine (`Idle`, `Walk`, `Run`, `Jump`, `DoubleJump`, `Fall`, `Dodge`, `MeleeSwing`, `Aim`) with optional Unity `Animator` parameter forwarding ready for Blender rig swap
+- [x] Export Brotli WebGL build (`11.32 MiB` total, largest file `WebGL.wasm.br` `7.96 MiB` < `25 MiB` CF limit) and verify `240 FPS`, zero console errors, movement/jump/dodge, Boss Lock-On, and Pause/Resume in Chromium
+- [ ] Confirm hands-on DualShock 4 controller feel (sticks, dead zone, triggers, lock-on, camera modes, disconnect/reconnect) in **Google Chrome** and **Mozilla Firefox** before starting Milestone 3 Combat
 
 ---
 

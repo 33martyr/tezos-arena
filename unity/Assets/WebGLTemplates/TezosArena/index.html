@@ -116,6 +116,26 @@
       const loadingPct = document.querySelector("#loading-pct");
       const warningBanner = document.querySelector("#unity-warning");
 
+      // Gracefully catch browser Pointer Lock rejections (e.g., WrongDocumentError / SecurityError
+      // in unfocused tabs or embedded views) so they never trigger Unity's uncaught-promise alert.
+      if (canvas && typeof canvas.requestPointerLock === "function") {
+        const origRequestPointerLock = canvas.requestPointerLock.bind(canvas);
+        canvas.requestPointerLock = function (...args) {
+          try {
+            const result = origRequestPointerLock(...args);
+            if (result && typeof result.catch === "function") {
+              return result.catch((err) => {
+                console.warn("[TezosArena] Pointer lock declined by browser:", err && err.name ? err.name : err);
+              });
+            }
+            return result;
+          } catch (err) {
+            console.warn("[TezosArena] Pointer lock unavailable:", err && err.name ? err.name : err);
+            return undefined;
+          }
+        };
+      }
+
       function unityShowBanner(msg, type) {
         const div = document.createElement("div");
         div.textContent = msg;

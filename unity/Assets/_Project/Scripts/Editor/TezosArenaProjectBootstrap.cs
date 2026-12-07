@@ -262,7 +262,7 @@ namespace TezosArena.Editor
             // Main URP Camera
             GameObject camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
-            Camera cam = camGo.AddComponent<Camera>();
+            UnityEngine.Camera cam = camGo.AddComponent<UnityEngine.Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.11f, 0.21f, 0.36f);
             cam.fieldOfView = 60f;

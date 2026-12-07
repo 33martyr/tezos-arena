@@ -8,11 +8,10 @@ A browser-native **third-person 3D sci-fi action-adventure & boss-fighting game*
 
 ## Current Status
 
-- **Active Milestone:** Milestone 1 — Project Foundation *(Unity WebGL smoke build exported & verified in Chromium; awaiting hands-on DualShock 4 verification in Chrome & Firefox)*
+- **Active Milestone:** Milestone 2 — Playable Third-Person Character & 4-Mode Camera *(exported & verified live at `240 FPS` in Chromium with zero console errors; ready for hands-on DualShock 4 check in Chrome & Firefox before Milestone 3 Combat)*
 - **Engine Version:** Unity 6.6 (`6000.6.12f1`) + Universal Render Pipeline (URP `17.6.0`) + Unity Input System (`1.20.0`) + WebGL 2.0 / WebAssembly 2023
-- **Latest Verified Build Size:** `11.26 MiB` total — largest file `Build/WebGL.wasm.br` at **`7.97 MiB` / `25.00 MiB`** Cloudflare Pages limit (PASS)
-- **Perspective & Camera:** Third-person action with **Free Camera**, **Locked / Auto-Follow Camera**, **Over-the-Shoulder Aim (`LT / L2`)**, and dedicated **Boss Lock-On (`Y / Triangle`)**
-- **First Playable Objective:** Original alien mechanic hero running, jumping, double-jumping, dodging, and rotating the camera in a 3D browser test arena at 60 FPS with full DualShock/Xbox + Keyboard/Mouse support.
+- **Latest Verified Build Size:** `11.32 MiB` total — largest file `Build/WebGL.wasm.br` at **`7.96 MiB` / `25.00 MiB`** Cloudflare Pages limit (PASS)
+- **Playable Scene:** `TestArena.unity` — articulated original alien mechanic hero (walk/run, jump/double jump, i-frame dodge, procedural animator), 4-mode camera (`Free`, `Locked Follow`, `OTS Aim`, `Boss Lock-On` + SphereCast collision), Settings menu, and Captain Scrapbeard Prototype Boss Totem.
 
 ---
 

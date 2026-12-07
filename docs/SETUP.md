@@ -22,10 +22,10 @@ Already installed and verified on this machine:
 
 ## 3. Rebuilding the WebGL Project From CLI or Unity Editor
 
-- **Inside Unity Editor:** Open `C:\Users\007\Desktop\tezos\unity` in Unity `6000.6.12f1` -> top menu **TezosArena -> Milestone 1 -> Build WebGL Smoke Test**.
+- **Inside Unity Editor:** Open `C:\Users\007\Desktop\tezos\unity` in Unity `6000.6.12f1` -> top menu **TezosArena -> Milestone 2 -> Build Milestone 2 WebGL**.
 - **From PowerShell (headless batchmode):**
   ```powershell
-  & "C:\Program Files\Unity\Hub\Editor\6000.6.12f1\Editor\Unity.exe" -batchmode -nographics -quit -projectPath C:\Users\007\Desktop\tezos\unity -buildTarget WebGL -executeMethod TezosArena.Editor.TezosArenaProjectBootstrap.ConfigureAndBuildSmokeTest
+  & "C:\Program Files\Unity\Hub\Editor\6000.6.12f1\Editor\Unity.exe" -batchmode -nographics -quit -projectPath C:\Users\007\Desktop\tezos\unity -buildTarget WebGL -executeMethod TezosArena.Editor.TestArenaBuilder.BuildMilestone2WebGL
   ```
 
 ---

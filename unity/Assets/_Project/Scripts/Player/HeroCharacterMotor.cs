@@ -1,0 +1,295 @@
+using UnityEngine;
+using TezosArena.Core;
+using TezosArena.Input;
+
+namespace TezosArena.Player
+{
+    /// <summary>
+    /// Responsive third-person CharacterController motor with console action-platformer tuning:
+    /// analog walk/run, coyote time, jump buffering, variable jump height, double jump,
+    /// directional i-frame dodge, OTS aim & boss lock-on strafing, and fall respawn.
+    /// </summary>
+    [RequireComponent(typeof(CharacterController))]
+    public sealed class HeroCharacterMotor : MonoBehaviour
+    {
+        public TezosInputMonitor inputMonitor;
+
+        [Header("Movement Tuning")]
+        public float maxRunSpeed = 9.0f;
+        public float groundAcceleration = 46f;
+        public float groundDeceleration = 38f;
+        public float airAcceleration = 22f;
+        public float rotationSpeed = 16f;
+        public float aimRotationSpeed = 24f;
+        public float aimMoveMultiplier = 0.72f;
+
+        [Header("Jump & Gravity Tuning")]
+        public float jumpHeight = 2.65f;
+        public float doubleJumpHeight = 2.35f;
+        public float gravity = -29f;
+        public float fallGravityMultiplier = 1.35f;
+        public float jumpCutMultiplier = 0.48f;
+        public float coyoteTime = 0.12f;
+        public float jumpBufferTime = 0.12f;
+        public int maxAirJumps = 1;
+
+        [Header("Dodge Tuning")]
+        public float dodgeSpeed = 15.5f;
+        public float dodgeDuration = 0.24f;
+        public float dodgeInvulnDuration = 0.28f;
+        public float dodgeCooldown = 0.55f;
+
+        [Header("Respawn Safety")]
+        public Vector3 spawnPosition = new Vector3(0f, 0.2f, -10f);
+        public float respawnKillY = -12f;
+
+        private CharacterController _controller;
+        private Vector3 _horizontalVelocity;
+        private float _verticalVelocity;
+        private float _coyoteTimer;
+        private float _jumpBufferTimer;
+        private int _airJumpsRemaining;
+
+        private float _dodgeTimer;
+        private float _invulnTimer;
+        private float _dodgeCooldownTimer;
+        private Vector3 _dodgeDirection = Vector3.forward;
+        private bool _usedAirDodge;
+
+        private float _wrenchSwingTimer;
+        private float _shootPulseTimer;
+        private float _landPulseTimer;
+        private bool _wasGrounded;
+
+        // Driven each frame by ThirdPersonCameraRig before or alongside motor tick
+        public Vector3 CameraForwardPlanar { get; set; } = Vector3.forward;
+        public Vector3 CameraRightPlanar { get; set; } = Vector3.right;
+        public LockOnTarget LockedTarget { get; set; }
+        public bool IsPaused { get; set; }
+
+        // Read-only runtime state for HeroProceduralAnimator & HUD
+        public bool IsGrounded { get; private set; }
+        public bool IsDodging => _dodgeTimer > 0f;
+        public bool IsInvulnerable => _invulnTimer > 0f;
+        public bool IsAiming { get; private set; }
+        public bool IsSwingingWrench => _wrenchSwingTimer > 0f;
+        public float WrenchSwingNormalized => _wrenchSwingTimer > 0f ? 1f - (_wrenchSwingTimer / 0.32f) : 0f;
+        public bool IsShootingPulse => _shootPulseTimer > 0f;
+        public bool JustDoubleJumped { get; private set; }
+        public bool JustLanded { get; private set; }
+        public float LandPulseNormalized => _landPulseTimer > 0f ? _landPulseTimer / 0.16f : 0f;
+        public int AirJumpsRemaining => _airJumpsRemaining;
+        public float DodgeCooldownNormalized => dodgeCooldown > 0f ? Mathf.Clamp01(1f - (_dodgeCooldownTimer / dodgeCooldown)) : 1f;
+        public float PlanarSpeed => _horizontalVelocity.magnitude;
+        public float NormalizedSpeed => maxRunSpeed > 0.01f ? Mathf.Clamp01(PlanarSpeed / maxRunSpeed) : 0f;
+        public float VerticalVelocity => _verticalVelocity;
+        public Vector3 PlanarVelocity => _horizontalVelocity;
+        public Vector3 DodgeDirection => _dodgeDirection;
+        public float DodgeNormalized => dodgeDuration > 0f && _dodgeTimer > 0f ? 1f - (_dodgeTimer / dodgeDuration) : 0f;
+
+        private void Awake()
+        {
+            _controller = GetComponent<CharacterController>();
+            _airJumpsRemaining = maxAirJumps;
+            _wasGrounded = true;
+        }
+
+        public void ResetToSpawn()
+        {
+            if (_controller == null) _controller = GetComponent<CharacterController>();
+            _controller.enabled = false;
+            transform.position = spawnPosition;
+            transform.rotation = Quaternion.identity;
+            _controller.enabled = true;
+
+            _horizontalVelocity = Vector3.zero;
+            _verticalVelocity = 0f;
+            _dodgeTimer = 0f;
+            _invulnTimer = 0f;
+            _dodgeCooldownTimer = 0f;
+            _airJumpsRemaining = maxAirJumps;
+            _usedAirDodge = false;
+        }
+
+        private void Update()
+        {
+            JustDoubleJumped = false;
+            JustLanded = false;
+
+            if (IsPaused || inputMonitor == null) return;
+
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            InputSnapshot input = inputMonitor.Current;
+
+            if (_dodgeCooldownTimer > 0f) _dodgeCooldownTimer = Mathf.Max(0f, _dodgeCooldownTimer - dt);
+            if (_invulnTimer > 0f) _invulnTimer = Mathf.Max(0f, _invulnTimer - dt);
+            if (_wrenchSwingTimer > 0f) _wrenchSwingTimer = Mathf.Max(0f, _wrenchSwingTimer - dt);
+            if (_shootPulseTimer > 0f) _shootPulseTimer = Mathf.Max(0f, _shootPulseTimer - dt);
+            if (_landPulseTimer > 0f) _landPulseTimer = Mathf.Max(0f, _landPulseTimer - dt);
+
+            IsAiming = input.AimHeld;
+
+            // Milestone 2 combat-feel animation triggers (full hitboxes & pooled weapons come in Milestone 3)
+            if (input.MeleePressed && _wrenchSwingTimer <= 0.05f && !IsDodging)
+            {
+                _wrenchSwingTimer = 0.32f;
+            }
+            if (input.ShootHeld && _shootPulseTimer <= 0f)
+            {
+                _shootPulseTimer = 0.14f;
+            }
+
+            // Compute camera-relative desired move vector
+            Vector3 camFwd = CameraForwardPlanar.sqrMagnitude > 0.001f ? CameraForwardPlanar.normalized : Vector3.forward;
+            Vector3 camRight = CameraRightPlanar.sqrMagnitude > 0.001f ? CameraRightPlanar.normalized : Vector3.right;
+            Vector3 desiredMove = camFwd * input.Move.y + camRight * input.Move.x;
+            float moveMag = Mathf.Clamp01(desiredMove.magnitude);
+            Vector3 moveDir = moveMag > 0.001f ? (desiredMove / desiredMove.magnitude) : Vector3.zero;
+
+            // Jump buffer & coyote timers
+            if (IsGrounded)
+            {
+                _coyoteTimer = coyoteTime;
+                _airJumpsRemaining = maxAirJumps;
+                _usedAirDodge = false;
+            }
+            else
+            {
+                _coyoteTimer = Mathf.Max(0f, _coyoteTimer - dt);
+            }
+
+            if (input.JumpPressed)
+            {
+                _jumpBufferTimer = jumpBufferTime;
+            }
+            else
+            {
+                _jumpBufferTimer = Mathf.Max(0f, _jumpBufferTimer - dt);
+            }
+
+            // Directional Dodge with i-frames
+            bool canDodge = _dodgeCooldownTimer <= 0f && !IsDodging && (IsGrounded || !_usedAirDodge);
+            if (input.DodgePressed && canDodge)
+            {
+                _dodgeTimer = dodgeDuration;
+                _invulnTimer = dodgeInvulnDuration;
+                _dodgeCooldownTimer = dodgeCooldown;
+                _dodgeDirection = moveMag > 0.05f ? moveDir : transform.forward;
+                if (!IsGrounded)
+                {
+                    _usedAirDodge = true;
+                    _verticalVelocity = Mathf.Max(_verticalVelocity, 1.5f);
+                }
+            }
+
+            // Horizontal velocity update
+            if (_dodgeTimer > 0f)
+            {
+                _dodgeTimer = Mathf.Max(0f, _dodgeTimer - dt);
+                _horizontalVelocity = _dodgeDirection * dodgeSpeed;
+            }
+            else
+            {
+                float targetSpeed = maxRunSpeed * moveMag * (IsAiming ? aimMoveMultiplier : 1f);
+                Vector3 targetVel = moveDir * targetSpeed;
+                float accel = IsGrounded
+                    ? (moveMag > 0.01f ? groundAcceleration : groundDeceleration)
+                    : airAcceleration;
+                _horizontalVelocity = Vector3.MoveTowards(_horizontalVelocity, targetVel, accel * dt);
+            }
+
+            // Grounded jump (with coyote + buffer) or midair Double Jump
+            if (_jumpBufferTimer > 0f && !IsDodging)
+            {
+                if (_coyoteTimer > 0f)
+                {
+                    _verticalVelocity = Mathf.Sqrt(2f * Mathf.Abs(gravity) * jumpHeight);
+                    _coyoteTimer = 0f;
+                    _jumpBufferTimer = 0f;
+                    IsGrounded = false;
+                }
+                else if (_airJumpsRemaining > 0)
+                {
+                    _verticalVelocity = Mathf.Sqrt(2f * Mathf.Abs(gravity) * doubleJumpHeight);
+                    _airJumpsRemaining--;
+                    _jumpBufferTimer = 0f;
+                    JustDoubleJumped = true;
+                }
+            }
+
+            // Variable jump height when player releases Jump early while ascending
+            if (input.JumpReleased && _verticalVelocity > 0f)
+            {
+                _verticalVelocity *= jumpCutMultiplier;
+            }
+
+            // Apply gravity (snappier descent for console platformer feel)
+            float effectiveGravity = _verticalVelocity < 0f ? gravity * fallGravityMultiplier : gravity;
+            if (IsGrounded && _verticalVelocity < 0f)
+            {
+                _verticalVelocity = -3.5f; // Keeps CharacterController cleanly grounded on ramps/slopes
+            }
+            else
+            {
+                _verticalVelocity += effectiveGravity * dt;
+                _verticalVelocity = Mathf.Max(_verticalVelocity, -34f);
+            }
+
+            // Move via CharacterController
+            Vector3 motion = (_horizontalVelocity + Vector3.up * _verticalVelocity) * dt;
+            CollisionFlags flags = _controller.Move(motion);
+            bool nowGrounded = (flags & CollisionFlags.Below) != 0 || _controller.isGrounded;
+
+            if (nowGrounded && !_wasGrounded && _verticalVelocity <= 0f)
+            {
+                JustLanded = true;
+                _landPulseTimer = 0.16f;
+            }
+            IsGrounded = nowGrounded;
+            _wasGrounded = nowGrounded;
+
+            // Character facing orientation
+            Vector3 desiredFacing = Vector3.zero;
+            float turnRate = rotationSpeed;
+            if (IsDodging)
+            {
+                desiredFacing = _dodgeDirection;
+                turnRate = aimRotationSpeed;
+            }
+            else if (IsAiming)
+            {
+                desiredFacing = camFwd;
+                turnRate = aimRotationSpeed;
+            }
+            else if (LockedTarget != null && moveMag < 0.05f)
+            {
+                Vector3 toBoss = LockedTarget.AimWorldPosition - transform.position;
+                toBoss.y = 0f;
+                if (toBoss.sqrMagnitude > 0.01f) desiredFacing = toBoss.normalized;
+            }
+            else if (LockedTarget != null && (IsSwingingWrench || IsShootingPulse))
+            {
+                Vector3 toBoss = LockedTarget.AimWorldPosition - transform.position;
+                toBoss.y = 0f;
+                if (toBoss.sqrMagnitude > 0.01f) desiredFacing = toBoss.normalized;
+                turnRate = aimRotationSpeed;
+            }
+            else if (moveMag > 0.05f)
+            {
+                desiredFacing = moveDir;
+            }
+
+            if (desiredFacing.sqrMagnitude > 0.001f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(desiredFacing, Vector3.up);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, turnRate * dt);
+            }
+
+            // Safety respawn if player falls off the test arena
+            if (transform.position.y < respawnKillY)
+            {
+                ResetToSpawn();
+            }
+        }
+    }
+}

@@ -29,6 +29,10 @@ namespace TezosArena.Input
         public bool SpecialPressed;
         public bool LockOnPressed;
         public bool PausePressed;
+        public bool RiftPrevPressed;
+        public bool RiftNextPressed;
+        public bool RiftInteractPressed;
+        public int RiftDirectSlot; // -1 if none, 0..3 for quick world select keys 1..4
     }
 
     /// <summary>
@@ -163,6 +167,7 @@ namespace TezosArena.Input
             }
 
             InputSnapshot snap = default;
+            snap.RiftDirectSlot = -1;
 
             Gamepad pad = Gamepad.current ?? (Gamepad.all.Count > 0 ? Gamepad.all[0] : null);
             Keyboard kb = Keyboard.current;
@@ -196,10 +201,14 @@ namespace TezosArena.Input
                 snap.ShootAnalog = pad.rightTrigger.ReadValue();
                 snap.ShootHeld = snap.ShootAnalog > 0.15f || pad.rightTrigger.isPressed;
                 snap.PausePressed = pad.startButton.wasPressedThisFrame;
+                snap.RiftPrevPressed = pad.dpad.left.wasPressedThisFrame || pad.leftShoulder.wasPressedThisFrame;
+                snap.RiftNextPressed = pad.dpad.right.wasPressedThisFrame;
+                snap.RiftInteractPressed = pad.dpad.up.wasPressedThisFrame;
 
                 if (lStick.sqrMagnitude > 0.001f || rStick.sqrMagnitude > 0.001f ||
                     snap.JumpHeld || snap.DodgePressed || snap.MeleeHeld || snap.LockOnPressed ||
-                    snap.SpecialHeld || snap.AimHeld || snap.ShootHeld || snap.PausePressed)
+                    snap.SpecialHeld || snap.AimHeld || snap.ShootHeld || snap.PausePressed ||
+                    snap.RiftPrevPressed || snap.RiftNextPressed || snap.RiftInteractPressed)
                 {
                     gamepadActiveThisFrame = true;
                 }
@@ -228,8 +237,15 @@ namespace TezosArena.Input
                 if (kb.spaceKey.wasPressedThisFrame) { snap.JumpPressed = true; kbmActiveThisFrame = true; }
                 if (kb.spaceKey.wasReleasedThisFrame) { snap.JumpReleased = true; }
                 if (kb.leftShiftKey.wasPressedThisFrame) { snap.DodgePressed = true; kbmActiveThisFrame = true; }
-                if (kb.fKey.isPressed || kb.eKey.isPressed) { snap.MeleeHeld = true; kbmActiveThisFrame = true; }
-                if (kb.fKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame) { snap.MeleePressed = true; kbmActiveThisFrame = true; }
+                if (kb.fKey.isPressed) { snap.MeleeHeld = true; kbmActiveThisFrame = true; }
+                if (kb.fKey.wasPressedThisFrame) { snap.MeleePressed = true; kbmActiveThisFrame = true; }
+                if (kb.eKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) { snap.RiftInteractPressed = true; kbmActiveThisFrame = true; }
+                if (kb.leftBracketKey.wasPressedThisFrame || kb.zKey.wasPressedThisFrame) { snap.RiftPrevPressed = true; kbmActiveThisFrame = true; }
+                if (kb.rightBracketKey.wasPressedThisFrame || kb.cKey.wasPressedThisFrame) { snap.RiftNextPressed = true; kbmActiveThisFrame = true; }
+                if (kb.digit1Key.wasPressedThisFrame) { snap.RiftDirectSlot = 0; kbmActiveThisFrame = true; }
+                if (kb.digit2Key.wasPressedThisFrame) { snap.RiftDirectSlot = 1; kbmActiveThisFrame = true; }
+                if (kb.digit3Key.wasPressedThisFrame) { snap.RiftDirectSlot = 2; kbmActiveThisFrame = true; }
+                if (kb.digit4Key.wasPressedThisFrame) { snap.RiftDirectSlot = 3; kbmActiveThisFrame = true; }
                 if (kb.qKey.isPressed) { snap.SpecialHeld = true; kbmActiveThisFrame = true; }
                 if (kb.qKey.wasPressedThisFrame) { snap.SpecialPressed = true; kbmActiveThisFrame = true; }
                 if (kb.tabKey.wasPressedThisFrame) { snap.LockOnPressed = true; kbmActiveThisFrame = true; }

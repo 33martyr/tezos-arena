@@ -7,9 +7,20 @@ This file is kept updated at the end of every milestone and work session.
 ## Active Verification Items
 
 - **[M2-VERIFY-001] DualShock 4 & Firefox hands-on check pending:**
-  - *Status:* Milestone 2 Unity `6000.6.12f1` WebGL build (`TestArena.unity`) is verified live in Chromium at `240 FPS` with zero console errors, Brotli headers, `7.96 MiB` largest file, movement/jump/dodge, Boss Lock-On, and Pause/Settings Resume. Ready for hands-on DualShock 4 testing in Chrome and Firefox before starting Milestone 3 (Combat).
+  - *Status:* Milestone 2 + **Rift Gate** Unity `6000.6.12f1` WebGL build (`TestArena.unity`) is verified live in Chromium at `240 FPS` with zero console errors, Brotli headers, `8.17 MiB` largest file, movement/jump/dodge, Boss Lock-On, Pause/Settings Resume, and all 4 Rift Gate worlds + `Enter Rift` warp. Ready for hands-on DualShock 4 testing in Chrome and Firefox before starting Milestone 3 (Combat).
 - **[M1-GIT-001] GitHub remote not yet configured:**
   - *Status:* Local commits are clean on `main`; awaiting target GitHub repository URL to add `origin` and push.
+
+---
+
+## Minor Visual Polish Queued for Next Build
+
+- **[RIFT-VFX-001] Particle soft-circle blend state on `Mat_RiftParticle.mat`:**
+  - URP `Particles/Unlit` renders square quads when `_Surface`/`_Blend` are set via script without explicit `_SrcBlend`/`_DstBlend` overrides. Replace with a lightweight custom additive radial-glow particle shader in the next build so mist/embers/snowflakes/sparks render as soft circular orbs.
+- **[HUD-003] Transient Rift status banner vertical placement:**
+  - Move the transient 4.5s Rift status notice from top-center (`y = 14px`, which briefly overlaps left/right HUD cards on `1144px` widths) to bottom-center (`y = Screen.height - 84px`) in the next build.
+- **[RIFT-FUTURE-001] Live animated destination preview inside the Rift Gate:**
+  - Intentionally deferred to a future visual milestone once world scenes (`PiratesCove.unity`, etc.) exist; `RiftGatePortal.shader` (`_PreviewTex`, `_PreviewBlend`) and `RiftWorldDefinition` already expose the hook.
 
 ---
 

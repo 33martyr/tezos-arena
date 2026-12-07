@@ -6,6 +6,7 @@
     "TezosArena.Input",
     "TezosArena.Player",
     "TezosArena.Camera",
+    "TezosArena.RiftGate",
     "Unity.InputSystem"
   ],
   "includePlatforms": [],

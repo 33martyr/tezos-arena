@@ -6,6 +6,7 @@
     "TezosArena.Input",
     "TezosArena.Player",
     "TezosArena.Camera",
+    "TezosArena.RiftGate",
     "TezosArena.UI",
     "Unity.InputSystem",
     "Unity.RenderPipelines.Universal.Runtime"

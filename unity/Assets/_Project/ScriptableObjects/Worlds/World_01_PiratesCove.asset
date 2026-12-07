@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29fa19c016b40734e8366f240dd863a5, type: 3}
+  m_Name: World_01_PiratesCove
+  m_EditorClassIdentifier: TezosArena.Core::TezosArena.Core.RiftWorldDefinition
+  worldId: pirates-cove
+  displayName: PIRATE'S COVE
+  biomeTag: "Tropical Boss Arena \u2014 Captain Scrapbeard"
+  description: Turquoise seas, mechanical pirate galleons, explosive barrels, and Captain Scrapbeard's cannon stronghold.
+  targetSceneName: PiratesCove
+  coreColor: {r: 0.02, g: 0.28, b: 0.42, a: 1}
+  midColor: {r: 0.05, g: 0.78, b: 0.88, a: 1}
+  edgeColor: {r: 0.22, g: 0.96, b: 1, a: 1}
+  sparkColor: {r: 1, g: 0.8, b: 0.24, a: 1}
+  lightColor: {r: 0.14, g: 0.88, b: 0.96, a: 1}
+  lightIntensity: 7
+  patternStyle: 0
+  swirlSpeed: 1.45
+  turbulence: 1.15
+  waveScale: 4.2
+  distortionStrength: 0.26
+  primaryParticleColor: {r: 0.36, g: 0.94, b: 1, a: 0.75}
+  sparkParticleColor: {r: 1, g: 0.82, b: 0.28, a: 0.95}
+  primaryEmissionRate: 28
+  sparkEmissionRate: 16
+  primarySpeed: 1.15
+  primaryGravity: -0.06
+  primarySize: 0.28
+  optionalPreviewTexture: {fileID: 0}
+  previewBlend: 0

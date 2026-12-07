@@ -13,6 +13,7 @@ using TezosArena.Camera;
 using TezosArena.Core;
 using TezosArena.Input;
 using TezosArena.Player;
+using TezosArena.RiftGate;
 using TezosArena.UI;
 
 namespace TezosArena.Editor
@@ -26,6 +27,8 @@ namespace TezosArena.Editor
         private const string TestArenaScenePath = "Assets/_Project/Scenes/TestArena.unity";
         private const string SmokeScenePath = "Assets/_Project/Scenes/SmokeTest.unity";
         private const string MaterialsDir = "Assets/_Project/Art/Materials";
+        private const string TexturesDir = "Assets/_Project/Art/Textures";
+        private const string WorldsDir = "Assets/_Project/ScriptableObjects/Worlds";
         private const string WebGLBuildDir = "Builds/WebGL";
         private const int IgnoreRaycastLayer = 2;
 
@@ -225,10 +228,72 @@ namespace TezosArena.Editor
             // Camera Collision Test Pillars & Wall Cover (tests SphereCast camera pull-in cleanly)
             AddPart(env.transform, "CollisionWall_SW", PrimitiveType.Cube, new Vector3(-6.5f, 2.5f, -13.5f), new Vector3(6.5f, 5.0f, 1.1f), matWallMetal, null, false);
             AddPart(env.transform, "CollisionPillar_SE", PrimitiveType.Cube, new Vector3(7.0f, 3.0f, -12.5f), new Vector3(2.2f, 6.0f, 2.2f), matWallMetal, null, false);
-            AddPart(env.transform, "CollisionArch_Left", PrimitiveType.Cube, new Vector3(-4.5f, 2.6f, 6.5f), new Vector3(1.4f, 5.2f, 1.4f), matWallMetal, null, false);
-            AddPart(env.transform, "CollisionArch_Right", PrimitiveType.Cube, new Vector3(4.5f, 2.6f, 6.5f), new Vector3(1.4f, 5.2f, 1.4f), matWallMetal, null, false);
-            AddPart(env.transform, "CollisionArch_Top", PrimitiveType.Cube, new Vector3(0f, 5.2f, 6.5f), new Vector3(10.6f, 1.0f, 1.5f), matWallMetal, null, false);
-            AddPart(env.transform, "CollisionArch_Glow", PrimitiveType.Cube, new Vector3(0f, 4.65f, 6.5f), new Vector3(7.6f, 0.18f, 0.35f), matTrimCyan, null, true);
+
+            // =========================================================================
+            // 1B. THE RIFT GATE — CENTRAL DIMENSIONAL LEVEL-SELECT PORTAL
+            // Preserves the recognizable central dark-metal archway frame while transforming
+            // its interior, inner rune strips, lighting, and particles dynamically per world.
+            // =========================================================================
+            RiftWorldCatalog worldCatalog = CreateOrUpdateRiftWorldCatalog();
+            Material matPortalSurface = CreateOrUpdatePortalMaterial();
+            Material matRiftParticle = CreateOrUpdateParticleMaterial();
+
+            GameObject riftRoot = new GameObject("RiftGate");
+            riftRoot.transform.position = new Vector3(0f, 0f, 6.5f);
+
+            // Recognizable physical frame (same placement & silhouette as original central arch)
+            AddPart(riftRoot.transform, "RiftFrame_PillarLeft", PrimitiveType.Cube, new Vector3(-4.5f, 2.6f, 0f), new Vector3(1.4f, 5.2f, 1.4f), matWallMetal, null, false);
+            AddPart(riftRoot.transform, "RiftFrame_PillarRight", PrimitiveType.Cube, new Vector3(4.5f, 2.6f, 0f), new Vector3(1.4f, 5.2f, 1.4f), matWallMetal, null, false);
+            AddPart(riftRoot.transform, "RiftFrame_TopLintel", PrimitiveType.Cube, new Vector3(0f, 5.2f, 0f), new Vector3(10.6f, 1.0f, 1.5f), matWallMetal, null, false);
+            AddPart(riftRoot.transform, "RiftFrame_Threshold", PrimitiveType.Cube, new Vector3(0f, 0.08f, 0f), new Vector3(8.2f, 0.16f, 1.8f), matWallMetal, null, false);
+
+            // Dynamic inner energy rune strips that tint & pulse with the selected world
+            GameObject runeTop = AddPart(riftRoot.transform, "RiftRune_Top", PrimitiveType.Cube, new Vector3(0f, 4.65f, 0f), new Vector3(7.6f, 0.22f, 0.42f), matTrimCyan, null, true);
+            GameObject runeLeft = AddPart(riftRoot.transform, "RiftRune_Left", PrimitiveType.Cube, new Vector3(-3.78f, 2.38f, 0f), new Vector3(0.20f, 4.45f, 0.42f), matTrimCyan, null, true);
+            GameObject runeRight = AddPart(riftRoot.transform, "RiftRune_Right", PrimitiveType.Cube, new Vector3(3.78f, 2.38f, 0f), new Vector3(0.20f, 4.45f, 0.42f), matTrimCyan, null, true);
+            GameObject runeFloor = AddPart(riftRoot.transform, "RiftRune_ThresholdGlow", PrimitiveType.Cube, new Vector3(0f, 0.17f, 0f), new Vector3(7.6f, 0.06f, 0.50f), matTrimCyan, null, true);
+
+            // Swirling Dimensional Portal Surface inside the frame
+            GameObject portalQuad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            portalQuad.name = "RiftPortalSurface";
+            portalQuad.layer = IgnoreRaycastLayer;
+            portalQuad.transform.SetParent(riftRoot.transform, false);
+            portalQuad.transform.localPosition = new Vector3(0f, 2.40f, 0f);
+            portalQuad.transform.localScale = new Vector3(7.65f, 4.55f, 1f);
+            UnityEngine.Object.DestroyImmediate(portalQuad.GetComponent<Collider>());
+            Renderer portalRenderer = portalQuad.GetComponent<Renderer>();
+            portalRenderer.sharedMaterial = matPortalSurface;
+            portalRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            portalRenderer.receiveShadows = false;
+
+            // Dynamic Portal Point Light illuminating the hero & stone deck in the selected world's colors
+            GameObject portalLightGo = new GameObject("RiftPortalLight");
+            portalLightGo.transform.SetParent(riftRoot.transform, false);
+            portalLightGo.transform.localPosition = new Vector3(0f, 2.5f, -1.25f);
+            Light portalLight = portalLightGo.AddComponent<Light>();
+            portalLight.type = LightType.Point;
+            portalLight.range = 20f;
+            portalLight.intensity = 6.5f;
+            portalLight.color = new Color(0.14f, 0.86f, 0.96f);
+
+            // World-reactive WebGL-budgeted Particle Systems (primary atmosphere + sparks)
+            ParticleSystem primaryPs = CreateRiftParticleSystem(riftRoot.transform, "RiftParticles_Primary", matRiftParticle, maxParticles: 64, rate: 28f, size: 0.26f, speed: 1.15f);
+            ParticleSystem sparkPs = CreateRiftParticleSystem(riftRoot.transform, "RiftParticles_Sparks", matRiftParticle, maxParticles: 48, rate: 14f, size: 0.11f, speed: 2.2f);
+
+            RiftGateController riftController = riftRoot.AddComponent<RiftGateController>();
+            riftController.catalog = worldCatalog;
+            riftController.portalCenter = riftRoot.transform;
+            riftController.portalSurfaceRenderer = portalRenderer;
+            riftController.frameAccentRenderers = new[]
+            {
+                runeTop.GetComponent<Renderer>(),
+                runeLeft.GetComponent<Renderer>(),
+                runeRight.GetComponent<Renderer>(),
+                runeFloor.GetComponent<Renderer>()
+            };
+            riftController.portalLight = portalLight;
+            riftController.primaryParticles = primaryPs;
+            riftController.sparkParticles = sparkPs;
 
             // Dodge-test gate (low amber energy bar you can dodge through cleanly)
             AddPart(env.transform, "DodgeGate_PostL", PrimitiveType.Cube, new Vector3(-2.6f, 1.1f, -4.0f), new Vector3(0.45f, 2.2f, 0.45f), matWallMetal, null, false);
@@ -437,12 +502,15 @@ namespace TezosArena.Editor
 
             motor.inputMonitor = input;
             camRig.inputMonitor = input;
+            riftController.inputMonitor = input;
+            riftController.heroMotor = motor;
 
             hud.perfMonitor = perf;
             hud.inputMonitor = input;
             hud.heroMotor = motor;
             hud.heroAnimator = heroAnim;
             hud.cameraRig = camRig;
+            hud.riftGate = riftController;
 
             Directory.CreateDirectory(Path.GetDirectoryName(TestArenaScenePath) ?? "Assets/_Project/Scenes");
             EditorSceneManager.SaveScene(scene, TestArenaScenePath);
@@ -453,6 +521,290 @@ namespace TezosArena.Editor
                 new EditorBuildSettingsScene(TestArenaScenePath, true),
                 new EditorBuildSettingsScene(SmokeScenePath, false)
             };
+        }
+
+        private static RiftWorldDefinition CreateOrUpdateWorldAsset(string fileName, Action<RiftWorldDefinition> configure)
+        {
+            Directory.CreateDirectory(WorldsDir);
+            string path = $"{WorldsDir}/{fileName}.asset";
+            RiftWorldDefinition asset = AssetDatabase.LoadAssetAtPath<RiftWorldDefinition>(path);
+            if (asset == null)
+            {
+                asset = ScriptableObject.CreateInstance<RiftWorldDefinition>();
+                AssetDatabase.CreateAsset(asset, path);
+            }
+            configure(asset);
+            EditorUtility.SetDirty(asset);
+            return asset;
+        }
+
+        private static RiftWorldCatalog CreateOrUpdateRiftWorldCatalog()
+        {
+            RiftWorldDefinition pirates = CreateOrUpdateWorldAsset("World_01_PiratesCove", w =>
+            {
+                w.worldId = "pirates-cove";
+                w.displayName = "PIRATE'S COVE";
+                w.biomeTag = "Tropical Boss Arena — Captain Scrapbeard";
+                w.description = "Turquoise seas, mechanical pirate galleons, explosive barrels, and Captain Scrapbeard's cannon stronghold.";
+                w.targetSceneName = "PiratesCove";
+                w.coreColor = new Color(0.02f, 0.28f, 0.42f, 1f);
+                w.midColor = new Color(0.05f, 0.78f, 0.88f, 1f);
+                w.edgeColor = new Color(0.22f, 0.96f, 1.00f, 1f);
+                w.sparkColor = new Color(1.00f, 0.80f, 0.24f, 1f);
+                w.lightColor = new Color(0.14f, 0.88f, 0.96f, 1f);
+                w.lightIntensity = 7.0f;
+                w.patternStyle = RiftPatternStyle.OceanVortex;
+                w.swirlSpeed = 1.45f;
+                w.turbulence = 1.15f;
+                w.waveScale = 4.2f;
+                w.distortionStrength = 0.26f;
+                w.primaryParticleColor = new Color(0.36f, 0.94f, 1.00f, 0.75f);
+                w.sparkParticleColor = new Color(1.00f, 0.82f, 0.28f, 0.95f);
+                w.primaryEmissionRate = 28f;
+                w.sparkEmissionRate = 16f;
+                w.primarySpeed = 1.15f;
+                w.primaryGravity = -0.06f;
+                w.primarySize = 0.28f;
+            });
+
+            RiftWorldDefinition infernal = CreateOrUpdateWorldAsset("World_02_InfernalRealm", w =>
+            {
+                w.worldId = "infernal-realm";
+                w.displayName = "INFERNAL REALM";
+                w.biomeTag = "Volcanic Hellfire Dimension";
+                w.description = "Churning molten magma chasms, scorched obsidian bridges, rising embers, and relentless hellfire storms.";
+                w.targetSceneName = "InfernalRealm";
+                w.coreColor = new Color(0.24f, 0.02f, 0.02f, 1f);
+                w.midColor = new Color(0.92f, 0.16f, 0.02f, 1f);
+                w.edgeColor = new Color(1.00f, 0.52f, 0.06f, 1f);
+                w.sparkColor = new Color(1.00f, 0.86f, 0.34f, 1f);
+                w.lightColor = new Color(1.00f, 0.36f, 0.06f, 1f);
+                w.lightIntensity = 8.5f;
+                w.patternStyle = RiftPatternStyle.InfernalHellfire;
+                w.swirlSpeed = 2.05f;
+                w.turbulence = 2.20f;
+                w.waveScale = 5.2f;
+                w.distortionStrength = 0.42f;
+                w.primaryParticleColor = new Color(1.00f, 0.38f, 0.06f, 0.82f);
+                w.sparkParticleColor = new Color(1.00f, 0.88f, 0.32f, 1.00f);
+                w.primaryEmissionRate = 36f;
+                w.sparkEmissionRate = 24f;
+                w.primarySpeed = 1.85f;
+                w.primaryGravity = -0.35f;
+                w.primarySize = 0.24f;
+            });
+
+            RiftWorldDefinition frozen = CreateOrUpdateWorldAsset("World_03_FrozenWastes", w =>
+            {
+                w.worldId = "frozen-wastes";
+                w.displayName = "FROZEN WASTES";
+                w.biomeTag = "Cryogenic Glacial Frontier";
+                w.description = "Razor-sharp ice spires, howling snowstorms, shattered frozen crystals, and sub-zero ancient reactors.";
+                w.targetSceneName = "FrozenWastes";
+                w.coreColor = new Color(0.06f, 0.22f, 0.42f, 1f);
+                w.midColor = new Color(0.36f, 0.78f, 0.98f, 1f);
+                w.edgeColor = new Color(0.88f, 0.97f, 1.00f, 1f);
+                w.sparkColor = new Color(0.75f, 0.96f, 1.00f, 1f);
+                w.lightColor = new Color(0.56f, 0.88f, 1.00f, 1f);
+                w.lightIntensity = 7.2f;
+                w.patternStyle = RiftPatternStyle.FrozenCrystals;
+                w.swirlSpeed = 1.05f;
+                w.turbulence = 0.90f;
+                w.waveScale = 5.6f;
+                w.distortionStrength = 0.18f;
+                w.primaryParticleColor = new Color(0.86f, 0.96f, 1.00f, 0.80f);
+                w.sparkParticleColor = new Color(0.68f, 0.94f, 1.00f, 0.95f);
+                w.primaryEmissionRate = 34f;
+                w.sparkEmissionRate = 18f;
+                w.primarySpeed = 0.95f;
+                w.primaryGravity = 0.10f;
+                w.primarySize = 0.20f;
+            });
+
+            RiftWorldDefinition alien = CreateOrUpdateWorldAsset("World_04_AlienDimension", w =>
+            {
+                w.worldId = "alien-dimension";
+                w.displayName = "ALIEN DIMENSION";
+                w.biomeTag = "Fractured Astral Anomaly";
+                w.description = "Warped gravity reefs, bioluminescent monoliths, eerie neon plasma, and reality-bending space rifts.";
+                w.targetSceneName = "AlienDimension";
+                w.coreColor = new Color(0.12f, 0.03f, 0.24f, 1f);
+                w.midColor = new Color(0.62f, 0.18f, 0.96f, 1f);
+                w.edgeColor = new Color(0.22f, 1.00f, 0.56f, 1f);
+                w.sparkColor = new Color(0.45f, 1.00f, 0.62f, 1f);
+                w.lightColor = new Color(0.58f, 0.30f, 1.00f, 1f);
+                w.lightIntensity = 7.8f;
+                w.patternStyle = RiftPatternStyle.AlienDistortion;
+                w.swirlSpeed = 1.75f;
+                w.turbulence = 1.95f;
+                w.waveScale = 4.8f;
+                w.distortionStrength = 0.45f;
+                w.primaryParticleColor = new Color(0.68f, 0.26f, 1.00f, 0.80f);
+                w.sparkParticleColor = new Color(0.24f, 1.00f, 0.58f, 1.00f);
+                w.primaryEmissionRate = 32f;
+                w.sparkEmissionRate = 22f;
+                w.primarySpeed = 1.35f;
+                w.primaryGravity = -0.14f;
+                w.primarySize = 0.25f;
+            });
+
+            string catPath = $"{WorldsDir}/RiftWorldCatalog.asset";
+            RiftWorldCatalog catalog = AssetDatabase.LoadAssetAtPath<RiftWorldCatalog>(catPath);
+            if (catalog == null)
+            {
+                catalog = ScriptableObject.CreateInstance<RiftWorldCatalog>();
+                AssetDatabase.CreateAsset(catalog, catPath);
+            }
+            catalog.worlds.Clear();
+            catalog.worlds.Add(pirates);
+            catalog.worlds.Add(infernal);
+            catalog.worlds.Add(frozen);
+            catalog.worlds.Add(alien);
+            EditorUtility.SetDirty(catalog);
+            return catalog;
+        }
+
+        private static Material CreateOrUpdatePortalMaterial()
+        {
+            Directory.CreateDirectory(MaterialsDir);
+            string path = $"{MaterialsDir}/Mat_RiftPortalSurface.mat";
+            Shader portalShader = Shader.Find("TezosArena/RiftGatePortal");
+            if (portalShader == null)
+            {
+                throw new InvalidOperationException("Shader 'TezosArena/RiftGatePortal' not found.");
+            }
+
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(portalShader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else
+            {
+                mat.shader = portalShader;
+            }
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Texture2D CreateOrUpdateSoftParticleTexture()
+        {
+            Directory.CreateDirectory(TexturesDir);
+            string path = $"{TexturesDir}/Tex_SoftParticle.png";
+            if (!File.Exists(path))
+            {
+                const int size = 64;
+                Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                float half = (size - 1) * 0.5f;
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float dx = (x - half) / half;
+                        float dy = (y - half) / half;
+                        float d = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
+                        float alpha = d * d * (3f - 2f * d);
+                        tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+                    }
+                }
+                tex.Apply();
+                File.WriteAllBytes(path, tex.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(tex);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+            }
+
+            TextureImporter imp = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (imp != null)
+            {
+                imp.alphaIsTransparency = true;
+                imp.mipmapEnabled = false;
+                imp.SaveAndReimport();
+            }
+
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        private static Material CreateOrUpdateParticleMaterial()
+        {
+            Directory.CreateDirectory(MaterialsDir);
+            Texture2D softTex = CreateOrUpdateSoftParticleTexture();
+            string path = $"{MaterialsDir}/Mat_RiftParticle.mat";
+            Shader psShader = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Universal Render Pipeline/Unlit");
+            if (psShader == null)
+            {
+                throw new InvalidOperationException("URP Particles/Unlit shader not found.");
+            }
+
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(psShader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else
+            {
+                mat.shader = psShader;
+            }
+
+            mat.SetTexture("_BaseMap", softTex);
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetFloat("_Surface", 1f); // Transparent
+            mat.SetFloat("_Blend", 2f);   // Additive glow
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.EnableKeyword("_BLENDMODE_ADD");
+            mat.renderQueue = 3050;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static ParticleSystem CreateRiftParticleSystem(
+            Transform parent,
+            string name,
+            Material particleMat,
+            int maxParticles,
+            float rate,
+            float size,
+            float speed)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0f, 2.38f, -0.15f);
+
+            ParticleSystem ps = go.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.loop = true;
+            main.playOnAwake = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.6f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(speed * 0.6f, speed * 1.4f);
+            main.startSize = new ParticleSystem.MinMaxCurve(size * 0.6f, size * 1.4f);
+            main.maxParticles = maxParticles;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+
+            var emission = ps.emission;
+            emission.enabled = true;
+            emission.rateOverTime = rate;
+
+            var shape = ps.shape;
+            shape.enabled = true;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(7.2f, 4.1f, 0.7f);
+
+            var colOverLife = ps.colorOverLifetime;
+            colOverLife.enabled = true;
+            Gradient g = new Gradient();
+            g.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.95f, 0.22f), new GradientAlphaKey(0f, 1f) });
+            colOverLife.color = g;
+
+            ParticleSystemRenderer psr = go.GetComponent<ParticleSystemRenderer>();
+            psr.sharedMaterial = particleMat;
+            psr.renderMode = ParticleSystemRenderMode.Billboard;
+            psr.shadowCastingMode = ShadowCastingMode.Off;
+            psr.receiveShadows = false;
+
+            return ps;
         }
 
         private static void ExportWebGL()

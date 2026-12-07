@@ -4,6 +4,7 @@ using TezosArena.Camera;
 using TezosArena.Core;
 using TezosArena.Input;
 using TezosArena.Player;
+using TezosArena.RiftGate;
 
 namespace TezosArena.UI
 {
@@ -19,6 +20,7 @@ namespace TezosArena.UI
         public HeroCharacterMotor heroMotor;
         public HeroProceduralAnimator heroAnimator;
         public ThirdPersonCameraRig cameraRig;
+        public RiftGateController riftGate;
 
         private GameSettings _settings;
         private bool _isPaused;
@@ -32,6 +34,7 @@ namespace TezosArena.UI
         private Texture2D _amberTex;
         private Texture2D _purpleTex;
         private Texture2D _barBgTex;
+        private Texture2D _whiteTex;
 
         private GUIStyle _panelStyle;
         private GUIStyle _modalStyle;
@@ -84,6 +87,7 @@ namespace TezosArena.UI
             _isPaused = paused;
             if (heroMotor != null) heroMotor.IsPaused = paused;
             if (cameraRig != null) cameraRig.IsPaused = paused;
+            if (riftGate != null) riftGate.IsPaused = paused;
 
             if (paused)
             {
@@ -144,12 +148,14 @@ namespace TezosArena.UI
 
             // Acquire Pointer Lock only on an intentional focused canvas click in KB+M mode
             if (!_isPaused && _suppressLockClickTimer <= 0f && Application.isFocused &&
+                (riftGate == null || !riftGate.IsEnteringRift) &&
                 Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
             {
                 Vector2 mPos = Mouse.current.position.ReadValue();
                 float guiY = Screen.height - mPos.y;
                 bool clickingTopLeftBtn = mPos.x < 410f && guiY < 145f;
-                if (!clickingTopLeftBtn)
+                bool clickingRiftCard = riftGate != null && mPos.x > Screen.width - 390f && guiY < 265f;
+                if (!clickingTopLeftBtn && !clickingRiftCard)
                 {
                     inputMonitor.NotifyPointerUnlockInteraction();
                     if (inputMonitor.ActiveGlyphSet == InputGlyphSet.KeyboardMouse)
@@ -171,6 +177,7 @@ namespace TezosArena.UI
             _amberTex = MakeTex(new Color(0.98f, 0.68f, 0.15f, 1f));
             _purpleTex = MakeTex(new Color(0.66f, 0.34f, 0.96f, 1f));
             _barBgTex = MakeTex(new Color(0.15f, 0.20f, 0.30f, 0.95f));
+            _whiteTex = MakeTex(Color.white);
 
             _panelStyle = new GUIStyle(GUI.skin.box) { padding = new RectOffset(12, 12, 10, 10) };
             _panelStyle.normal.background = _panelBg;
@@ -236,6 +243,7 @@ namespace TezosArena.UI
             if (_amberTex != null) Destroy(_amberTex);
             if (_purpleTex != null) Destroy(_purpleTex);
             if (_barBgTex != null) Destroy(_barBgTex);
+            if (_whiteTex != null) Destroy(_whiteTex);
         }
 
         private void OnGUI()
@@ -244,6 +252,7 @@ namespace TezosArena.UI
 
             DrawTopLeftStatus();
             DrawBottomLeftMobilityAndControls();
+            DrawRiftGateSelectorPanel();
 
             if (!_isPaused)
             {
@@ -256,7 +265,12 @@ namespace TezosArena.UI
                 DrawDiagnosticsDrawer();
             }
 
-            if (inputMonitor != null && inputMonitor.ToastTimer > 0f && !string.IsNullOrEmpty(inputMonitor.LastToastMessage))
+            if (riftGate != null && riftGate.StatusNoticeTimer > 0f && !string.IsNullOrEmpty(riftGate.StatusNotice))
+            {
+                float tw = Mathf.Min(640f, Screen.width - 40f);
+                GUI.Box(new Rect((Screen.width - tw) * 0.5f, 14f, tw, 52f), riftGate.StatusNotice, _centerBannerStyle);
+            }
+            else if (inputMonitor != null && inputMonitor.ToastTimer > 0f && !string.IsNullOrEmpty(inputMonitor.LastToastMessage))
             {
                 float tw = Mathf.Min(460f, Screen.width - 40f);
                 GUI.Box(new Rect((Screen.width - tw) * 0.5f, 14f, tw, 44f), inputMonitor.LastToastMessage, _centerBannerStyle);
@@ -274,6 +288,8 @@ namespace TezosArena.UI
                     "CLICK THE ARENA OR PRESS ANY BUTTON ON YOUR DUALSHOCK / XBOX CONTROLLER TO PLAY",
                     _centerBannerStyle);
             }
+
+            DrawRiftWarpOverlay();
         }
 
         private void DrawTopLeftStatus()
@@ -402,8 +418,9 @@ namespace TezosArena.UI
             if (inputMonitor == null) return;
 
             float w = 340f;
-            float h = 380f;
-            GUILayout.BeginArea(new Rect(Screen.width - w - 14f, 14f, w, h), _panelStyle);
+            float h = 340f;
+            float topY = riftGate != null ? 268f : 14f;
+            GUILayout.BeginArea(new Rect(Screen.width - w - 14f, topY, w, h), _panelStyle);
             GUILayout.Label("Live Input Diagnostics", _titleStyle);
             InputSnapshot s = inputMonitor.Current;
             GUILayout.Label($"Gamepad: {inputMonitor.ActiveGamepadName}", inputMonitor.HasActiveGamepad ? _okStyle : _warnStyle);
@@ -419,6 +436,94 @@ namespace TezosArena.UI
                 GUILayout.Label(evs[i], _smallMutedStyle);
             }
             GUILayout.EndArea();
+        }
+
+        private void DrawRiftGateSelectorPanel()
+        {
+            if (riftGate == null || riftGate.CurrentWorld == null) return;
+
+            RiftWorldDefinition world = riftGate.CurrentWorld;
+            bool inInteract = riftGate.IsInInteractRange;
+            float w = 368f;
+            float h = inInteract ? 242f : 206f;
+            Rect area = new Rect(Screen.width - w - 14f, 14f, w, h);
+
+            GUILayout.BeginArea(area, _panelStyle);
+
+            // Top colored energy accent bar reflecting the selected world
+            Color prevCol = GUI.color;
+            GUI.color = world.edgeColor;
+            Rect stripe = GUILayoutUtility.GetRect(w - 24f, 4f);
+            GUI.DrawTexture(stripe, _whiteTex);
+            GUI.color = prevCol;
+
+            GUILayout.Space(4f);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"RIFT GATE  [{riftGate.CurrentWorldIndex + 1}/{riftGate.WorldCount}]", _smallMutedStyle);
+            GUILayout.FlexibleSpace();
+            GUILayout.Label(inInteract ? "PORTAL ATTUNED" : (riftGate.IsInPresenceRange ? "ENERGY REACTING" : "APPROACH PORTAL"),
+                inInteract ? _okStyle : _smallMutedStyle);
+            GUILayout.EndHorizontal();
+
+            // World Name colored with destination palette
+            GUIStyle worldNameStyle = new GUIStyle(_titleStyle) { fontSize = 17 };
+            worldNameStyle.normal.textColor = Color.Lerp(world.edgeColor, Color.white, 0.35f);
+            GUILayout.Label(world.displayName, worldNameStyle);
+            GUILayout.Label(world.biomeTag, _smallMutedStyle);
+
+            GUILayout.Space(4f);
+            GUILayout.Label(world.description, _labelStyle);
+
+            GUILayout.Space(8f);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("< Prev", _buttonStyle, GUILayout.Width(76f)))
+            {
+                riftGate.SelectPreviousWorld();
+            }
+            if (GUILayout.Button("Next >", _buttonStyle, GUILayout.Width(76f)))
+            {
+                riftGate.SelectNextWorld();
+            }
+            GUILayout.Space(6f);
+            GUI.enabled = inInteract && !riftGate.IsEnteringRift;
+            if (GUILayout.Button(inInteract ? "Enter Rift" : "Walk Closer", inInteract ? _activeButtonStyle : _buttonStyle))
+            {
+                riftGate.BeginEnterSelectedWorld();
+            }
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+
+            GUILayout.Space(4f);
+            InputGlyphSet g = inputMonitor != null ? inputMonitor.ActiveGlyphSet : InputGlyphSet.KeyboardMouse;
+            string hint = g == InputGlyphSet.PlayStation
+                ? (inInteract ? "D-Pad L/R: Switch World  |  D-Pad Up: Enter Rift" : "D-Pad L/R: Switch World  |  Approach to Enter")
+                : g == InputGlyphSet.Xbox
+                    ? (inInteract ? "D-Pad L/R: Switch World  |  D-Pad Up: Enter Rift" : "D-Pad L/R: Switch World  |  Approach to Enter")
+                    : (inInteract ? "1-4 or [ / ]: Switch World  |  E / Enter: Enter Rift" : "1-4 or [ / ]: Switch World  |  Approach Portal to Enter");
+            GUILayout.Label(hint, _smallMutedStyle);
+
+            GUILayout.EndArea();
+        }
+
+        private void DrawRiftWarpOverlay()
+        {
+            if (riftGate == null || riftGate.WarpOverlayAlpha <= 0.01f) return;
+
+            Color prev = GUI.color;
+            Color tint = Color.Lerp(riftGate.WarpOverlayColor, Color.black, 0.35f);
+            tint.a = riftGate.WarpOverlayAlpha * 0.94f;
+            GUI.color = tint;
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _whiteTex);
+
+            GUI.color = new Color(1f, 1f, 1f, riftGate.WarpOverlayAlpha);
+            GUIStyle warpTitle = new GUIStyle(_headerStyle) { fontSize = 30 };
+            warpTitle.normal.textColor = Color.white;
+            GUIStyle warpSub = new GUIStyle(_headerStyle) { fontSize = 16 };
+            warpSub.normal.textColor = Color.Lerp(riftGate.WarpOverlayColor, Color.white, 0.65f);
+
+            GUI.Label(new Rect(0f, Screen.height * 0.42f, Screen.width, 46f), riftGate.WarpHeadline, warpTitle);
+            GUI.Label(new Rect(0f, Screen.height * 0.42f + 46f, Screen.width, 30f), riftGate.WarpSubline, warpSub);
+            GUI.color = prev;
         }
 
         private void DrawPauseSettingsModal()

@@ -35,7 +35,12 @@ Work proceeds strictly **one milestone at a time**. Every gameplay milestone mus
 - [x] Add browser-safe Pointer Lock guard, focus unlock banner, auto-switching PlayStation/Xbox/KB+M control glyphs, and persistent Pause & Settings Menu (`PlayerPrefs` / WebGL IndexedDB)
 - [x] Implement explicit `HeroProceduralAnimator` state machine (`Idle`, `Walk`, `Run`, `Jump`, `DoubleJump`, `Fall`, `Dodge`, `MeleeSwing`, `Aim`) with optional Unity `Animator` parameter forwarding ready for Blender rig swap
 - [x] Export Brotli WebGL build (`11.32 MiB` total, largest file `WebGL.wasm.br` `7.96 MiB` < `25 MiB` CF limit) and verify `240 FPS`, zero console errors, movement/jump/dodge, Boss Lock-On, and Pause/Resume in Chromium
-- [ ] Confirm hands-on DualShock 4 controller feel (sticks, dead zone, triggers, lock-on, camera modes, disconnect/reconnect) in **Google Chrome** and **Mozilla Firefox** before starting Milestone 3 Combat
+- [x] **Signature Feature — The Rift Gate (Dimensional Level-Select Portal):**
+  - Preserved central physical portal frame while transforming its interior into a modular dimensional gateway (`TezosArena.RiftGate`, `RiftWorldDefinition` & `RiftWorldCatalog` ScriptableObjects)
+  - Authored WebGL 2.0–safe URP HLSL shader (`RiftGatePortal.shader`) with 4 distinct biome surface profiles (`Pirate's Cove`, `Infernal Realm`, `Frozen Wastes`, `Alien Dimension`), smooth transitions, proximity reactivity, frame runes, dynamic point light, particles, and cinematic `Enter Rift` warp sequence (`SceneManager.LoadSceneAsync` when scene is built, safe Hub fallback until then)
+  - Built-in `_PreviewTex` / `_PreviewBlend` shader hook reserved for a future visual milestone showing live animated destination previews inside the portal
+  - Verified all 4 worlds, proximity attunement, and `Enter Rift` warp at `240 FPS` with `0` console errors (`11.55 MiB` total; `WebGL.wasm.br` = `8.17 MiB` < `25 MiB` CF limit)
+- [ ] Confirm hands-on DualShock 4 controller feel (sticks, dead zone, triggers, lock-on, camera modes, Rift Gate switching/entry, disconnect/reconnect) in **Google Chrome** and **Mozilla Firefox** before starting Milestone 3 Combat
 
 ---
 

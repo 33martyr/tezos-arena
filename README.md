@@ -8,10 +8,10 @@ A browser-native **third-person 3D sci-fi action-adventure & boss-fighting game*
 
 ## Current Status
 
-- **Active Milestone:** Milestone 2 — Playable Third-Person Character & 4-Mode Camera *(exported & verified live at `240 FPS` in Chromium with zero console errors; ready for hands-on DualShock 4 check in Chrome & Firefox before Milestone 3 Combat)*
+- **Active Milestone:** Milestone 2 + **Rift Gate Dimensional Portal** *(exported & verified live at `240 FPS` in Chromium with zero console errors; ready for hands-on DualShock 4 testing in Chrome & Firefox before Milestone 3 Combat)*
 - **Engine Version:** Unity 6.6 (`6000.6.12f1`) + Universal Render Pipeline (URP `17.6.0`) + Unity Input System (`1.20.0`) + WebGL 2.0 / WebAssembly 2023
-- **Latest Verified Build Size:** `11.32 MiB` total — largest file `Build/WebGL.wasm.br` at **`7.96 MiB` / `25.00 MiB`** Cloudflare Pages limit (PASS)
-- **Playable Scene:** `TestArena.unity` — articulated original alien mechanic hero (walk/run, jump/double jump, i-frame dodge, procedural animator), 4-mode camera (`Free`, `Locked Follow`, `OTS Aim`, `Boss Lock-On` + SphereCast collision), Settings menu, and Captain Scrapbeard Prototype Boss Totem.
+- **Latest Verified Build Size:** `11.55 MiB` total — largest file `Build/WebGL.wasm.br` at **`8.17 MiB` / `25.00 MiB`** Cloudflare Pages limit (PASS)
+- **Playable Scene:** `TestArena.unity` — articulated original alien mechanic hero (walk/run, jump/double jump, i-frame dodge, procedural animator), 4-mode camera (`Free`, `Locked Follow`, `OTS Aim`, `Boss Lock-On` + SphereCast collision), Settings menu, Captain Scrapbeard Prototype Boss Totem, and the modular **Rift Gate** dimensional level-select portal (`Pirate's Cove`, `Infernal Realm`, `Frozen Wastes`, `Alien Dimension`).
 
 ---
 

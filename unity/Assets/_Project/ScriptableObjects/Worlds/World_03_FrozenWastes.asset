@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29fa19c016b40734e8366f240dd863a5, type: 3}
+  m_Name: World_03_FrozenWastes
+  m_EditorClassIdentifier: TezosArena.Core::TezosArena.Core.RiftWorldDefinition
+  worldId: frozen-wastes
+  displayName: FROZEN WASTES
+  biomeTag: Cryogenic Glacial Frontier
+  description: Razor-sharp ice spires, howling snowstorms, shattered frozen crystals, and sub-zero ancient reactors.
+  targetSceneName: FrozenWastes
+  coreColor: {r: 0.06, g: 0.22, b: 0.42, a: 1}
+  midColor: {r: 0.36, g: 0.78, b: 0.98, a: 1}
+  edgeColor: {r: 0.88, g: 0.97, b: 1, a: 1}
+  sparkColor: {r: 0.75, g: 0.96, b: 1, a: 1}
+  lightColor: {r: 0.56, g: 0.88, b: 1, a: 1}
+  lightIntensity: 7.2
+  patternStyle: 2
+  swirlSpeed: 1.05
+  turbulence: 0.9
+  waveScale: 5.6
+  distortionStrength: 0.18
+  primaryParticleColor: {r: 0.86, g: 0.96, b: 1, a: 0.8}
+  sparkParticleColor: {r: 0.68, g: 0.94, b: 1, a: 0.95}
+  primaryEmissionRate: 34
+  sparkEmissionRate: 18
+  primarySpeed: 0.95
+  primaryGravity: 0.1
+  primarySize: 0.2
+  optionalPreviewTexture: {fileID: 0}
+  previewBlend: 0

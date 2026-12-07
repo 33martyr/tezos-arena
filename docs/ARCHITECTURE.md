@@ -48,6 +48,7 @@ Inside `unity/Assets/_Project/Scripts/`, code is split into strict Assembly Defi
 - `TezosArena.Input` — Input System wrapper, device detection, dead-zone/control prompts
 - `TezosArena.Camera` — Free, Locked, OTS Aim, Boss Lock-On, collision solver
 - `TezosArena.Player` — Character motor, jump/dodge state, animation driver
+- `TezosArena.RiftGate` — Modular dimensional level-select portal (`RiftGateController`) driven by `RiftWorldDefinition` & `RiftWorldCatalog` ScriptableObjects and `RiftGatePortal.shader` (with built-in `_PreviewTex` / `_PreviewBlend` slot for future live destination camera previews)
 - `TezosArena.Combat` — Weapons, wrench melee, pooled projectiles, health/damage, hitstop
 - `TezosArena.Boss` — Reusable boss state machine & Captain Scrapbeard phases
 - `TezosArena.UI` — HUD, settings menu, controller glyph prompts, debug FPS/input overlay

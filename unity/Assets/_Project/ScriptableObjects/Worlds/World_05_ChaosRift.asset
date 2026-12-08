@@ -20,6 +20,7 @@ MonoBehaviour:
   defaultBossName: RANDOMIZED BOSS
   defaultBossSubtitle: Chaos Dimension Remix
   isRandomizedChaosMode: 1
+  bossVariants: []
   coreColor: {r: 0.16, g: 0.04, b: 0.26, a: 1}
   midColor: {r: 0.92, g: 0.22, b: 0.88, a: 1}
   edgeColor: {r: 0.98, g: 0.44, b: 1, a: 1}

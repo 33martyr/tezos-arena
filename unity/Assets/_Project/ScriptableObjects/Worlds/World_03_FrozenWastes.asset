@@ -20,6 +20,17 @@ MonoBehaviour:
   defaultBossName: CRYO-LEVIATHAN
   defaultBossSubtitle: Sub-Zero Glacial Dreadnought
   isRandomizedChaosMode: 0
+  bossVariants:
+  - variantCode: 3A
+    bossId: frozen-elemental
+    displayName: CRYO-LEVIATHAN
+    subtitle: Sub-Zero Glacial Elemental
+    usesArachnidModel: 0
+  - variantCode: 3B
+    bossId: frozen-predator
+    displayName: GLACIAL RAVAGER
+    subtitle: Quadrupedal Frost Predator
+    usesArachnidModel: 1
   coreColor: {r: 0.06, g: 0.22, b: 0.42, a: 1}
   midColor: {r: 0.36, g: 0.78, b: 0.98, a: 1}
   edgeColor: {r: 0.88, g: 0.97, b: 1, a: 1}

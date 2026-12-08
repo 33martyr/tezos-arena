@@ -276,9 +276,21 @@ namespace TezosArena.Editor
             }
 
             // =========================================================================
-            // 7. CAPTAIN SCRAPBEARD (ANIMATED BOSS STAGE ON NORTH RIM)
+            // 7. ALTERNATING WORLD 1 BOSSES:
+            //    1A: ARACHNO-CORSAIR (Real 3D Jumping_Spider_Monster PBR Model!)
+            //    1B: CAPTAIN SCRAPBEARD (Dread Mechanical Pirate Captain)
             // =========================================================================
-            GameObject bossGo = BuildCaptainScrapbeardBoss(
+            GameObject spiderBossGo = BuildJumpingSpiderBoss(
+                new Vector3(0f, 0.35f, 11.5f),
+                heroGo.transform,
+                matBossIron,
+                matPrimaryGlow,
+                matLaserAccent,
+                primaryEnergyRenderers,
+                secondaryAccentRenderers,
+                out LockOnTarget spiderLockTarget);
+
+            GameObject scrapbeardBossGo = BuildCaptainScrapbeardBoss(
                 new Vector3(0f, 0f, 11.5f),
                 heroGo.transform,
                 matBossIron,
@@ -288,7 +300,10 @@ namespace TezosArena.Editor
                 matLaserAccent,
                 primaryEnergyRenderers,
                 secondaryAccentRenderers,
-                out LockOnTarget bossLockTarget);
+                out LockOnTarget scrapbeardLockTarget);
+
+            // Default active in editor preview: 1A Jumping Spider Boss (ArenaThemeApplier alternates 1A <-> 1B at runtime!)
+            scrapbeardBossGo.SetActive(false);
 
             // =========================================================================
             // 8. SOUTH RETURN RIFT GATE (SAME ICONIC FRAME -> TRAVEL BACK TO HUB!)
@@ -390,7 +405,11 @@ namespace TezosArena.Editor
             themeApplier.secondaryAccentRenderers = secondaryAccentRenderers.ToArray();
             themeApplier.stadiumLights = stadiumLights.ToArray();
             themeApplier.ambientParticles = ambientPs;
-            themeApplier.bossLockTarget = bossLockTarget;
+            themeApplier.bossVariantARoot = spiderBossGo;
+            themeApplier.bossVariantALockTarget = spiderLockTarget;
+            themeApplier.bossVariantBRoot = scrapbeardBossGo;
+            themeApplier.bossVariantBLockTarget = scrapbeardLockTarget;
+            themeApplier.bossLockTarget = spiderLockTarget;
 
             Directory.CreateDirectory(Path.GetDirectoryName(PirateArenaScenePath) ?? "Assets/_Project/Scenes");
             EditorSceneManager.SaveScene(scene, PirateArenaScenePath);
@@ -475,6 +494,179 @@ namespace TezosArena.Editor
             FloatingSpectatorBarge floater = barge.AddComponent<FloatingSpectatorBarge>();
             floater.thrusterFlames = flames;
             floater.phaseOffset = phaseOffset;
+        }
+
+        private const string SpiderFbxPath = "Assets/_Project/Art/Models/Bosses/JumpingSpider/JumpingSpiderBoss.fbx";
+        private const string SpiderTexDir = "Assets/_Project/Art/Models/Bosses/JumpingSpider/Textures";
+
+        private static Texture2D ConfigureSpiderTexture(string fileName, bool isNormal, bool isSrgb)
+        {
+            string path = $"{SpiderTexDir}/{fileName}";
+            TextureImporter imp = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (imp != null)
+            {
+                bool dirty = false;
+                TextureImporterType desiredType = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+                if (imp.textureType != desiredType) { imp.textureType = desiredType; dirty = true; }
+                if (!isNormal && imp.sRGBTexture != isSrgb) { imp.sRGBTexture = isSrgb; dirty = true; }
+                if (imp.maxTextureSize != 1024) { imp.maxTextureSize = 1024; dirty = true; }
+                if (imp.textureCompression != TextureImporterCompression.Compressed) { imp.textureCompression = TextureImporterCompression.Compressed; dirty = true; }
+                if (!imp.crunchedCompression) { imp.crunchedCompression = true; dirty = true; }
+                if (imp.compressionQuality != 75) { imp.compressionQuality = 75; dirty = true; }
+                if (dirty) imp.SaveAndReimport();
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+
+        private static Material CreateOrUpdateJumpingSpiderMaterial()
+        {
+            AssetDatabase.Refresh();
+            Texture2D texBase = ConfigureSpiderTexture("Tex_JumpingSpider_BaseColor.png", isNormal: false, isSrgb: true);
+            Texture2D texNormal = ConfigureSpiderTexture("Tex_JumpingSpider_Normal.png", isNormal: true, isSrgb: false);
+            Texture2D texMetalSmooth = ConfigureSpiderTexture("Tex_JumpingSpider_MetallicSmoothness.png", isNormal: false, isSrgb: false);
+            Texture2D texAo = ConfigureSpiderTexture("Tex_JumpingSpider_AO.png", isNormal: false, isSrgb: false);
+            Texture2D texEmissive = ConfigureSpiderTexture("Tex_JumpingSpider_Emissive.png", isNormal: false, isSrgb: true);
+
+            string matPath = "Assets/_Project/Art/Materials/Mat_JumpingSpiderBoss.mat";
+            Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                mat = new Material(litShader);
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            else
+            {
+                mat.shader = litShader;
+            }
+
+            mat.SetColor("_BaseColor", Color.white);
+            mat.SetTexture("_BaseMap", texBase);
+            if (texNormal != null)
+            {
+                mat.EnableKeyword("_NORMALMAP");
+                mat.SetTexture("_BumpMap", texNormal);
+                mat.SetFloat("_BumpScale", 1.15f);
+            }
+            if (texMetalSmooth != null)
+            {
+                mat.EnableKeyword("_METALLICSPECGLOSSMAP");
+                mat.SetTexture("_MetallicGlossMap", texMetalSmooth);
+                mat.SetFloat("_Smoothness", 0.92f);
+            }
+            if (texAo != null)
+            {
+                mat.SetTexture("_OcclusionMap", texAo);
+                mat.SetFloat("_OcclusionStrength", 0.85f);
+            }
+            if (texEmissive != null)
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetTexture("_EmissionMap", texEmissive);
+                mat.SetColor("_EmissionColor", new Color(2.2f, 1.35f, 0.55f, 1f));
+            }
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static GameObject BuildJumpingSpiderBoss(
+            Vector3 worldPos,
+            Transform heroTransform,
+            Material matIron,
+            Material matPrimaryGlow,
+            Material matAccent,
+            List<Renderer> primaryRenderers,
+            List<Renderer> accentRenderers,
+            out LockOnTarget lockTarget)
+        {
+            Material spiderMat = CreateOrUpdateJumpingSpiderMaterial();
+
+            GameObject bossRoot = new GameObject("ArachnoCorsair_SpiderBoss_1A");
+            bossRoot.transform.position = worldPos;
+            bossRoot.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+
+            // Sleek battleplex boss pedestal ring underneath the jumping spider
+            GameObject pedestal = TestArenaBuilder.AddPart(bossRoot.transform, "SpiderStagePad", PrimitiveType.Cylinder, new Vector3(0f, -0.22f, 0f), new Vector3(7.4f, 0.22f, 7.4f), matIron, null, true);
+            pedestal.AddComponent<MeshCollider>();
+
+            // Expanding ground shockwave ring triggered on every jumping-spider slam!
+            GameObject shockRing = TestArenaBuilder.AddPart(bossRoot.transform, "SpiderSlamShockwave", PrimitiveType.Cylinder, new Vector3(0f, -0.05f, 0f), new Vector3(1.5f, 0.06f, 1.5f), matPrimaryGlow, null, true);
+            primaryRenderers.Add(shockRing.GetComponent<Renderer>());
+            shockRing.SetActive(false);
+
+            // Pivot for animated spider model squash/stretch/leap
+            GameObject modelPivot = new GameObject("SpiderModelPivot");
+            modelPivot.transform.SetParent(bossRoot.transform, false);
+            modelPivot.transform.localPosition = Vector3.zero;
+
+            GameObject spiderPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SpiderFbxPath);
+            Renderer spiderMeshRenderer = null;
+            if (spiderPrefab != null)
+            {
+                GameObject spiderInstance = (GameObject)PrefabUtility.InstantiatePrefab(spiderPrefab, modelPivot.transform);
+                spiderInstance.name = "JumpingSpiderBoss_Mesh";
+                spiderInstance.transform.localPosition = Vector3.zero;
+                spiderInstance.transform.localRotation = Quaternion.identity;
+                spiderInstance.transform.localScale = Vector3.one;
+
+                Renderer[] renderers = spiderInstance.GetComponentsInChildren<Renderer>(true);
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    renderers[i].sharedMaterial = spiderMat;
+                    if (spiderMeshRenderer == null) spiderMeshRenderer = renderers[i];
+                }
+            }
+            else
+            {
+                Debug.LogWarning($"[TezosArena] Spider FBX not found at {SpiderFbxPath}; falling back to placeholder sphere.");
+                GameObject fallback = TestArenaBuilder.AddPart(modelPivot.transform, "SpiderFallback", PrimitiveType.Sphere, new Vector3(0f, 1.8f, 0f), new Vector3(4.5f, 3.2f, 4.5f), spiderMat, null, true);
+                spiderMeshRenderer = fallback.GetComponent<Renderer>();
+            }
+
+            // Solid arena collision capsule so the hero can't clip through the giant spider body
+            GameObject colGo = new GameObject("SpiderBodyCollider");
+            colGo.transform.SetParent(bossRoot.transform, false);
+            colGo.transform.localPosition = new Vector3(0f, 1.65f, 0f);
+            SphereCollider sc = colGo.AddComponent<SphereCollider>();
+            sc.radius = 2.35f;
+
+            // Dedicated dramatic key/rim point light above & in front of spider so its indigo/magenta carapace pops!
+            GameObject bossLightGo = new GameObject("SpiderShowcaseLight");
+            bossLightGo.transform.SetParent(bossRoot.transform, false);
+            bossLightGo.transform.localPosition = new Vector3(0f, 4.6f, 3.8f);
+            Light bossLight = bossLightGo.AddComponent<Light>();
+            bossLight.type = LightType.Point;
+            bossLight.range = 16f;
+            bossLight.intensity = 11f;
+            bossLight.color = new Color(0.95f, 0.86f, 1.0f);
+
+            // Subtle orbiting Battleplex energy halo nodes high around the spider stage
+            GameObject ring = new GameObject("BossEnergyHalo");
+            ring.transform.SetParent(bossRoot.transform, false);
+            ring.transform.localPosition = new Vector3(0f, 3.8f, 0f);
+            for (int n = 0; n < 4; n++)
+            {
+                float a = n * 90f * Mathf.Deg2Rad;
+                GameObject node = TestArenaBuilder.AddPart(ring.transform, $"HaloNode_{n}", PrimitiveType.Cube, new Vector3(Mathf.Cos(a) * 4.4f, 0f, Mathf.Sin(a) * 4.4f), new Vector3(0.42f, 0.42f, 0.42f), n % 2 == 0 ? matPrimaryGlow : matAccent, null, true);
+                if (n % 2 == 0) primaryRenderers.Add(node.GetComponent<Renderer>());
+                else accentRenderers.Add(node.GetComponent<Renderer>());
+            }
+
+            lockTarget = bossRoot.AddComponent<LockOnTarget>();
+            lockTarget.displayName = "[1A] ARACHNO-CORSAIR";
+            lockTarget.aimOffset = new Vector3(0f, 2.0f, 1.1f);
+            lockTarget.maxLockDistance = 48f;
+            lockTarget.isBoss = true;
+
+            BossArenaPresence presence = bossRoot.AddComponent<BossArenaPresence>();
+            presence.isJumpingSpiderMode = true;
+            presence.heroTarget = heroTransform;
+            presence.spiderModelPivot = modelPivot.transform;
+            presence.shockwaveRing = shockRing.transform;
+            presence.spiderMeshRenderer = spiderMeshRenderer;
+            presence.rotatingRing = ring.transform;
+
+            return bossRoot;
         }
 
         private static GameObject BuildCaptainScrapbeardBoss(

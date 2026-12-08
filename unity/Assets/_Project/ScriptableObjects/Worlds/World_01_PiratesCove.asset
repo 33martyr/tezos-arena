@@ -14,12 +14,23 @@ MonoBehaviour:
   m_EditorClassIdentifier: TezosArena.Core::TezosArena.Core.RiftWorldDefinition
   worldId: pirates-cove
   displayName: PIRATE'S COVE
-  biomeTag: "Tropical Battleplex \u2014 Captain Scrapbeard"
-  description: Turquoise energy ring, floating pirate galleon stands, jump pads, explosive barrels, and Captain Scrapbeard.
+  biomeTag: "Tropical Battleplex \u2014 Alternating Bosses (1A / 1B)"
+  description: Turquoise energy ring, floating pirate galleon stands, jump pads, explosive barrels, and alternating Battleplex bosses.
   targetSceneName: PiratesCove
-  defaultBossName: CAPTAIN SCRAPBEARD
-  defaultBossSubtitle: Dread Mechanical Pirate Captain
+  defaultBossName: ARACHNO-CORSAIR
+  defaultBossSubtitle: Abyssal Jumping Spider Queen
   isRandomizedChaosMode: 0
+  bossVariants:
+  - variantCode: 1A
+    bossId: pirate-spider
+    displayName: ARACHNO-CORSAIR
+    subtitle: Abyssal Jumping Spider Queen
+    usesArachnidModel: 1
+  - variantCode: 1B
+    bossId: pirate-scrapbeard
+    displayName: CAPTAIN SCRAPBEARD
+    subtitle: Dread Mechanical Pirate Captain
+    usesArachnidModel: 0
   coreColor: {r: 0.02, g: 0.28, b: 0.42, a: 1}
   midColor: {r: 0.05, g: 0.78, b: 0.88, a: 1}
   edgeColor: {r: 0.22, g: 0.96, b: 1, a: 1}

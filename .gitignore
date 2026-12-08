@@ -58,10 +58,11 @@ backend/dist/
 .env.*.local
 *.tsbuildinfo
 
-# --- Blender / Art Temporary Files ---
+# --- Blender / Art Temporary & Raw Unprocessed Downloads ---
 *.blend1
 *.blend2
 *.bak
+art/**/raw/
 
 # --- OS & Editor Noise ---
 .DS_Store

@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace TezosArena.Core
@@ -11,9 +13,19 @@ namespace TezosArena.Core
         ChaosPrismatic = 4
     }
 
+    [Serializable]
+    public sealed class BossVariantEntry
+    {
+        public string variantCode = "1A";
+        public string bossId = "pirate-spider";
+        public string displayName = "ARACHNO-CORSAIR";
+        public string subtitle = "Abyssal Jumping Spider Queen";
+        public bool usesArachnidModel = true;
+    }
+
     /// <summary>
     /// Modular data definition for a Rift Gate destination world.
-    /// Adding new worlds later requires only creating a new ScriptableObject asset and adding it to RiftWorldCatalog.
+    /// Supports alternating A/B boss encounters per world and Chaos Rift cross-world remixing.
     /// </summary>
     [CreateAssetMenu(fileName = "World_New", menuName = "TezosArena/Rift Gate/World Definition")]
     public sealed class RiftWorldDefinition : ScriptableObject
@@ -23,11 +35,14 @@ namespace TezosArena.Core
         public string displayName = "PIRATE'S COVE";
         public string biomeTag = "Tropical Boss Arena";
         [TextArea(2, 4)]
-        public string description = "Turquoise waters, mechanical pirate ships, and Captain Scrapbeard's cannon-lined stronghold.";
+        public string description = "Turquoise waters, mechanical pirate ships, and alternating Battleplex bosses.";
         public string targetSceneName = "PiratesCove";
-        public string defaultBossName = "CAPTAIN SCRAPBEARD";
-        public string defaultBossSubtitle = "Dread Mechanical Pirate Captain";
+        public string defaultBossName = "ARACHNO-CORSAIR";
+        public string defaultBossSubtitle = "Abyssal Jumping Spider Queen";
         public bool isRandomizedChaosMode = false;
+
+        [Header("Alternating Boss Roster (A / B)")]
+        public List<BossVariantEntry> bossVariants = new List<BossVariantEntry>();
 
         [Header("Portal Palette")]
         public Color coreColor = new Color(0.03f, 0.30f, 0.44f, 1f);
@@ -58,5 +73,23 @@ namespace TezosArena.Core
         public Texture optionalPreviewTexture;
         [Range(0f, 1f)]
         public float previewBlend = 0f;
+
+        public BossVariantEntry GetVariantOrFallback(int index)
+        {
+            if (bossVariants != null && bossVariants.Count > 0)
+            {
+                int safe = ((index % bossVariants.Count) + bossVariants.Count) % bossVariants.Count;
+                if (bossVariants[safe] != null) return bossVariants[safe];
+            }
+
+            return new BossVariantEntry
+            {
+                variantCode = "1A",
+                bossId = worldId + "-default",
+                displayName = string.IsNullOrEmpty(defaultBossName) ? "ARENA BOSS" : defaultBossName,
+                subtitle = string.IsNullOrEmpty(defaultBossSubtitle) ? biomeTag : defaultBossSubtitle,
+                usesArachnidModel = worldId == "pirates-cove"
+            };
+        }
     }
 }

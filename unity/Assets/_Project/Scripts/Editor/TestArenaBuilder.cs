@@ -544,12 +544,31 @@ namespace TezosArena.Editor
             {
                 w.worldId = "pirates-cove";
                 w.displayName = "PIRATE'S COVE";
-                w.biomeTag = "Tropical Battleplex — Captain Scrapbeard";
-                w.description = "Turquoise energy ring, floating pirate galleon stands, jump pads, explosive barrels, and Captain Scrapbeard.";
+                w.biomeTag = "Tropical Battleplex — Alternating Bosses (1A / 1B)";
+                w.description = "Turquoise energy ring, floating pirate galleon stands, jump pads, explosive barrels, and alternating Battleplex bosses.";
                 w.targetSceneName = "PiratesCove";
-                w.defaultBossName = "CAPTAIN SCRAPBEARD";
-                w.defaultBossSubtitle = "Dread Mechanical Pirate Captain";
+                w.defaultBossName = "ARACHNO-CORSAIR";
+                w.defaultBossSubtitle = "Abyssal Jumping Spider Queen";
                 w.isRandomizedChaosMode = false;
+                w.bossVariants = new System.Collections.Generic.List<BossVariantEntry>
+                {
+                    new BossVariantEntry
+                    {
+                        variantCode = "1A",
+                        bossId = "pirate-spider",
+                        displayName = "ARACHNO-CORSAIR",
+                        subtitle = "Abyssal Jumping Spider Queen",
+                        usesArachnidModel = true
+                    },
+                    new BossVariantEntry
+                    {
+                        variantCode = "1B",
+                        bossId = "pirate-scrapbeard",
+                        displayName = "CAPTAIN SCRAPBEARD",
+                        subtitle = "Dread Mechanical Pirate Captain",
+                        usesArachnidModel = false
+                    }
+                };
                 w.coreColor = new Color(0.02f, 0.28f, 0.42f, 1f);
                 w.midColor = new Color(0.05f, 0.78f, 0.88f, 1f);
                 w.edgeColor = new Color(0.22f, 0.96f, 1.00f, 1f);
@@ -580,6 +599,25 @@ namespace TezosArena.Editor
                 w.defaultBossName = "PYRO-FORGE WARDEN";
                 w.defaultBossSubtitle = "Molten Obsidian Colossus";
                 w.isRandomizedChaosMode = false;
+                w.bossVariants = new System.Collections.Generic.List<BossVariantEntry>
+                {
+                    new BossVariantEntry
+                    {
+                        variantCode = "2A",
+                        bossId = "infernal-warden",
+                        displayName = "PYRO-FORGE WARDEN",
+                        subtitle = "Hellforged Molten Colossus",
+                        usesArachnidModel = false
+                    },
+                    new BossVariantEntry
+                    {
+                        variantCode = "2B",
+                        bossId = "infernal-hound",
+                        displayName = "CINDERFANG BEHEMOTH",
+                        subtitle = "Infernal Magma Stalker",
+                        usesArachnidModel = true
+                    }
+                };
                 w.coreColor = new Color(0.24f, 0.02f, 0.02f, 1f);
                 w.midColor = new Color(0.92f, 0.16f, 0.02f, 1f);
                 w.edgeColor = new Color(1.00f, 0.52f, 0.06f, 1f);
@@ -610,6 +648,25 @@ namespace TezosArena.Editor
                 w.defaultBossName = "CRYO-LEVIATHAN";
                 w.defaultBossSubtitle = "Sub-Zero Glacial Dreadnought";
                 w.isRandomizedChaosMode = false;
+                w.bossVariants = new System.Collections.Generic.List<BossVariantEntry>
+                {
+                    new BossVariantEntry
+                    {
+                        variantCode = "3A",
+                        bossId = "frozen-elemental",
+                        displayName = "CRYO-LEVIATHAN",
+                        subtitle = "Sub-Zero Glacial Elemental",
+                        usesArachnidModel = false
+                    },
+                    new BossVariantEntry
+                    {
+                        variantCode = "3B",
+                        bossId = "frozen-predator",
+                        displayName = "GLACIAL RAVAGER",
+                        subtitle = "Quadrupedal Frost Predator",
+                        usesArachnidModel = true
+                    }
+                };
                 w.coreColor = new Color(0.06f, 0.22f, 0.42f, 1f);
                 w.midColor = new Color(0.36f, 0.78f, 0.98f, 1f);
                 w.edgeColor = new Color(0.88f, 0.97f, 1.00f, 1f);
@@ -640,6 +697,25 @@ namespace TezosArena.Editor
                 w.defaultBossName = "ASTRAL VOIDLORD";
                 w.defaultBossSubtitle = "Gravity-Warping Rift Sovereign";
                 w.isRandomizedChaosMode = false;
+                w.bossVariants = new System.Collections.Generic.List<BossVariantEntry>
+                {
+                    new BossVariantEntry
+                    {
+                        variantCode = "4A",
+                        bossId = "alien-guardian",
+                        displayName = "ASTRAL VOIDLORD",
+                        subtitle = "Winged Void Guardian",
+                        usesArachnidModel = false
+                    },
+                    new BossVariantEntry
+                    {
+                        variantCode = "4B",
+                        bossId = "alien-witness",
+                        displayName = "OCULAR RIFTMIND",
+                        subtitle = "Witness Bloom Sovereign",
+                        usesArachnidModel = true
+                    }
+                };
                 w.coreColor = new Color(0.12f, 0.03f, 0.24f, 1f);
                 w.midColor = new Color(0.62f, 0.18f, 0.96f, 1f);
                 w.edgeColor = new Color(0.22f, 1.00f, 0.56f, 1f);

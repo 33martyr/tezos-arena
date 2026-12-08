@@ -161,7 +161,7 @@ namespace TezosArena.RiftGate
                 _pendingSceneToLoad = _targetWorld.targetSceneName;
                 WarpOverlayColor = _targetWorld.midColor;
                 WarpHeadline = $"ENTERING {_targetWorld.displayName}";
-                WarpSubline = $"{RiftRunContext.BossDisplayName} — {RiftRunContext.BossSubtitle}";
+                WarpSubline = $"[{RiftRunContext.ActiveBossVariantCode}] {RiftRunContext.BossDisplayName} — {RiftRunContext.BossSubtitle}";
             }
 
             if (heroMotor != null) heroMotor.IsPaused = true;
@@ -205,7 +205,7 @@ namespace TezosArena.RiftGate
             _pendingSceneToLoad = chosenMap != null ? chosenMap.targetSceneName : "PiratesCove";
             WarpOverlayColor = RiftRunContext.PrimaryEnergyColor;
             WarpHeadline = $"CHAOS RIFT -> {(chosenMap != null ? chosenMap.displayName : "ARENA")}";
-            WarpSubline = $"Theme: {RiftRunContext.ThemeSourceName}  |  Boss: {RiftRunContext.BossDisplayName}";
+            WarpSubline = $"Theme: {RiftRunContext.ThemeSourceName}  |  Boss [{RiftRunContext.ActiveBossVariantCode}]: {RiftRunContext.BossDisplayName}";
         }
 
         private void SnapVisualsToWorld(RiftWorldDefinition w)

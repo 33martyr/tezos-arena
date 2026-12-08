@@ -5,8 +5,9 @@ using TezosArena.Player;
 namespace TezosArena.RiftGate
 {
     /// <summary>
-    /// Dynamically tints a boss arena's lighting, laser perimeter, floating barge thrusters,
-    /// spotlights, sky/fog, and ambient particles to match the Rift Gate portal palette (or Chaos Rift roll).
+    /// Dynamically activates the selected alternating Boss Variant (1A Jumping Spider vs 1B Captain Scrapbeard)
+    /// and tints the boss arena's lighting, laser perimeter, floating barge thrusters, spotlights, sky/fog,
+    /// and ambient particles to match the Rift Gate portal palette (or Chaos Rift roll).
     /// </summary>
     public sealed class ArenaThemeApplier : MonoBehaviour
     {
@@ -16,6 +17,14 @@ namespace TezosArena.RiftGate
         public Renderer[] secondaryAccentRenderers;
         public Light[] stadiumLights;
         public ParticleSystem ambientParticles;
+
+        [Header("Alternating Boss Rigs")]
+        public GameObject bossVariantARoot;
+        public LockOnTarget bossVariantALockTarget;
+        public GameObject bossVariantBRoot;
+        public LockOnTarget bossVariantBLockTarget;
+
+        // Legacy fallback reference
         public LockOnTarget bossLockTarget;
 
         private static readonly int PropBaseColor = Shader.PropertyToID("_BaseColor");
@@ -23,6 +32,27 @@ namespace TezosArena.RiftGate
 
         private void Start()
         {
+            // Activate the selected alternating boss (defaults to 1A Jumping Spider Monster!)
+            bool useArachnid = !RiftRunContext.HasActiveRun || RiftRunContext.ActiveBossUsesArachnidModel;
+            if (bossVariantARoot != null && bossVariantBRoot != null)
+            {
+                bossVariantARoot.SetActive(useArachnid);
+                bossVariantBRoot.SetActive(!useArachnid);
+            }
+
+            LockOnTarget activeLock = useArachnid
+                ? (bossVariantALockTarget != null ? bossVariantALockTarget : bossLockTarget)
+                : (bossVariantBLockTarget != null ? bossVariantBLockTarget : bossLockTarget);
+
+            if (activeLock != null)
+            {
+                string code = RiftRunContext.HasActiveRun ? RiftRunContext.ActiveBossVariantCode : "1A";
+                string bName = RiftRunContext.HasActiveRun && !string.IsNullOrEmpty(RiftRunContext.BossDisplayName)
+                    ? RiftRunContext.BossDisplayName
+                    : "ARACHNO-CORSAIR";
+                activeLock.displayName = $"[{code}] {bName}";
+            }
+
             if (!RiftRunContext.HasActiveRun) return;
 
             Color primary = RiftRunContext.PrimaryEnergyColor;
@@ -81,11 +111,6 @@ namespace TezosArena.RiftGate
             {
                 var main = ambientParticles.main;
                 main.startColor = new ParticleSystem.MinMaxGradient(primary, secondary);
-            }
-
-            if (bossLockTarget != null && !string.IsNullOrEmpty(RiftRunContext.BossDisplayName))
-            {
-                bossLockTarget.displayName = RiftRunContext.BossDisplayName;
             }
 
             if (heroMotor != null)

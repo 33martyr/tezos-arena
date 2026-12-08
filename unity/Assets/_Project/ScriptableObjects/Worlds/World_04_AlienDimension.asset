@@ -20,6 +20,17 @@ MonoBehaviour:
   defaultBossName: ASTRAL VOIDLORD
   defaultBossSubtitle: Gravity-Warping Rift Sovereign
   isRandomizedChaosMode: 0
+  bossVariants:
+  - variantCode: 4A
+    bossId: alien-guardian
+    displayName: ASTRAL VOIDLORD
+    subtitle: Winged Void Guardian
+    usesArachnidModel: 0
+  - variantCode: 4B
+    bossId: alien-witness
+    displayName: OCULAR RIFTMIND
+    subtitle: Witness Bloom Sovereign
+    usesArachnidModel: 1
   coreColor: {r: 0.12, g: 0.03, b: 0.24, a: 1}
   midColor: {r: 0.62, g: 0.18, b: 0.96, a: 1}
   edgeColor: {r: 0.22, g: 1, b: 0.56, a: 1}

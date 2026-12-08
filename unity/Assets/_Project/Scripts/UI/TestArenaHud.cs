@@ -157,7 +157,7 @@ namespace TezosArena.UI
                 Vector2 mPos = Mouse.current.position.ReadValue();
                 float guiY = Screen.height - mPos.y;
                 bool clickingTopLeftBtn = mPos.x < 410f && guiY < 145f;
-                bool clickingRiftCard = riftGate != null && mPos.x > Screen.width - 390f && guiY < 265f;
+                bool clickingRiftCard = riftGate != null && mPos.x > Screen.width - 395f && guiY < 300f;
                 if (!clickingTopLeftBtn && !clickingRiftCard)
                 {
                     inputMonitor.NotifyPointerUnlockInteraction();
@@ -458,14 +458,15 @@ namespace TezosArena.UI
             float by = Screen.width < 1180f ? 156f : 14f;
 
             GUILayout.BeginArea(new Rect(bx, by, bw, bh), _panelStyle);
-            string bossName = RiftRunContext.HasActiveRun ? RiftRunContext.BossDisplayName : "CAPTAIN SCRAPBEARD";
-            string bossSub = RiftRunContext.HasActiveRun ? RiftRunContext.BossSubtitle : "Dread Mechanical Pirate Captain";
+            string bossCode = RiftRunContext.HasActiveRun ? RiftRunContext.ActiveBossVariantCode : "1A";
+            string bossName = RiftRunContext.HasActiveRun ? RiftRunContext.BossDisplayName : "ARACHNO-CORSAIR";
+            string bossSub = RiftRunContext.HasActiveRun ? RiftRunContext.BossSubtitle : "Abyssal Jumping Spider Queen";
 
             GUIStyle bossTitle = new GUIStyle(_titleStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 15 };
             bossTitle.normal.textColor = RiftRunContext.HasActiveRun
                 ? Color.Lerp(RiftRunContext.PrimaryEnergyColor, Color.white, 0.35f)
                 : new Color(0.98f, 0.76f, 0.22f);
-            GUILayout.Label(bossName, bossTitle);
+            GUILayout.Label($"[{bossCode}] {bossName}", bossTitle);
 
             Rect hpRect = GUILayoutUtility.GetRect(bw - 24f, 10f);
             GUI.DrawTexture(hpRect, _barBgTex);
@@ -520,7 +521,8 @@ namespace TezosArena.UI
                 return;
             }
 
-            float h = inInteract ? 248f : 212f;
+            bool hasAlternatingBosses = !world.isRandomizedChaosMode && world.bossVariants != null && world.bossVariants.Count > 1;
+            float h = inInteract ? (hasAlternatingBosses ? 276f : 248f) : (hasAlternatingBosses ? 246f : 212f);
             Rect area = new Rect(Screen.width - w - 14f, 14f, w, h);
 
             GUILayout.BeginArea(area, _panelStyle);
@@ -545,6 +547,20 @@ namespace TezosArena.UI
             worldNameStyle.normal.textColor = Color.Lerp(world.edgeColor, Color.white, 0.35f);
             GUILayout.Label(world.displayName, worldNameStyle);
             GUILayout.Label(world.biomeTag, _smallMutedStyle);
+
+            if (hasAlternatingBosses)
+            {
+                BossVariantEntry nextBoss = RiftRunContext.PeekNextBossVariant(world);
+                GUILayout.Space(3f);
+                GUILayout.BeginHorizontal();
+                GUILayout.Label($"Next Boss [{nextBoss.variantCode}]: {nextBoss.displayName}", _warnStyle);
+                GUILayout.FlexibleSpace();
+                if (GUILayout.Button("Swap A/B", _buttonStyle, GUILayout.Width(74f)))
+                {
+                    RiftRunContext.CycleNextBossVariant(world);
+                }
+                GUILayout.EndHorizontal();
+            }
 
             GUILayout.Space(4f);
             GUILayout.Label(world.description, _labelStyle);

@@ -35,6 +35,7 @@ namespace TezosArena.Editor
         [MenuItem("TezosArena/Milestone 2/Create TestArena Scene")]
         public static void CreateTestArenaSceneOnly()
         {
+            AnimationRigFactory.ResetSessionCache();
             ConfigureWebGLPlayerSettings();
             BuildTestArenaScene();
             AssetDatabase.SaveAssets();

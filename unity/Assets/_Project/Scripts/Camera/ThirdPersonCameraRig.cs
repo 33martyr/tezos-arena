@@ -26,6 +26,7 @@ namespace TezosArena.Camera
         public float normalFov = 62f;
         public float aimFov = 45f;
         public float lockOnFov = 58f;
+        public float dodgeFovBoost = 5.5f;
 
         [Header("Rotation & Limits")]
         public float stickBaseYawSpeed = 165f;
@@ -47,6 +48,7 @@ namespace TezosArena.Camera
         private float _pitch = 16f;
         private float _currentDistance = 6.5f;
         private float _aimBlend;
+        private float _dodgeFovOffset;
         private float _manualAdjustCooldown;
         private Vector3 _smoothedPivot;
         private bool _pivotInitialized;
@@ -258,7 +260,11 @@ namespace TezosArena.Camera
             float targetFov = _aimBlend > 0.01f
                 ? Mathf.Lerp(normalFov, aimFov, _aimBlend)
                 : (CurrentLockTarget != null ? lockOnFov : normalFov);
-            targetCamera.fieldOfView = Mathf.Lerp(targetCamera.fieldOfView, targetFov, 1f - Mathf.Exp(-12f * dt));
+            float targetDodgeBoost = heroMotor.IsDodging
+                ? Mathf.Sin(heroMotor.DodgeNormalized * Mathf.PI) * dodgeFovBoost
+                : 0f;
+            _dodgeFovOffset = Mathf.Lerp(_dodgeFovOffset, targetDodgeBoost, 1f - Mathf.Exp(-18f * dt));
+            targetCamera.fieldOfView = Mathf.Lerp(targetCamera.fieldOfView, targetFov + _dodgeFovOffset, 1f - Mathf.Exp(-12f * dt));
 
             // Feed planar basis & lock-on target back to HeroCharacterMotor
             Vector3 fwdPlanar = targetCamera.transform.forward;

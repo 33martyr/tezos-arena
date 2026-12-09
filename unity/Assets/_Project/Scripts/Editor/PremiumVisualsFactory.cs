@@ -22,6 +22,7 @@ namespace TezosArena.Editor
         private const string MaterialsDir = "Assets/_Project/Art/Materials";
         private const string TexturesDir = "Assets/_Project/Art/Textures";
         private const string HeroFbxPath = "Assets/_Project/Art/Models/Hero/TezosHero_FoxMechanic.fbx";
+        private const string HeroAtlasPath = "Assets/_Project/Art/Textures/Tex_TezosHero_Albedo.png";
         private const string PostProfilePath = "Assets/_Project/Art/PostProcess_TezosArena.asset";
         private const int IgnoreRaycastLayer = 2;
 
@@ -264,6 +265,61 @@ namespace TezosArena.Editor
             if (dirty) imp.SaveAndReimport();
         }
 
+        private static Material EnsureHeroBodyAtlasMaterial()
+        {
+            if (File.Exists(HeroAtlasPath))
+            {
+                AssetDatabase.ImportAsset(HeroAtlasPath, ImportAssetOptions.ForceSynchronousImport);
+                TextureImporter imp = AssetImporter.GetAtPath(HeroAtlasPath) as TextureImporter;
+                if (imp != null)
+                {
+                    bool dirty = false;
+                    if (imp.textureType != TextureImporterType.Default) { imp.textureType = TextureImporterType.Default; dirty = true; }
+                    if (!imp.sRGBTexture) { imp.sRGBTexture = true; dirty = true; }
+                    if (imp.wrapMode != TextureWrapMode.Clamp) { imp.wrapMode = TextureWrapMode.Clamp; dirty = true; }
+                    if (imp.maxTextureSize != 512) { imp.maxTextureSize = 512; dirty = true; }
+                    if (!imp.crunchedCompression) { imp.crunchedCompression = true; dirty = true; }
+                    if (imp.compressionQuality != 85) { imp.compressionQuality = 85; dirty = true; }
+                    if (dirty) imp.SaveAndReimport();
+                }
+            }
+
+            Material mat = TestArenaBuilder.MakeUrpMat("Mat_HeroBodyAtlas", Color.white, 0.36f, 0.06f);
+            Texture2D tex = AssetDatabase.LoadAssetAtPath<Texture2D>(HeroAtlasPath);
+            if (tex != null)
+            {
+                mat.SetTexture("_BaseMap", tex);
+                mat.SetTextureScale("_BaseMap", Vector2.one);
+                EditorUtility.SetDirty(mat);
+            }
+            return mat;
+        }
+
+        private static Material EnsureAcrobaticTrailMaterial(string matName, Color baseCol, Color hdrEmit)
+        {
+            Directory.CreateDirectory(MaterialsDir);
+            string path = $"{MaterialsDir}/{matName}.mat";
+            Shader sh = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Universal Render Pipeline/Lit");
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(sh);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else
+            {
+                mat.shader = sh;
+            }
+            mat.SetColor("_BaseColor", hdrEmit);
+            if (mat.HasProperty("_EmissionColor"))
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", hdrEmit);
+            }
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
         /// <summary>
         /// Maps Blender material slot names cleanly onto vibrant URP Lit + HDR Emissive materials
         /// so every imported FBX character & boss glows cleanly under URP Bloom!
@@ -271,6 +327,7 @@ namespace TezosArena.Editor
         public static Material ResolveUrpMaterialByName(string slotName, Color? squadArmorOverride = null)
         {
             string clean = (slotName ?? "").Replace(" (Instance)", "").Trim();
+            if (clean.Contains("HeroBodyAtlas"))  return EnsureHeroBodyAtlasMaterial();
             if (clean.Contains("FurCopper"))      return TestArenaBuilder.MakeUrpMat("Mat_HeroFurCopper",   new Color(0.86f, 0.42f, 0.14f), 0.24f);
             if (clean.Contains("FurSand"))        return TestArenaBuilder.MakeUrpMat("Mat_HeroFurSand",     new Color(0.62f, 0.30f, 0.12f), 0.24f);
             if (clean.Contains("FurCream"))       return TestArenaBuilder.MakeUrpMat("Mat_HeroFurCream",    new Color(0.96f, 0.90f, 0.76f), 0.22f);
@@ -442,6 +499,67 @@ namespace TezosArena.Editor
                 if (t1 != null && t2 != null && t3 != null) heroAnim.tailSegments = new[] { t1, t2, t3 };
                 else if (t1 != null && t2 != null) heroAnim.tailSegments = new[] { t1, t2 };
                 else if (t1 != null) heroAnim.tailSegments = new[] { t1 };
+
+                // Attach Twin-Turbine Jetpack Afterburner Glow + Acrobatic Dodge-Roll & Omni-Wrench Plasma Trails!
+                Transform chestBone = heroAnim.torsoPivot;
+                if (chestBone != null)
+                {
+                    Material jetGlowMat = TestArenaBuilder.MakeUrpMat(
+                        "Mat_HeroJetpackFlame",
+                        new Color(0.18f, 0.96f, 1.00f),
+                        0.90f,
+                        0f,
+                        new Color(0.28f, 2.35f, 2.90f));
+
+                    GameObject thrusterRoot = new GameObject("JetpackThrusterRoot");
+                    thrusterRoot.layer = IgnoreRaycastLayer;
+                    thrusterRoot.transform.position = spawnPos + new Vector3(0f, 0.78f, -0.17f);
+                    thrusterRoot.transform.rotation = Quaternion.identity;
+                    thrusterRoot.transform.SetParent(chestBone, true);
+
+                    TestArenaBuilder.AddPart(thrusterRoot.transform, "JetFlame_L", PrimitiveType.Sphere, new Vector3(-0.09f, -0.05f, -0.01f), new Vector3(0.068f, 0.15f, 0.068f), jetGlowMat, new Vector3(14f, 0f, -10f), true, IgnoreRaycastLayer);
+                    TestArenaBuilder.AddPart(thrusterRoot.transform, "JetFlame_R", PrimitiveType.Sphere, new Vector3( 0.09f, -0.05f, -0.01f), new Vector3(0.068f, 0.15f, 0.068f), jetGlowMat, new Vector3(14f, 0f,  10f), true, IgnoreRaycastLayer);
+                    heroAnim.backpackThrusterGlow = thrusterRoot.transform;
+
+                    GameObject rollTrailGo = new GameObject("HeroAcrobaticTrail");
+                    rollTrailGo.layer = IgnoreRaycastLayer;
+                    rollTrailGo.transform.position = spawnPos + new Vector3(0f, 0.88f, -0.18f);
+                    rollTrailGo.transform.SetParent(chestBone, true);
+                    TrailRenderer rollTrail = rollTrailGo.AddComponent<TrailRenderer>();
+                    rollTrail.time = 0.24f;
+                    rollTrail.minVertexDistance = 0.06f;
+                    rollTrail.startWidth = 0.34f;
+                    rollTrail.endWidth = 0.02f;
+                    rollTrail.numCornerVertices = 3;
+                    rollTrail.numCapVertices = 2;
+                    rollTrail.shadowCastingMode = ShadowCastingMode.Off;
+                    rollTrail.receiveShadows = false;
+                    rollTrail.sharedMaterial = EnsureAcrobaticTrailMaterial("Mat_HeroRollTrail", new Color(0.14f, 0.95f, 1.0f), new Color(0.20f, 1.95f, 2.45f));
+                    rollTrail.emitting = false;
+                    heroAnim.acrobaticTrail = rollTrail;
+                }
+
+                Transform handRBone = FindDeepChild(modelInst.transform, "Hand_R");
+                if (handRBone != null)
+                {
+                    GameObject wrenchTrailGo = new GameObject("WrenchPlasmaTrail");
+                    wrenchTrailGo.layer = IgnoreRaycastLayer;
+                    wrenchTrailGo.transform.position = handRBone.position + heroGo.transform.forward * 0.52f;
+                    wrenchTrailGo.transform.SetParent(handRBone, true);
+                    heroAnim.wrenchPivot = wrenchTrailGo.transform;
+
+                    TrailRenderer wrenchTrail = wrenchTrailGo.AddComponent<TrailRenderer>();
+                    wrenchTrail.time = 0.16f;
+                    wrenchTrail.minVertexDistance = 0.05f;
+                    wrenchTrail.startWidth = 0.22f;
+                    wrenchTrail.endWidth = 0.01f;
+                    wrenchTrail.numCornerVertices = 3;
+                    wrenchTrail.shadowCastingMode = ShadowCastingMode.Off;
+                    wrenchTrail.receiveShadows = false;
+                    wrenchTrail.sharedMaterial = EnsureAcrobaticTrailMaterial("Mat_HeroWrenchTrail", new Color(0.55f, 0.32f, 1.0f), new Color(0.85f, 1.55f, 2.65f));
+                    wrenchTrail.emitting = false;
+                    heroAnim.wrenchArcTrail = wrenchTrail;
+                }
             }
             else
             {

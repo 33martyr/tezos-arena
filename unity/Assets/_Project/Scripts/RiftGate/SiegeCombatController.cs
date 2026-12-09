@@ -235,7 +235,7 @@ namespace TezosArena.RiftGate
             InputSnapshot snap = inputMonitor.Current;
 
             Vector3 aimPoint = GetHeroAimTargetPoint();
-            Vector3 muzzle = heroMotor.transform.position + Vector3.up * 1.25f + heroMotor.transform.forward * 0.65f;
+            Vector3 muzzle = heroMotor.transform.position + Vector3.up * 1.18f - heroMotor.transform.right * 0.26f + heroMotor.transform.forward * 0.65f;
             Vector3 fireDir = (aimPoint - muzzle).normalized;
 
             // 1. Primary Plasma Blaster (LMB / RT / R2)

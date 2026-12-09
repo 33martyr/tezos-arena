@@ -7,13 +7,14 @@ This file is kept updated at the end of every milestone and work session.
 ## Active Verification Items
 
 - **[M3-VERIFY-001] DualShock 4 & Firefox hands-on check pending:**
-  - *Status:* Animated 8-Boss Grand Siege WebGL build (`16.17 MiB` total; `WebGL.wasm.br` = `8.22 MiB`, `WebGL.data.br` = `7.86 MiB`) verified live in Chromium at **`238–240 FPS` (`4.2 ms`)** with **`0` console errors across both Hub and Arena scene load**, **`0` JS alerts**, forward-facing 25-bone Hero with 13 authored skeletal clips + 3-Hit Omni-Wrench Combo, both animated Co-Op Squad Bots (`[BOT] VEX` & `[BOT] KORA`) dealing live damage, and all 8 rigged & animated 3D World Bosses (6 clips each = 48 boss clips, including `2B Ember Hellhound` and `3B Glacier Stalker / Frost Predator`). Ready for hands-on DualShock 4 testing in Chrome & Firefox!
-- **[M1-GIT-001] GitHub remote not yet configured:**
-  - *Status:* Local commits are clean on `main`; awaiting target GitHub repository URL to add `origin` and push.
+  - *Status:* Hero v4 + 8-Boss Grand Siege WebGL build (`16.49 MiB` total; `WebGL.wasm.br` = `8.24 MiB`, `WebGL.data.br` = `8.15 MiB`) verified live in Chromium at **`230–240 FPS` (`4.2–4.3 ms`)** with **`0` console errors across both Hub and Arena scene load**, **`0` JS alerts**, Hero v4 Space-Raider redesign (16 authored clips including true 360° `Shift` ground roll & directional strafe flips + plasma trails), both animated Co-Op Squad Bots (`[BOT] VEX` & `[BOT] KORA`), and all 8 rigged & animated 3D World Bosses (6 clips each = 48 boss clips). Ready for hands-on DualShock 4 testing in Chrome & Firefox!
 
 ---
 
 ## Recently Fixed Bugs & Visual Polish
+
+- **[ANIM-360-001] Fixed:** Fixed Blender 5.3 `scene.frame_set(fr)` order bug (which previously overwrote one-shot clip frames back to Frame 1 rest pose) and added quaternion hemisphere continuity (`prev_q.dot(q) >= 0`) so full 360° ground dodge-rolls (`Hero_DodgeRoll`), strafe flips (`Hero_DodgeSideR/L/Back`), and double-jump flips (`Hero_DoubleJump`) play smoothly through 360° without unwinding or staying upright.
+- **[HERO-VISUAL-004] Fixed:** Redesigned playable character to Hero v4 in Blender 5.3 (swept-back split-tip lynx/fennec raider ears, curled gripping fists, flipped-up holo-goggles, Twin-Turbine V-Wing Jetpack with cyan plasma flames, left-forearm Twin-Barrel Blaster, Rift-Breaker Predator-Jaw Omni-Wrench, and smooth 512x512 procedural albedo atlas eliminating jagged per-polygon boundaries).
 
 - **[WEBGL-LOAD-001] Fixed:** Split `CoopSquadBot.cs` and `ExplosiveBarrelTarget.cs` out of `SiegeCombatController.cs` into matching dedicated `.cs` files — completely eliminated the `level1` serialization warning and restored `[BOT] KORA (Heavy Gunner)` (`0` console errors across both Hub and Boss Arena!).
 - **[HERO-FACING-001] Fixed:** Cached `ConfigureAnimatedFbxImporter` in `AnimationRigFactory.SessionCache` so Hero & Co-Op Bot prefab overrides (`180°` forward facing & custom squad armor colors) are never wiped on subsequent bot instantiation.

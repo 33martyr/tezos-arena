@@ -45,6 +45,8 @@ namespace TezosArena.Player
         public Transform backpackThrusterGlow;
         public Transform wrenchPivot;
         public Transform[] tailSegments;
+        public TrailRenderer acrobaticTrail;
+        public TrailRenderer wrenchArcTrail;
 
         public HeroAnimState CurrentState { get; private set; } = HeroAnimState.Idle;
 
@@ -55,6 +57,9 @@ namespace TezosArena.Player
         private static readonly int HashFall       = Animator.StringToHash("Hero_Fall");
         private static readonly int HashDoubleJump = Animator.StringToHash("Hero_DoubleJump");
         private static readonly int HashDodgeRoll  = Animator.StringToHash("Hero_DodgeRoll");
+        private static readonly int HashDodgeSideR = Animator.StringToHash("Hero_DodgeSideR");
+        private static readonly int HashDodgeSideL = Animator.StringToHash("Hero_DodgeSideL");
+        private static readonly int HashDodgeBack  = Animator.StringToHash("Hero_DodgeBack");
         private static readonly int HashMelee1     = Animator.StringToHash("Hero_MeleeSlash1");
         private static readonly int HashMelee2     = Animator.StringToHash("Hero_MeleeSlash2");
         private static readonly int HashMelee3     = Animator.StringToHash("Hero_MeleeSlash3");
@@ -64,6 +69,7 @@ namespace TezosArena.Player
 
         private int _activeClipHash;
         private int _lastMeleeSeq = -1;
+        private int _lastDodgeSeq = -1;
         private bool _doingDoubleJumpFlip;
         private float _doubleJumpTimer;
 
@@ -169,8 +175,18 @@ namespace TezosArena.Player
             if (backpackThrusterGlow != null)
             {
                 bool boosted = _doingDoubleJumpFlip || motor.IsDodging || motor.IsInvulnerable || motor.IsCastingNova;
-                float mult = boosted ? 1.85f : (0.88f + 0.12f * Mathf.Sin(_idleTime * 6f));
-                backpackThrusterGlow.localScale = Vector3.Lerp(backpackThrusterGlow.localScale, _baseThrusterScale * mult, 18f * dt);
+                float mult = boosted ? 2.15f : (0.72f + 0.14f * Mathf.Sin(_idleTime * 7.5f));
+                backpackThrusterGlow.localScale = Vector3.Lerp(backpackThrusterGlow.localScale, _baseThrusterScale * mult, 22f * dt);
+            }
+
+            if (acrobaticTrail != null)
+            {
+                acrobaticTrail.emitting = motor.IsDodging || _doingDoubleJumpFlip;
+            }
+
+            if (wrenchArcTrail != null)
+            {
+                wrenchArcTrail.emitting = motor.IsSwingingWrench || motor.IsDodging;
             }
         }
 
@@ -187,7 +203,17 @@ namespace TezosArena.Player
                     targetHash = HashVictory; fade = 0.18f; animSpeed = 1.0f;
                     break;
                 case HeroAnimState.Dodge:
-                    targetHash = HashDodgeRoll; fade = 0.05f; animSpeed = 1.45f;
+                    switch (motor.ActiveDodgeStyle)
+                    {
+                        case HeroDodgeStyle.SideFlipRight: targetHash = HashDodgeSideR; break;
+                        case HeroDodgeStyle.SideFlipLeft:  targetHash = HashDodgeSideL; break;
+                        case HeroDodgeStyle.BackFlip:      targetHash = HashDodgeBack;  break;
+                        default:                           targetHash = HashDodgeRoll;  break;
+                    }
+                    fade = 0.04f;
+                    // Play all 16 frames (@30fps = 0.533s) cleanly across exact motor.dodgeDuration!
+                    animSpeed = (16f / 30f) / Mathf.Max(motor.dodgeDuration, 0.22f);
+                    forceRestart = motor.DodgeSequence != _lastDodgeSeq;
                     break;
                 case HeroAnimState.NovaCast:
                     targetHash = HashNovaCast; fade = 0.06f; animSpeed = 1.25f;
@@ -228,6 +254,7 @@ namespace TezosArena.Player
             }
 
             _lastMeleeSeq = motor.MeleeSwingSequence;
+            _lastDodgeSeq = motor.DodgeSequence;
             optionalUnityAnimator.speed = animSpeed;
 
             if (forceRestart)

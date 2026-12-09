@@ -176,12 +176,18 @@ def bake_boss_actions(arm_obj, action_defs):
         frames = list(range(1, num_frames + 1, step))
         if frames[-1] != num_frames + 1:
             frames.append(num_frames + 1)
+        prev_quats = {}
         for fr in frames:
+            bpy.context.scene.frame_set(fr)
             u = (fr - 1) / float(num_frames)
             reset_arm_pose(arm_obj)
             eval_fn(arm_obj, u)
-            bpy.context.scene.frame_set(fr)
             for pb in arm_obj.pose.bones:
+                q = pb.rotation_quaternion.copy()
+                if pb.name in prev_quats and prev_quats[pb.name].dot(q) < 0.0:
+                    q = -q
+                    pb.rotation_quaternion = q
+                prev_quats[pb.name] = q.copy()
                 pb.keyframe_insert(data_path="rotation_quaternion", frame=fr)
                 if pb.name in ("Root", "Pelvis", "Hips", "Thorax", "CoreBody"):
                     pb.keyframe_insert(data_path="location", frame=fr)

@@ -25,10 +25,16 @@ namespace TezosArena.Editor
         private static readonly string[] HeroClipNames =
         {
             "Hero_Idle", "Hero_Walk", "Hero_Run",
-            "Hero_JumpUp", "Hero_Fall", "Hero_DoubleJump", "Hero_DodgeRoll",
+            "Hero_JumpUp", "Hero_Fall", "Hero_DoubleJump",
+            "Hero_DodgeRoll", "Hero_DodgeSideR", "Hero_DodgeSideL", "Hero_DodgeBack",
             "Hero_MeleeSlash1", "Hero_MeleeSlash2", "Hero_MeleeSlash3",
             "Hero_AimShoot", "Hero_NovaCast", "Hero_Victory"
         };
+
+        public static void ResetSessionCache()
+        {
+            SessionCache.Clear();
+        }
 
         private static readonly HashSet<string> BossLoopClips = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {

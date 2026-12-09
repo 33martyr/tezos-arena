@@ -4,6 +4,14 @@ using TezosArena.Input;
 
 namespace TezosArena.Player
 {
+    public enum HeroDodgeStyle
+    {
+        ForwardRoll = 0,
+        SideFlipRight = 1,
+        SideFlipLeft = 2,
+        BackFlip = 3
+    }
+
     /// <summary>
     /// Responsive third-person CharacterController motor with console action-platformer tuning:
     /// analog walk/run, coyote time, jump buffering, variable jump height, double jump,
@@ -34,10 +42,10 @@ namespace TezosArena.Player
         public int maxAirJumps = 1;
 
         [Header("Dodge Tuning")]
-        public float dodgeSpeed = 15.5f;
-        public float dodgeDuration = 0.24f;
-        public float dodgeInvulnDuration = 0.28f;
-        public float dodgeCooldown = 0.55f;
+        public float dodgeSpeed = 18.2f;
+        public float dodgeDuration = 0.44f;
+        public float dodgeInvulnDuration = 0.46f;
+        public float dodgeCooldown = 0.50f;
 
         [Header("Respawn Safety")]
         public Vector3 spawnPosition = new Vector3(0f, 0.2f, -10f);
@@ -55,6 +63,10 @@ namespace TezosArena.Player
         private float _dodgeCooldownTimer;
         private Vector3 _dodgeDirection = Vector3.forward;
         private bool _usedAirDodge;
+        private int _dodgeSequence;
+        private float _standingHeight = 1.84f;
+        private Vector3 _standingCenter = new Vector3(0f, 0.92f, 0f);
+        private bool _colliderDucked;
 
         private float _wrenchSwingTimer;
         private float _meleeComboResetTimer;
@@ -94,11 +106,18 @@ namespace TezosArena.Player
         public float VerticalVelocity => _verticalVelocity;
         public Vector3 PlanarVelocity => _horizontalVelocity;
         public Vector3 DodgeDirection => _dodgeDirection;
+        public HeroDodgeStyle ActiveDodgeStyle { get; private set; } = HeroDodgeStyle.ForwardRoll;
+        public int DodgeSequence => _dodgeSequence;
         public float DodgeNormalized => dodgeDuration > 0f && _dodgeTimer > 0f ? 1f - (_dodgeTimer / dodgeDuration) : 0f;
 
         private void Awake()
         {
             _controller = GetComponent<CharacterController>();
+            if (_controller != null)
+            {
+                _standingHeight = _controller.height;
+                _standingCenter = _controller.center;
+            }
             _airJumpsRemaining = maxAirJumps;
             _wasGrounded = true;
         }
@@ -142,6 +161,23 @@ namespace TezosArena.Player
             _isVictory = false;
             _airJumpsRemaining = maxAirJumps;
             _usedAirDodge = false;
+            SetColliderDucked(false);
+        }
+
+        private void SetColliderDucked(bool ducked)
+        {
+            if (_controller == null || _colliderDucked == ducked) return;
+            _colliderDucked = ducked;
+            if (ducked)
+            {
+                _controller.height = 0.96f;
+                _controller.center = new Vector3(0f, 0.48f, 0f);
+            }
+            else
+            {
+                _controller.height = _standingHeight;
+                _controller.center = _standingCenter;
+            }
         }
 
         private void Update()
@@ -209,14 +245,31 @@ namespace TezosArena.Player
                 _jumpBufferTimer = Mathf.Max(0f, _jumpBufferTimer - dt);
             }
 
-            // Directional Dodge with i-frames
+            // Ratchet-style Ground 360 Dive-Roll & Strafe Cartwheel/Backflip with i-frames
             bool canDodge = _dodgeCooldownTimer <= 0f && !IsDodging && (IsGrounded || !_usedAirDodge);
             if (input.DodgePressed && canDodge)
             {
+                _dodgeSequence++;
+                _wrenchSwingTimer = 0f; // Responsive dodge-cancel out of melee recovery!
                 _dodgeTimer = dodgeDuration;
                 _invulnTimer = dodgeInvulnDuration;
                 _dodgeCooldownTimer = dodgeCooldown;
                 _dodgeDirection = moveMag > 0.05f ? moveDir : transform.forward;
+
+                bool strafeContext = IsAiming || LockedTarget != null;
+                if (strafeContext && Mathf.Abs(input.Move.x) > 0.52f && Mathf.Abs(input.Move.x) >= Mathf.Abs(input.Move.y))
+                {
+                    ActiveDodgeStyle = input.Move.x > 0f ? HeroDodgeStyle.SideFlipRight : HeroDodgeStyle.SideFlipLeft;
+                }
+                else if (strafeContext && input.Move.y < -0.50f)
+                {
+                    ActiveDodgeStyle = HeroDodgeStyle.BackFlip;
+                }
+                else
+                {
+                    ActiveDodgeStyle = HeroDodgeStyle.ForwardRoll;
+                }
+
                 if (!IsGrounded)
                 {
                     _usedAirDodge = true;
@@ -224,14 +277,18 @@ namespace TezosArena.Player
                 }
             }
 
-            // Horizontal velocity update
+            // Horizontal velocity update + low-profile roll hitbox
             if (_dodgeTimer > 0f)
             {
                 _dodgeTimer = Mathf.Max(0f, _dodgeTimer - dt);
-                _horizontalVelocity = _dodgeDirection * dodgeSpeed;
+                SetColliderDucked(true);
+                float rollT = DodgeNormalized;
+                float burstSpeed = Mathf.Lerp(dodgeSpeed * 1.12f, maxRunSpeed * 1.04f, rollT * rollT);
+                _horizontalVelocity = _dodgeDirection * burstSpeed;
             }
             else
             {
+                SetColliderDucked(false);
                 float targetSpeed = maxRunSpeed * moveMag * (IsAiming ? aimMoveMultiplier : 1f);
                 Vector3 targetVel = moveDir * targetSpeed;
                 float accel = IsGrounded
@@ -295,8 +352,28 @@ namespace TezosArena.Player
             float turnRate = rotationSpeed;
             if (IsDodging)
             {
-                desiredFacing = _dodgeDirection;
-                turnRate = aimRotationSpeed;
+                if (ActiveDodgeStyle == HeroDodgeStyle.ForwardRoll)
+                {
+                    desiredFacing = _dodgeDirection;
+                    turnRate = 38f;
+                }
+                else if (IsAiming)
+                {
+                    desiredFacing = camFwd;
+                    turnRate = aimRotationSpeed;
+                }
+                else if (LockedTarget != null)
+                {
+                    Vector3 toBoss = LockedTarget.AimWorldPosition - transform.position;
+                    toBoss.y = 0f;
+                    if (toBoss.sqrMagnitude > 0.01f) desiredFacing = toBoss.normalized;
+                    turnRate = aimRotationSpeed;
+                }
+                else
+                {
+                    desiredFacing = _dodgeDirection;
+                    turnRate = 30f;
+                }
             }
             else if (IsAiming)
             {

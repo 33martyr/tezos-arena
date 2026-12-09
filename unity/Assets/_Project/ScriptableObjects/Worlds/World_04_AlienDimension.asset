@@ -16,9 +16,9 @@ MonoBehaviour:
   displayName: ALIEN DIMENSION
   biomeTag: Fractured Astral Anomaly
   description: Warped gravity reefs, bioluminescent monoliths, eerie neon plasma, and reality-bending space rifts.
-  targetSceneName: AlienDimension
+  targetSceneName: PiratesCove
   defaultBossName: ASTRAL VOIDLORD
-  defaultBossSubtitle: Gravity-Warping Rift Sovereign
+  defaultBossSubtitle: Winged Void Guardian
   isRandomizedChaosMode: 0
   bossVariants:
   - variantCode: 4A
@@ -27,10 +27,10 @@ MonoBehaviour:
     subtitle: Winged Void Guardian
     usesArachnidModel: 0
   - variantCode: 4B
-    bossId: alien-witness
-    displayName: OCULAR RIFTMIND
-    subtitle: Witness Bloom Sovereign
-    usesArachnidModel: 1
+    bossId: alien-monster
+    displayName: XENO-STALKER
+    subtitle: Bioluminescent Alien Overlord
+    usesArachnidModel: 0
   coreColor: {r: 0.12, g: 0.03, b: 0.24, a: 1}
   midColor: {r: 0.62, g: 0.18, b: 0.96, a: 1}
   edgeColor: {r: 0.22, g: 1, b: 0.56, a: 1}

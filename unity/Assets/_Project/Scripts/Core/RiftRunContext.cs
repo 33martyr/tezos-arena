@@ -4,8 +4,8 @@ using UnityEngine;
 namespace TezosArena.Core
 {
     /// <summary>
-    /// Persists active Rift Gate destination, alternating A/B boss selection, color theme,
-    /// randomized Chaos Rift rolls, and environmental modifiers across Unity scene transitions.
+    /// Persists active Rift Gate destination, alternating A/B boss selection across all 6 real 3D Bosses,
+    /// realm sky/ocean/energy theme, Co-Op Squad toggle (for Chaos Rift & Raids), and modifiers across scenes.
     /// </summary>
     public static class RiftRunContext
     {
@@ -14,20 +14,26 @@ namespace TezosArena.Core
 
         public static bool HasActiveRun { get; private set; }
         public static bool IsChaosRandomized { get; private set; }
-        public static string ArenaDisplayName { get; private set; } = "PIRATE'S COVE ARENA";
+        public static bool IsCoopSquadEnabled { get; set; } = true; // Chaos Rift defaults to 3-Player Co-Op Squad!
+        public static string ArenaDisplayName { get; private set; } = "PIRATE'S COVE BATTLEPLEX";
         public static string ThemeSourceName { get; private set; } = "PIRATE'S COVE";
-        public static string ActiveBossId { get; private set; } = "pirate-spider";
+        public static RiftPatternStyle ActiveThemeStyle { get; private set; } = RiftPatternStyle.OceanVortex;
+
+        // Exact 3D Boss selection key: "pirate-scrapbeard", "pirate-spider", "infernal-hound",
+        // "frozen-elemental", "alien-guardian", "alien-monster"
+        public static string ActiveBossId { get; private set; } = "pirate-scrapbeard";
         public static string ActiveBossVariantCode { get; private set; } = "1A";
-        public static bool ActiveBossUsesArachnidModel { get; private set; } = true;
-        public static string BossDisplayName { get; private set; } = "ARACHNO-CORSAIR";
-        public static string BossSubtitle { get; private set; } = "Abyssal Jumping Spider Queen";
+        public static bool ActiveBossUsesArachnidModel { get; private set; } = false;
+        public static string BossDisplayName { get; private set; } = "CAPTAIN SCRAPBEARD";
+        public static string BossSubtitle { get; private set; } = "Dread Steampunk Pirate Captain";
         public static string ChaosModifierLabel { get; private set; } = string.Empty;
 
-        // Visual palette applied to the loaded arena environment so it matches the portal's colors
-        public static Color PrimaryEnergyColor { get; private set; } = new Color(0.12f, 0.88f, 0.96f, 1f);
-        public static Color SecondaryAccentColor { get; private set; } = new Color(1.00f, 0.68f, 0.16f, 1f);
-        public static Color SkyAtmosphereColor { get; private set; } = new Color(0.08f, 0.12f, 0.24f, 1f);
-        public static Color AmbientTintColor { get; private set; } = new Color(0.22f, 0.42f, 0.58f, 1f);
+        // Visual palette applied to Sky, Ocean, Fog, Lasers, Lights & Particles so the whole siege arena matches the portal!
+        public static Color PrimaryEnergyColor { get; private set; } = new Color(0.14f, 0.92f, 1.00f, 1f);
+        public static Color SecondaryAccentColor { get; private set; } = new Color(1.00f, 0.72f, 0.18f, 1f);
+        public static Color SkyAtmosphereColor { get; private set; } = new Color(0.05f, 0.09f, 0.20f, 1f);
+        public static Color SkyHorizonColor { get; private set; } = new Color(0.10f, 0.44f, 0.62f, 1f);
+        public static Color AmbientTintColor { get; private set; } = new Color(0.24f, 0.44f, 0.60f, 1f);
         public static float GravityMultiplier { get; private set; } = 1.0f;
 
         private static int GetWorldCursor(RiftWorldDefinition world)
@@ -51,18 +57,12 @@ namespace TezosArena.Core
             PlayerPrefs.Save();
         }
 
-        /// <summary>
-        /// Peeks at whichever A/B boss will spawn on the next entry into this world without advancing alternation.
-        /// </summary>
         public static BossVariantEntry PeekNextBossVariant(RiftWorldDefinition world)
         {
             if (world == null) return null;
             return world.GetVariantOrFallback(GetWorldCursor(world));
         }
 
-        /// <summary>
-        /// Manually flips the upcoming boss variant (e.g. 1A <-> 1B) at the Rift Gate.
-        /// </summary>
         public static BossVariantEntry CycleNextBossVariant(RiftWorldDefinition world)
         {
             if (world == null) return null;
@@ -78,16 +78,17 @@ namespace TezosArena.Core
             IsChaosRandomized = false;
             ArenaDisplayName = world.displayName;
             ThemeSourceName = world.displayName;
+            ActiveThemeStyle = world.patternStyle;
 
             int cursor = GetWorldCursor(world);
             BossVariantEntry chosen = world.GetVariantOrFallback(cursor);
             ApplyBossVariant(chosen, isChaos: false);
 
-            // Automatically alternate to the other boss (e.g. 1A -> 1B -> 1A) for the next visit!
+            // Auto-alternate to the other variant (e.g., 1A -> 1B -> 1A) on next visit
             SetWorldCursor(world, cursor + 1);
 
-            ChaosModifierLabel = string.Empty;
-            GravityMultiplier = 1.0f;
+            GravityMultiplier = world.patternStyle == RiftPatternStyle.AlienDistortion ? 0.80f : 1.0f;
+            ChaosModifierLabel = IsCoopSquadEnabled ? "CO-OP SQUAD RAID (3 PLAYERS)" : string.Empty;
             ApplyPaletteFromWorld(world);
         }
 
@@ -100,8 +101,10 @@ namespace TezosArena.Core
             RiftWorldDefinition palette = paletteWorld ?? mapWorld;
             RiftWorldDefinition boss = bossWorld ?? mapWorld;
 
-            ArenaDisplayName = $"CHAOS RIFT: {(map != null ? map.displayName : "PIRATE'S COVE")}";
+            string squadTag = IsCoopSquadEnabled ? "CO-OP CHAOS" : "SOLO CHAOS";
+            ArenaDisplayName = $"{squadTag}: {(palette != null ? palette.displayName : "SIEGE ARENA")}";
             ThemeSourceName = palette != null ? palette.displayName : "CHAOS";
+            ActiveThemeStyle = palette != null ? palette.patternStyle : RiftPatternStyle.ChaosPrismatic;
 
             if (boss != null)
             {
@@ -111,41 +114,46 @@ namespace TezosArena.Core
             }
             else
             {
-                ActiveBossId = "pirate-spider";
+                ActiveBossId = "pirate-scrapbeard";
                 ActiveBossVariantCode = "1A";
-                ActiveBossUsesArachnidModel = true;
-                BossDisplayName = "ARACHNO-CORSAIR";
+                ActiveBossUsesArachnidModel = false;
+                BossDisplayName = "CAPTAIN SCRAPBEARD";
                 BossSubtitle = "Chaos Rift Boss";
             }
 
             if (palette != null)
             {
                 ApplyPaletteFromWorld(palette);
+                string mod;
                 if (palette.patternStyle == RiftPatternStyle.AlienDistortion)
                 {
                     GravityMultiplier = 0.78f;
-                    ChaosModifierLabel = $"Theme: {palette.displayName}  |  Astral Low-Gravity";
+                    mod = "Astral Low-Gravity";
                 }
                 else if (palette.patternStyle == RiftPatternStyle.InfernalHellfire)
                 {
                     GravityMultiplier = 1.0f;
-                    ChaosModifierLabel = $"Theme: {palette.displayName}  |  Hellfire Overdrive";
+                    mod = "Hellfire Overdrive";
                 }
                 else if (palette.patternStyle == RiftPatternStyle.FrozenCrystals)
                 {
                     GravityMultiplier = 0.94f;
-                    ChaosModifierLabel = $"Theme: {palette.displayName}  |  Cryo Surge";
+                    mod = "Cryo Surge";
                 }
                 else
                 {
                     GravityMultiplier = 1.0f;
-                    ChaosModifierLabel = $"Theme: {palette.displayName}  |  Corsair Storm";
+                    mod = "Corsair Storm";
                 }
+
+                ChaosModifierLabel = IsCoopSquadEnabled
+                    ? $"3P CO-OP RAID  |  Theme: {palette.displayName}  |  {mod}"
+                    : $"Theme: {palette.displayName}  |  {mod}";
             }
             else
             {
                 GravityMultiplier = 1.0f;
-                ChaosModifierLabel = "Chaos Rift Active";
+                ChaosModifierLabel = IsCoopSquadEnabled ? "3P CO-OP CHAOS RAID" : "Chaos Rift Active";
             }
         }
 
@@ -171,8 +179,9 @@ namespace TezosArena.Core
         {
             PrimaryEnergyColor = w.edgeColor;
             SecondaryAccentColor = w.sparkColor;
-            SkyAtmosphereColor = Color.Lerp(w.coreColor, new Color(0.05f, 0.04f, 0.11f, 1f), 0.55f);
-            AmbientTintColor = Color.Lerp(w.midColor, new Color(0.35f, 0.35f, 0.45f, 1f), 0.45f);
+            SkyAtmosphereColor = Color.Lerp(w.coreColor, new Color(0.03f, 0.03f, 0.08f, 1f), 0.60f);
+            SkyHorizonColor = Color.Lerp(w.midColor, w.edgeColor, 0.35f);
+            AmbientTintColor = Color.Lerp(w.midColor, new Color(0.36f, 0.38f, 0.48f, 1f), 0.42f);
         }
     }
 }

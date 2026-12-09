@@ -1,0 +1,483 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using TezosArena.Player;
+using TezosArena.RiftGate;
+
+namespace TezosArena.Editor
+{
+    /// <summary>
+    /// Shared Premium Visuals Factory for TEZOS ARENA:
+    /// - Generates tileable WebGL-compressed PBR surface detail textures (Sci-Fi Armor Panels, Hex Coliseum, Wood Planks)
+    /// - Builds URP Global Post-Processing Volume (ACES Filmic Tonemapping, HDR Bloom, Vignette, Color Grading)
+    /// - Creates WebGL 2.0 StylizedSky & StylizedOcean materials
+    /// - Instantiates our upgraded Blender 3D Skinned Hero Rig (TezosHero_FoxMechanic.fbx) with URP materials & bone wiring
+    /// - Builds stylized Co-Op Squad AI Ranger bots using the same lightweight 3D Hero FBX
+    /// </summary>
+    public static class PremiumVisualsFactory
+    {
+        private const string MaterialsDir = "Assets/_Project/Art/Materials";
+        private const string TexturesDir = "Assets/_Project/Art/Textures";
+        private const string HeroFbxPath = "Assets/_Project/Art/Models/Hero/TezosHero_FoxMechanic.fbx";
+        private const string PostProfilePath = "Assets/_Project/Art/PostProcess_TezosArena.asset";
+        private const int IgnoreRaycastLayer = 2;
+
+        public static void EnsurePostProcessingAndSky(UnityEngine.Camera cam, Color zenith, Color horizon, Color cloud, Color sun)
+        {
+            // Ensure active URP asset supports HDR so Bloom glows crisply in WebGL 2.0!
+            UniversalRenderPipelineAsset rp = GraphicsSettings.defaultRenderPipeline as UniversalRenderPipelineAsset;
+            if (rp != null && !rp.supportsHDR)
+            {
+                rp.supportsHDR = true;
+                EditorUtility.SetDirty(rp);
+            }
+
+            if (cam != null)
+            {
+                cam.clearFlags = CameraClearFlags.Skybox;
+                UniversalAdditionalCameraData uac = cam.GetComponent<UniversalAdditionalCameraData>();
+                if (uac == null) uac = cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
+                uac.renderPostProcessing = true;
+                uac.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
+            }
+
+            Material skyMat = CreateOrUpdateSkyMaterial("Mat_StylizedSky_Default", zenith, horizon, cloud, sun);
+            RenderSettings.skybox = skyMat;
+
+            VolumeProfile profile = CreateOrUpdatePostProcessProfile();
+            GameObject volGo = new GameObject("GlobalPostProcessVolume");
+            Volume vol = volGo.AddComponent<Volume>();
+            vol.isGlobal = true;
+            vol.priority = 10f;
+            vol.sharedProfile = profile;
+        }
+
+        public static VolumeProfile CreateOrUpdatePostProcessProfile()
+        {
+            Directory.CreateDirectory("Assets/_Project/Art");
+            VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(PostProfilePath);
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(profile, PostProfilePath);
+            }
+
+            if (!profile.TryGet(out Tonemapping tone)) tone = profile.Add<Tonemapping>(true);
+            tone.active = true;
+            tone.mode.Override(TonemappingMode.ACES);
+
+            if (!profile.TryGet(out Bloom bloom)) bloom = profile.Add<Bloom>(true);
+            bloom.active = true;
+            bloom.threshold.Override(0.95f);
+            bloom.intensity.Override(0.62f);
+            bloom.scatter.Override(0.68f);
+            bloom.clamp.Override(8.0f);
+
+            if (!profile.TryGet(out Vignette vig)) vig = profile.Add<Vignette>(true);
+            vig.active = true;
+            vig.intensity.Override(0.20f);
+            vig.smoothness.Override(0.45f);
+            vig.color.Override(new Color(0.02f, 0.03f, 0.08f));
+
+            if (!profile.TryGet(out ColorAdjustments ca)) ca = profile.Add<ColorAdjustments>(true);
+            ca.active = true;
+            ca.postExposure.Override(0.12f);
+            ca.contrast.Override(12f);
+            ca.saturation.Override(14f);
+
+            EditorUtility.SetDirty(profile);
+            return profile;
+        }
+
+        public static Material CreateOrUpdateSkyMaterial(string name, Color zenith, Color horizon, Color cloud, Color sun)
+        {
+            Directory.CreateDirectory(MaterialsDir);
+            string path = $"{MaterialsDir}/{name}.mat";
+            Shader sh = Shader.Find("TezosArena/StylizedSky");
+            if (sh == null) throw new InvalidOperationException("Shader 'TezosArena/StylizedSky' not found.");
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, path); }
+            else mat.shader = sh;
+
+            mat.SetColor("_ZenithColor", zenith);
+            mat.SetColor("_HorizonColor", horizon);
+            mat.SetColor("_NadirColor", zenith * 0.45f);
+            mat.SetColor("_CloudColor", cloud);
+            mat.SetColor("_SunColor", sun);
+            mat.SetVector("_SunDir", new Vector4(-0.42f, 0.34f, 0.84f, 0f));
+            mat.SetFloat("_StarIntensity", 0.95f);
+            mat.SetFloat("_NebulaIntensity", 0.72f);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        public static Material CreateOrUpdateOceanMaterial(string name, Color deep, Color shallow, Color crest)
+        {
+            Directory.CreateDirectory(MaterialsDir);
+            string path = $"{MaterialsDir}/{name}.mat";
+            Shader sh = Shader.Find("TezosArena/StylizedOcean");
+            if (sh == null) throw new InvalidOperationException("Shader 'TezosArena/StylizedOcean' not found.");
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null) { mat = new Material(sh); AssetDatabase.CreateAsset(mat, path); }
+            else mat.shader = sh;
+
+            mat.SetColor("_DeepColor", deep);
+            mat.SetColor("_ShallowColor", shallow);
+            mat.SetColor("_CrestColor", crest);
+            mat.SetFloat("_WaveScale", 0.065f);
+            mat.SetFloat("_WaveSpeed", 0.45f);
+            mat.SetFloat("_EmissiveBoost", 0.90f);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        /// <summary>
+        /// Generates crisp procedural 256x256 tileable surface textures (Albedo + Normal) so arenas & structures
+        /// look like detailed sculpted sci-fi architecture instead of plain flat Unity cubes!
+        /// </summary>
+        public static void ApplyProceduralSurfaceDetail(Material mat, string patternKind, Vector2 tiling)
+        {
+            if (mat == null) return;
+            EnsureProceduralTextures(patternKind, out Texture2D albedo, out Texture2D normal);
+            if (albedo != null)
+            {
+                mat.SetTexture("_BaseMap", albedo);
+                mat.SetTextureScale("_BaseMap", tiling);
+            }
+            if (normal != null)
+            {
+                mat.EnableKeyword("_NORMALMAP");
+                mat.SetTexture("_BumpMap", normal);
+                mat.SetTextureScale("_BumpMap", tiling);
+                mat.SetFloat("_BumpScale", 0.75f);
+            }
+            EditorUtility.SetDirty(mat);
+        }
+
+        private static void EnsureProceduralTextures(string kind, out Texture2D albedo, out Texture2D normal)
+        {
+            Directory.CreateDirectory(TexturesDir);
+            string albPath = $"{TexturesDir}/Tex_Proc_{kind}_Albedo.png";
+            string nrmPath = $"{TexturesDir}/Tex_Proc_{kind}_Normal.png";
+
+            if (!File.Exists(albPath) || !File.Exists(nrmPath))
+            {
+                const int sz = 256;
+                float[,] h = new float[sz, sz];
+                Texture2D albTex = new Texture2D(sz, sz, TextureFormat.RGBA32, false);
+
+                for (int y = 0; y < sz; y++)
+                {
+                    for (int x = 0; x < sz; x++)
+                    {
+                        float u = (float)x / sz;
+                        float v = (float)y / sz;
+                        float heightVal = 0.65f;
+                        float shade = 0.88f;
+
+                        if (kind == "SciFiPanel")
+                        {
+                            // Beveled modular armor plates with subtle seams & corner rivets
+                            float gx = Mathf.Min(x % 128, 128 - (x % 128));
+                            float gy = Mathf.Min(y % 128, 128 - (y % 128));
+                            float edge = Mathf.Min(gx, gy);
+                            float seam = Mathf.Clamp01(edge / 6f);
+                            float subSeam = Mathf.Clamp01(Mathf.Min(Mathf.Min(x % 64, 64 - (x % 64)), Mathf.Min(y % 64, 64 - (y % 64))) / 3f);
+                            float grain = Mathf.Sin(u * 190f + v * 32f) * 0.025f + Mathf.Cos(v * 140f) * 0.02f;
+                            heightVal = 0.35f + seam * 0.45f + subSeam * 0.15f + grain;
+                            shade = 0.70f + seam * 0.24f + subSeam * 0.06f + grain;
+                        }
+                        else if (kind == "HexDeck")
+                        {
+                            // Tech coliseum stone-hex floor pattern with recessed grooves
+                            float fx = Mathf.Abs(((u * 4f) % 1f) - 0.5f) * 2f;
+                            float fy = Mathf.Abs(((v * 4f) % 1f) - 0.5f) * 2f;
+                            float diag = Mathf.Abs(fx + fy - 1.0f);
+                            float groove = Mathf.Clamp01((Mathf.Min(1f - fx, Mathf.Min(1f - fy, diag * 0.85f))) * 9f);
+                            float speckle = Mathf.Sin(x * 0.41f) * Mathf.Cos(y * 0.37f) * 0.04f;
+                            heightVal = 0.30f + groove * 0.60f + speckle;
+                            shade = 0.74f + groove * 0.22f + speckle;
+                        }
+                        else // WoodPlanks
+                        {
+                            int plank = y / 32;
+                            float py = y % 32;
+                            float plankEdge = Mathf.Clamp01(Mathf.Min(py, 32f - py) / 3f);
+                            float jointX = ((x + plank * 97) % 256);
+                            float jointEdge = Mathf.Clamp01(Mathf.Min(jointX, 256f - jointX) / 3f);
+                            float grain = Mathf.Sin(v * 240f + Mathf.Sin(u * 18f + plank) * 2.4f) * 0.06f;
+                            heightVal = 0.35f + plankEdge * jointEdge * 0.52f + grain;
+                            shade = 0.72f + plankEdge * jointEdge * 0.22f + grain;
+                        }
+
+                        h[x, y] = heightVal;
+                        float s = Mathf.Clamp01(shade);
+                        albTex.SetPixel(x, y, new Color(s, s, s, 1f));
+                    }
+                }
+                albTex.Apply();
+                File.WriteAllBytes(albPath, albTex.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(albTex);
+
+                // Compute clean tangent-space OpenGL normal map from height field
+                Texture2D nrmTex = new Texture2D(sz, sz, TextureFormat.RGBA32, false);
+                for (int y = 0; y < sz; y++)
+                {
+                    for (int x = 0; x < sz; x++)
+                    {
+                        float hL = h[(x - 1 + sz) % sz, y];
+                        float hR = h[(x + 1) % sz, y];
+                        float hD = h[x, (y - 1 + sz) % sz];
+                        float hU = h[x, (y + 1) % sz];
+                        Vector3 n = new Vector3((hL - hR) * 2.8f, (hD - hU) * 2.8f, 1.0f).normalized;
+                        nrmTex.SetPixel(x, y, new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1f));
+                    }
+                }
+                nrmTex.Apply();
+                File.WriteAllBytes(nrmPath, nrmTex.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(nrmTex);
+
+                AssetDatabase.ImportAsset(albPath, ImportAssetOptions.ForceUpdate);
+                AssetDatabase.ImportAsset(nrmPath, ImportAssetOptions.ForceUpdate);
+            }
+
+            ConfigureProcImporter(albPath, isNormal: false);
+            ConfigureProcImporter(nrmPath, isNormal: true);
+            albedo = AssetDatabase.LoadAssetAtPath<Texture2D>(albPath);
+            normal = AssetDatabase.LoadAssetAtPath<Texture2D>(nrmPath);
+        }
+
+        private static void ConfigureProcImporter(string path, bool isNormal)
+        {
+            TextureImporter imp = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (imp == null) return;
+            bool dirty = false;
+            TextureImporterType t = isNormal ? TextureImporterType.NormalMap : TextureImporterType.Default;
+            if (imp.textureType != t) { imp.textureType = t; dirty = true; }
+            if (imp.wrapMode != TextureWrapMode.Repeat) { imp.wrapMode = TextureWrapMode.Repeat; dirty = true; }
+            if (imp.maxTextureSize != 256) { imp.maxTextureSize = 256; dirty = true; }
+            if (!imp.crunchedCompression) { imp.crunchedCompression = true; dirty = true; }
+            if (imp.compressionQuality != 75) { imp.compressionQuality = 75; dirty = true; }
+            if (dirty) imp.SaveAndReimport();
+        }
+
+        /// <summary>
+        /// Maps Blender material slot names cleanly onto vibrant URP Lit + HDR Emissive materials
+        /// so every imported FBX character & boss glows cleanly under URP Bloom!
+        /// </summary>
+        public static Material ResolveUrpMaterialByName(string slotName, Color? squadArmorOverride = null)
+        {
+            string clean = (slotName ?? "").Replace(" (Instance)", "").Trim();
+            if (clean.Contains("FurCopper"))      return TestArenaBuilder.MakeUrpMat("Mat_HeroFurCopper",   new Color(0.86f, 0.42f, 0.14f), 0.24f);
+            if (clean.Contains("FurSand"))        return TestArenaBuilder.MakeUrpMat("Mat_HeroFurSand",     new Color(0.62f, 0.30f, 0.12f), 0.24f);
+            if (clean.Contains("FurCream"))       return TestArenaBuilder.MakeUrpMat("Mat_HeroFurCream",    new Color(0.96f, 0.90f, 0.76f), 0.22f);
+            if (clean.Contains("EyeAmber"))       return TestArenaBuilder.MakeUrpMat("Mat_HeroEyeAmber",    new Color(1.00f, 0.72f, 0.12f), 0.88f, 0f, new Color(1.35f, 0.85f, 0.12f));
+            if (clean.Contains("DarkAccent"))     return TestArenaBuilder.MakeUrpMat("Mat_HeroDarkAccent",  new Color(0.09f, 0.07f, 0.07f), 0.45f);
+            if (clean.Contains("SuitDark"))       return TestArenaBuilder.MakeUrpMat("Mat_HeroSuitDark",    new Color(0.14f, 0.12f, 0.24f), 0.48f, 0.30f);
+            if (clean.Contains("ArmorPurple"))
+            {
+                if (squadArmorOverride.HasValue)
+                    return TestArenaBuilder.MakeUrpMat("Mat_SquadArmor_" + ColorUtility.ToHtmlStringRGB(squadArmorOverride.Value), squadArmorOverride.Value, 0.62f, 0.50f);
+                return TestArenaBuilder.MakeUrpMat("Mat_HeroArmorPurple", new Color(0.38f, 0.16f, 0.66f), 0.65f, 0.52f);
+            }
+            if (clean.Contains("GlowCyan"))
+            {
+                if (squadArmorOverride.HasValue)
+                {
+                    Color sc = Color.Lerp(squadArmorOverride.Value, Color.white, 0.45f);
+                    return TestArenaBuilder.MakeUrpMat("Mat_SquadGlow_" + ColorUtility.ToHtmlStringRGB(sc), sc, 0.82f, 0f, sc * 2.2f);
+                }
+                return TestArenaBuilder.MakeUrpMat("Mat_GlowCyan", new Color(0.12f, 0.94f, 1.00f), 0.82f, 0f, new Color(0.16f, 1.65f, 2.05f));
+            }
+            if (clean.Contains("GlowPurple"))     return TestArenaBuilder.MakeUrpMat("Mat_GlowPurple",      new Color(0.70f, 0.28f, 1.00f), 0.82f, 0f, new Color(1.30f, 0.42f, 2.10f));
+            if (clean.Contains("WrenchMetal"))    return TestArenaBuilder.MakeUrpMat("Mat_HeroWrenchMetal", new Color(0.78f, 0.83f, 0.90f), 0.78f, 0.82f);
+
+            // Boss 1A Captain Scrapbeard
+            if (clean.Contains("ScrapbeardBrass"))return TestArenaBuilder.MakeUrpMat("Mat_ScrapbeardBrass", new Color(0.80f, 0.56f, 0.20f), 0.66f, 0.78f);
+            if (clean.Contains("ScrapbeardIron")) return TestArenaBuilder.MakeUrpMat("Mat_ScrapbeardIron",  new Color(0.20f, 0.23f, 0.30f), 0.58f, 0.72f);
+            if (clean.Contains("ScrapbeardHat"))  return TestArenaBuilder.MakeUrpMat("Mat_ScrapbeardHat",   new Color(0.16f, 0.10f, 0.08f), 0.36f, 0.10f);
+            if (clean.Contains("ScrapbeardGold")) return TestArenaBuilder.MakeUrpMat("Mat_ScrapbeardGold",  new Color(0.96f, 0.76f, 0.22f), 0.74f, 0.86f);
+            if (clean.Contains("ScrapbeardCore")) return TestArenaBuilder.MakeUrpMat("Mat_ScrapbeardCore",  new Color(1.00f, 0.48f, 0.08f), 0.82f, 0f, new Color(2.40f, 1.05f, 0.16f));
+            if (clean.Contains("ScrapbeardCyan")) return TestArenaBuilder.MakeUrpMat("Mat_ScrapbeardCyan",  new Color(0.14f, 0.94f, 1.00f), 0.84f, 0f, new Color(0.20f, 1.90f, 2.30f));
+
+            // Boss 2A Infernal Magma Hound
+            if (clean.Contains("MagmaObsidian"))  return TestArenaBuilder.MakeUrpMat("Mat_MagmaObsidian",   new Color(0.11f, 0.08f, 0.09f), 0.54f, 0.42f);
+            if (clean.Contains("MagmaChar"))      return TestArenaBuilder.MakeUrpMat("Mat_MagmaCharCrust",  new Color(0.32f, 0.10f, 0.05f), 0.44f, 0.22f);
+            if (clean.Contains("MagmaLava"))      return TestArenaBuilder.MakeUrpMat("Mat_MagmaLavaVeins",  new Color(1.00f, 0.30f, 0.04f), 0.80f, 0f, new Color(2.40f, 0.65f, 0.06f));
+            if (clean.Contains("MagmaHot"))       return TestArenaBuilder.MakeUrpMat("Mat_MagmaHotCore",    new Color(1.00f, 0.62f, 0.10f), 0.85f, 0f, new Color(2.80f, 1.45f, 0.18f));
+
+            // Boss 3A Ice Elemental
+            if (clean.Contains("CryoDeep"))       return TestArenaBuilder.MakeUrpMat("Mat_CryoDeepGlacier", new Color(0.10f, 0.42f, 0.78f), 0.82f, 0.26f);
+            if (clean.Contains("CryoFrost"))      return TestArenaBuilder.MakeUrpMat("Mat_CryoFrostArmor",  new Color(0.45f, 0.84f, 1.00f), 0.84f, 0.18f);
+            if (clean.Contains("CryoSnow"))       return TestArenaBuilder.MakeUrpMat("Mat_CryoSnowCrystal", new Color(0.88f, 0.97f, 1.00f), 0.88f, 0.10f, new Color(0.45f, 0.88f, 1.25f));
+            if (clean.Contains("CryoEnergy"))     return TestArenaBuilder.MakeUrpMat("Mat_CryoEnergyCore",  new Color(0.28f, 0.96f, 1.00f), 0.90f, 0f, new Color(0.35f, 2.15f, 2.60f));
+
+            // Boss 4A Void Guardian
+            if (clean.Contains("VoidObsidian"))   return TestArenaBuilder.MakeUrpMat("Mat_VoidObsidianMetal", new Color(0.14f, 0.10f, 0.26f), 0.68f, 0.78f);
+            if (clean.Contains("VoidPurple"))     return TestArenaBuilder.MakeUrpMat("Mat_VoidPurpleArmor",   new Color(0.42f, 0.16f, 0.74f), 0.66f, 0.60f);
+            if (clean.Contains("VoidNeon"))       return TestArenaBuilder.MakeUrpMat("Mat_VoidNeonViolet",    new Color(0.78f, 0.24f, 1.00f), 0.85f, 0f, new Color(1.85f, 0.45f, 2.50f));
+            if (clean.Contains("VoidAcid"))       return TestArenaBuilder.MakeUrpMat("Mat_VoidAcidGreen",     new Color(0.18f, 1.00f, 0.48f), 0.85f, 0f, new Color(0.30f, 2.30f, 0.95f));
+
+            // Boss 4B Monster Alien
+            if (clean.Contains("XenoChitin"))     return TestArenaBuilder.MakeUrpMat("Mat_XenoChitinDark",    new Color(0.14f, 0.10f, 0.28f), 0.64f, 0.40f);
+            if (clean.Contains("XenoViolet"))     return TestArenaBuilder.MakeUrpMat("Mat_XenoVioletCarap",   new Color(0.46f, 0.18f, 0.78f), 0.70f, 0.52f);
+            if (clean.Contains("XenoBio"))        return TestArenaBuilder.MakeUrpMat("Mat_XenoBioGreen",      new Color(0.18f, 0.98f, 0.48f), 0.85f, 0f, new Color(0.28f, 2.10f, 0.85f));
+
+            return TestArenaBuilder.MakeUrpMat("Mat_DefaultFallback", new Color(0.55f, 0.58f, 0.68f), 0.45f);
+        }
+
+        public static void ApplyUrpMaterialsToInstance(GameObject instance, Color? squadArmorOverride = null)
+        {
+            if (instance == null) return;
+            Renderer[] rends = instance.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < rends.Length; i++)
+            {
+                Renderer r = rends[i];
+                Material[] mats = r.sharedMaterials;
+                Material[] mapped = new Material[mats.Length];
+                for (int m = 0; m < mats.Length; m++)
+                {
+                    mapped[m] = ResolveUrpMaterialByName(mats[m] != null ? mats[m].name : "", squadArmorOverride);
+                }
+                r.sharedMaterials = mapped;
+            }
+        }
+
+        private static Transform FindDeepChild(Transform root, string exactName)
+        {
+            if (root == null) return null;
+            if (string.Equals(root.name, exactName, StringComparison.OrdinalIgnoreCase)) return root;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform res = FindDeepChild(root.GetChild(i), exactName);
+                if (res != null) return res;
+            }
+            return null;
+        }
+
+        private static void SetLayerRecursive(Transform t, int layer)
+        {
+            t.gameObject.layer = layer;
+            for (int i = 0; i < t.childCount; i++) SetLayerRecursive(t.GetChild(i), layer);
+        }
+
+        /// <summary>
+        /// Builds our playable Hero using the REAL upgraded Blender 3D Skinned Alien-Fox Mechanic FBX!
+        /// </summary>
+        public static GameObject BuildUpgraded3DHero(
+            Vector3 spawnPos,
+            out HeroCharacterMotor motor,
+            out HeroProceduralAnimator heroAnim)
+        {
+            AssetDatabase.Refresh();
+            GameObject heroGo = new GameObject("TezosArenaHero");
+            heroGo.layer = IgnoreRaycastLayer;
+            heroGo.transform.position = spawnPos;
+
+            CharacterController cc = heroGo.AddComponent<CharacterController>();
+            cc.height = 1.84f;
+            cc.radius = 0.44f;
+            cc.center = new Vector3(0f, 0.92f, 0f);
+            cc.slopeLimit = 50f;
+            cc.stepOffset = 0.45f;
+            cc.skinWidth = 0.04f;
+
+            motor = heroGo.AddComponent<HeroCharacterMotor>();
+            motor.spawnPosition = spawnPos;
+
+            heroAnim = heroGo.AddComponent<HeroProceduralAnimator>();
+            heroAnim.motor = motor;
+
+            GameObject visualRoot = new GameObject("VisualRoot");
+            visualRoot.layer = IgnoreRaycastLayer;
+            visualRoot.transform.SetParent(heroGo.transform, false);
+            heroAnim.visualRoot = visualRoot.transform;
+
+            GameObject heroFbx = AssetDatabase.LoadAssetAtPath<GameObject>(HeroFbxPath);
+            if (heroFbx != null)
+            {
+                GameObject modelInst = (GameObject)PrefabUtility.InstantiatePrefab(heroFbx, visualRoot.transform);
+                modelInst.name = "TezosHero_FoxMechanic_3D";
+                modelInst.transform.localPosition = Vector3.zero;
+                modelInst.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                modelInst.transform.localScale = Vector3.one;
+                SetLayerRecursive(modelInst.transform, IgnoreRaycastLayer);
+                ApplyUrpMaterialsToInstance(modelInst);
+
+                // Wire real Blender Skinned Armature bones directly into HeroProceduralAnimator!
+                heroAnim.torsoPivot = FindDeepChild(modelInst.transform, "Spine");
+                heroAnim.headPivot = FindDeepChild(modelInst.transform, "Head");
+                heroAnim.leftArmPivot = FindDeepChild(modelInst.transform, "Arm_L");
+                heroAnim.rightArmPivot = FindDeepChild(modelInst.transform, "Arm_R");
+                heroAnim.leftLegPivot = FindDeepChild(modelInst.transform, "Leg_L");
+                heroAnim.rightLegPivot = FindDeepChild(modelInst.transform, "Leg_R");
+
+                Transform t1 = FindDeepChild(modelInst.transform, "Tail_1");
+                Transform t2 = FindDeepChild(modelInst.transform, "Tail_2");
+                if (t1 != null && t2 != null) heroAnim.tailSegments = new[] { t1, t2 };
+                else if (t1 != null) heroAnim.tailSegments = new[] { t1 };
+            }
+            else
+            {
+                Debug.LogWarning($"[TezosArena] Hero FBX missing at {HeroFbxPath}; fallback capsule created.");
+                Material fallback = TestArenaBuilder.MakeUrpMat("Mat_HeroFurCopper", new Color(0.84f, 0.42f, 0.14f), 0.24f);
+                TestArenaBuilder.AddPart(visualRoot.transform, "HeroFallback", PrimitiveType.Capsule, new Vector3(0f, 0.92f, 0f), new Vector3(0.6f, 0.92f, 0.6f), fallback, null, true, IgnoreRaycastLayer);
+            }
+
+            // Subtle bright rim light attached to hero so fur & cyan gear shine even in dramatic dark arenas
+            GameObject rimGo = new GameObject("HeroRimLight");
+            rimGo.transform.SetParent(heroGo.transform, false);
+            rimGo.transform.localPosition = new Vector3(0f, 2.1f, -1.6f);
+            Light rim = rimGo.AddComponent<Light>();
+            rim.type = LightType.Point;
+            rim.range = 6.5f;
+            rim.intensity = 2.6f;
+            rim.color = new Color(0.55f, 0.88f, 1.0f);
+
+            return heroGo;
+        }
+
+        /// <summary>
+        /// Spawns a stylized 3D Co-Op Squad Companion Bot (using the same lightweight Hero FBX with unique squad armor tint!).
+        /// </summary>
+        public static CoopSquadBot BuildCoopSquadBot(
+            string callsign,
+            string roleTitle,
+            Vector3 spawnPos,
+            Color armorTint,
+            float orbitRadius,
+            float orbitSpeed,
+            float phaseOffset)
+        {
+            GameObject botGo = new GameObject($"CoopBot_{callsign}");
+            botGo.transform.position = spawnPos;
+
+            GameObject heroFbx = AssetDatabase.LoadAssetAtPath<GameObject>(HeroFbxPath);
+            if (heroFbx != null)
+            {
+                GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(heroFbx, botGo.transform);
+                inst.name = $"BotMesh_{callsign}";
+                inst.transform.localPosition = Vector3.zero;
+                inst.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                inst.transform.localScale = Vector3.one * 0.96f;
+                ApplyUrpMaterialsToInstance(inst, squadArmorOverride: armorTint);
+            }
+
+            // Glowing overhead squad beacon ring so player immediately tracks their Co-Op teammates in big battles!
+            Material beaconMat = TestArenaBuilder.MakeUrpMat("Mat_SquadBeacon_" + callsign, armorTint, 0.85f, 0f, armorTint * 2.2f);
+            TestArenaBuilder.AddPart(botGo.transform, "SquadHoloRing", PrimitiveType.Cylinder, new Vector3(0f, 2.28f, 0f), new Vector3(0.55f, 0.04f, 0.55f), beaconMat, null, true);
+
+            CoopSquadBot bot = botGo.AddComponent<CoopSquadBot>();
+            bot.callsign = callsign;
+            bot.roleTitle = roleTitle;
+            bot.accentColor = armorTint;
+            bot.orbitRadius = orbitRadius;
+            bot.orbitSpeed = orbitSpeed;
+            bot.phaseOffset = phaseOffset;
+            return bot;
+        }
+    }
+}

@@ -6,8 +6,12 @@ This file is kept updated at the end of every milestone and work session.
 
 ## Active Verification Items
 
-- **[M2-VERIFY-001] DualShock 4 & Firefox hands-on check pending:**
-  - *Status:* Dual-scene Unity `6000.6.12f1` WebGL build (`TestArena.unity` Hub + `PiratesCove.unity` Pirate Battleplex Arena + `Chaos Rift [Randomized]`) is verified live in Chromium at `240 FPS` with `0` console errors, `0` JS alerts, Brotli headers, `8.17 MiB` largest file, soft glowing circular particles, live Hub <-> Pirate Arena Rift travel, Boss Lock-On on Captain Scrapbeard, and Chaos Rift dynamic arena recoloring. Ready for hands-on DualShock 4 verification in Chrome & Firefox and Milestone 3 (Combat).
+- **[M3-VERIFY-001] DualShock 4 & Firefox hands-on check pending:**
+  - *Status:* Premium Grand Siege WebGL build (`15.43 MiB` total; `WebGL.wasm.br` = `8.21 MiB`, `WebGL.data.br` = `7.13 MiB`) verified live in Chromium at `172–175 FPS` with `0` JS alerts, upgraded Blender 3D Skinned Hero facing forward, all 6 real 3D World Bosses across all 5 enterable Rift Portals, URP ACES/Bloom, Procedural Skybox & Animated Ocean, live Combat (`Plasma Blaster`, `Omni-Wrench Cleave`, `Rift Nova`, shootable `Explosive Barrels`), and `3P Co-Op Squad` mode (`YOU`, `[BOT] VEX`, `[BOT] KORA`). Ready for hands-on DualShock 4 testing in Chrome & Firefox!
+- **[HUD-004] Narrow-viewport (`< 1050px` width) Co-Op Squad HUD edge overlap:**
+  - *Status:* On narrow `< 1050px` browser split panes (such as `851x758`), the right-side `CO-OP SQUAD RAID` box touches the right edge of the centered Boss HP banner. On standard `1280px+` desktop / Fullscreen mode there is clean clearance. *Planned fix:* anchor `CO-OP SQUAD RAID` to bottom-right (above the `Fullscreen` button) on the next rebuild.
+- **[WEBGL-LOAD-001] Non-fatal `level1` serialization log on scene load:**
+  - *Status:* Unity logs one non-fatal `"The file 'level1' is corrupted! [Position out of bounds!]"` message on `SceneManager.LoadSceneAsync("PiratesCove")` (zero gameplay impact, 0 JS alerts, 172 FPS). Investigate `PostProcess_TezosArena.asset` / Unity 6.6 `PROGRESSIVE_ASSET_LOADING` interaction before Milestone 4.
 - **[M1-GIT-001] GitHub remote not yet configured:**
   - *Status:* Local commits are clean on `main`; awaiting target GitHub repository URL to add `origin` and push.
 

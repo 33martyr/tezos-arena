@@ -16,21 +16,16 @@ MonoBehaviour:
   displayName: INFERNAL REALM
   biomeTag: Volcanic Hellfire Dimension
   description: Churning molten magma chasms, scorched obsidian bridges, rising embers, and relentless hellfire storms.
-  targetSceneName: InfernalRealm
-  defaultBossName: PYRO-FORGE WARDEN
-  defaultBossSubtitle: Molten Obsidian Colossus
+  targetSceneName: PiratesCove
+  defaultBossName: CINDERFANG BEHEMOTH
+  defaultBossSubtitle: Infernal Magma Hound
   isRandomizedChaosMode: 0
   bossVariants:
   - variantCode: 2A
-    bossId: infernal-warden
-    displayName: PYRO-FORGE WARDEN
-    subtitle: Hellforged Molten Colossus
-    usesArachnidModel: 0
-  - variantCode: 2B
     bossId: infernal-hound
     displayName: CINDERFANG BEHEMOTH
-    subtitle: Infernal Magma Stalker
-    usesArachnidModel: 1
+    subtitle: Infernal Magma Hound
+    usesArachnidModel: 0
   coreColor: {r: 0.24, g: 0.02, b: 0.02, a: 1}
   midColor: {r: 0.92, g: 0.16, b: 0.02, a: 1}
   edgeColor: {r: 1, g: 0.52, b: 0.06, a: 1}

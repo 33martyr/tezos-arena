@@ -53,14 +53,19 @@ Work proceeds strictly **one milestone at a time**. Every gameplay milestone mus
 
 ---
 
-## Milestone 3 — Core Combat
-**Goal:** Satisfying wrench melee combo, blaster shooting, weapon switching, special weapon, damage/health, boss targeting, and tactile combat juice (hitstop, recoil, VFX, audio).
+## Milestone 3 — Core Combat, Premium Visuals, 3D Character/Bosses & Co-Op Chaos Raid *(Built & Verified in Browser!)*
+**Goal:** Premium Siege-Worlds/console-grade graphics, massive arena space, upgraded Blender 3D Hero & all 6 real 3D World Bosses, satisfying combat loop, and playable 3P Co-Op Chaos Squad mode.
 
-- [ ] Modular weapon architecture (`ScriptableObject` definitions + pooled projectiles)
-- [ ] Wrench 3-hit melee combo + jump slam + hitbox frames
-- [ ] Primary blaster shooting (`RT / R2`) with tighter spread / OTS aiming (`LT / L2`) + special weapon (`RB / R1`)
-- [ ] Health, damage, invulnerability frames, floating combat feedback, and hit-react on test target
-- [ ] Browser WebGL performance & zero-GC pool verification
+- [x] **Original 3D Alien-Fox Hero (`TezosHero_FoxMechanic.fbx`) & 6 Real 3D World Bosses (Blender 5.3 + CC-BY 4.0):**
+  - Substantially transformed CC-BY `Kera` base in Blender 5.3 (`tools/blender/upgrade_hero_kera.py`): removed fantasy gear/ponytail, sculpted split-tip ear notches, painted copper/sandy/cream fur & glowing amber eyes with pupils, modeled original asymmetrical purple/cyan mechanic armor, glowing backpack, striped tail cuff, oversized Omni-Wrench, and 9-bone rigged combat stance driven via character-space delta math in `HeroProceduralAnimator.cs`
+  - Upgraded 5 additional CC-BY World Bosses (`tools/blender/upgrade_4_world_bosses.py`) alongside our PBR Jumping Spider (`1B`): **`1A` Captain Scrapbeard** (Steampunk Robot + Pirate Hat + Cannon), **`2A` Cinderfang Behemoth** (Infernal Magma Hound), **`3A` Cryo-Leviathan** (Ice Elemental), **`4A` Astral Voidlord** (Void Guardian), and **`4B` Xeno-Stalker** (Monster Alien)
+- [x] **Premium URP Graphics & Massive Expanded Space (`PremiumVisualsFactory.cs`):**
+  - Added WebGL 2.0 `StylizedSky.shader` (nebula, round twinkling stars, glowing sun) + animated `StylizedOcean.shader` (dynamic ocean/magma/ice/void sea) + URP Global Volume (**ACES Tonemapping**, **HDR Bloom**, **Vignette**, **Color Grading**) + normal-mapped procedural Hex Deck / Sci-Fi Panel / Wood Plank textures
+  - Expanded Sanctuary Hub (`38m` -> **`88m x 88m`** citadel with corner spires & horizon islands) and Grand Siege Coliseum (`46m` -> **`104m`** diameter with 12 laser pylons, 4 elevated battlements & ramps, tactical cover, 8 Armada Warships, 6 Jump Pads & 8 shootable Explosive Barrel clusters)
+- [x] **Core Combat & 3-Player Co-Op Raid (`SiegeCombatController.cs`):**
+  - Zero-GC pooled **Plasma Blaster (`LMB/R2`)**, **Omni-Wrench Cleave (`F/Square`)**, **Rift Nova Launcher (`Q/R1`)**, shootable **Explosive Barrels** (`+340` AoE), 3-Phase Boss HP & telegraphed plasma volleys, Player HP + regenerating Shield + Dodge i-Frames, floating Damage Popups, Victory/Defeat modal, and **3P Co-Op Squad Mode** (`YOU`, `[BOT] VEX`, `[BOT] KORA` with live Damage Race HUD)
+  - All 5 Rift Portals (`Pirate's Cove 1A/1B`, `Infernal Realm 2A`, `Frozen Wastes 3A`, `Alien Dimension 4A/4B`, and `Chaos Rift [Co-Op Random]`) directly enterable and verified live at **`172–175 FPS`** (`15.43 MiB` total; `WebGL.wasm.br` = `8.21 MiB`, `WebGL.data.br` = `7.13 MiB` < `25 MiB` CF limit)
+- [ ] Add dedicated 3-hit melee combo animations, weapon switching UI, sound effects (SFX/music), and bespoke geometry scenes for Worlds 2–4 (`InfernalRealm`, `FrozenWastes`, `AlienDimension`)
 
 ---
 

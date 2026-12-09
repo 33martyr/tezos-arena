@@ -148,86 +148,114 @@ namespace TezosArena.Editor
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // Bright stylized tropical-sci-fi lighting
+            // Dramatic premium coastal-citadel lighting + Procedural Skybox + URP ACES/Bloom Post-Processing
             RenderSettings.ambientMode = AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = new Color(0.50f, 0.78f, 0.98f);
-            RenderSettings.ambientEquatorColor = new Color(0.36f, 0.44f, 0.56f);
-            RenderSettings.ambientGroundColor = new Color(0.24f, 0.21f, 0.19f);
+            RenderSettings.ambientSkyColor = new Color(0.38f, 0.56f, 0.78f);
+            RenderSettings.ambientEquatorColor = new Color(0.28f, 0.36f, 0.50f);
+            RenderSettings.ambientGroundColor = new Color(0.14f, 0.14f, 0.20f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = new Color(0.42f, 0.72f, 0.88f);
-            RenderSettings.fogStartDistance = 65f;
-            RenderSettings.fogEndDistance = 175f;
+            RenderSettings.fogColor = new Color(0.14f, 0.36f, 0.52f);
+            RenderSettings.fogStartDistance = 85f;
+            RenderSettings.fogEndDistance = 290f;
 
-            // Sun light
+            // Warm golden key sun light
             GameObject sunGo = new GameObject("Directional Sun");
             Light sun = sunGo.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1.0f, 0.95f, 0.84f);
-            sun.intensity = 1.85f;
+            sun.color = new Color(1.0f, 0.93f, 0.80f);
+            sun.intensity = 2.0f;
             sun.shadows = LightShadows.Soft;
-            sunGo.transform.rotation = Quaternion.Euler(48f, -32f, 0f);
+            sunGo.transform.rotation = Quaternion.Euler(42f, -34f, 0f);
 
-            // Stylized Palette Materials
-            Material matDeck = MakeUrpMat("Mat_ArenaDeck", new Color(0.22f, 0.27f, 0.34f), 0.30f);
-            Material matSandstone = MakeUrpMat("Mat_ArenaSandstone", new Color(0.76f, 0.62f, 0.44f), 0.22f);
-            Material matWallMetal = MakeUrpMat("Mat_ArenaWallMetal", new Color(0.18f, 0.22f, 0.29f), 0.55f, 0.35f);
-            Material matOcean = MakeUrpMat("Mat_OceanTurquoise", new Color(0.06f, 0.58f, 0.68f), 0.80f);
-            Material matTrimCyan = MakeUrpMat("Mat_GlowCyan", new Color(0.12f, 0.88f, 0.96f), 0.75f, 0f, new Color(0.08f, 0.65f, 0.82f));
-            Material matGlowPurple = MakeUrpMat("Mat_GlowPurple", new Color(0.64f, 0.30f, 0.96f), 0.75f, 0f, new Color(0.45f, 0.16f, 0.85f));
-            Material matHazardAmber = MakeUrpMat("Mat_HazardAmber", new Color(0.95f, 0.56f, 0.12f), 0.50f, 0f, new Color(0.55f, 0.28f, 0.04f));
-
-            // Original Hero Materials (Section 3 visual direction)
-            Material matFurCopper = MakeUrpMat("Mat_HeroFurCopper", new Color(0.84f, 0.43f, 0.16f), 0.22f);
-            Material matFurSand = MakeUrpMat("Mat_HeroFurSand", new Color(0.66f, 0.36f, 0.18f), 0.22f);
-            Material matFurCream = MakeUrpMat("Mat_HeroFurCream", new Color(0.95f, 0.88f, 0.74f), 0.20f);
-            Material matEyeAmber = MakeUrpMat("Mat_HeroEyeAmber", new Color(0.98f, 0.68f, 0.12f), 0.88f, 0f, new Color(0.45f, 0.28f, 0.02f));
-            Material matDarkBrow = MakeUrpMat("Mat_HeroDarkAccent", new Color(0.14f, 0.10f, 0.09f), 0.35f);
-            Material matArmorPurple = MakeUrpMat("Mat_HeroArmorPurple", new Color(0.36f, 0.18f, 0.58f), 0.60f, 0.40f);
-            Material matWrenchMetal = MakeUrpMat("Mat_HeroWrenchMetal", new Color(0.72f, 0.76f, 0.82f), 0.78f, 0.75f);
+            // Premium Textured Stylized PBR Materials (No flat untextured cubes!)
+            Material matDeck = MakeUrpMat("Mat_ArenaDeck", new Color(0.28f, 0.33f, 0.42f), 0.44f, 0.28f);
+            PremiumVisualsFactory.ApplyProceduralSurfaceDetail(matDeck, "HexDeck", new Vector2(18f, 18f));
+            Material matSandstone = MakeUrpMat("Mat_ArenaSandstone", new Color(0.76f, 0.62f, 0.44f), 0.28f, 0.05f);
+            PremiumVisualsFactory.ApplyProceduralSurfaceDetail(matSandstone, "SciFiPanel", new Vector2(6f, 6f));
+            Material matWallMetal = MakeUrpMat("Mat_ArenaWallMetal", new Color(0.18f, 0.22f, 0.31f), 0.58f, 0.48f);
+            PremiumVisualsFactory.ApplyProceduralSurfaceDetail(matWallMetal, "SciFiPanel", new Vector2(4f, 4f));
+            Material matOcean = PremiumVisualsFactory.CreateOrUpdateOceanMaterial("Mat_SanctuaryOcean", new Color(0.02f, 0.14f, 0.28f), new Color(0.05f, 0.54f, 0.72f), new Color(0.35f, 0.95f, 1.00f));
+            Material matTrimCyan = MakeUrpMat("Mat_GlowCyan", new Color(0.12f, 0.92f, 1.00f), 0.85f, 0f, new Color(0.16f, 1.75f, 2.20f));
+            Material matGlowPurple = MakeUrpMat("Mat_GlowPurple", new Color(0.68f, 0.28f, 1.00f), 0.85f, 0f, new Color(1.30f, 0.40f, 2.15f));
+            Material matHazardAmber = MakeUrpMat("Mat_HazardAmber", new Color(0.98f, 0.62f, 0.14f), 0.65f, 0f, new Color(1.65f, 0.85f, 0.12f));
 
             // Boss Training Totem Materials
             Material matBossIron = MakeUrpMat("Mat_BossIron", new Color(0.24f, 0.25f, 0.30f), 0.55f, 0.65f);
             Material matBossBrass = MakeUrpMat("Mat_BossBrass", new Color(0.78f, 0.56f, 0.20f), 0.65f, 0.60f);
-            Material matBossCore = MakeUrpMat("Mat_BossCore", new Color(1.0f, 0.46f, 0.10f), 0.85f, 0f, new Color(1.0f, 0.42f, 0.08f));
+            Material matBossCore = MakeUrpMat("Mat_BossCore", new Color(1.0f, 0.46f, 0.10f), 0.85f, 0f, new Color(2.1f, 0.90f, 0.16f));
 
             // =========================================================================
-            // 1. ENVIRONMENT — STYLIZED 3D TEST ARENA
+            // 1. GRAND 88m x 88m SANCTUARY CITADEL HUB & ANIMATED OCEAN HORIZON
             // =========================================================================
             GameObject env = new GameObject("Environment");
 
-            // Surrounding stylized turquoise ocean plane (visual only)
-            AddPart(env.transform, "TurquoiseOcean", PrimitiveType.Cube, new Vector3(0f, -6.5f, 0f), new Vector3(320f, 1f, 320f), matOcean, null, true);
+            // Expansive animated shimmering turquoise ocean stretching to the horizon
+            AddPart(env.transform, "TurquoiseOcean", PrimitiveType.Plane, new Vector3(0f, -8.5f, 0f), new Vector3(70f, 1f, 70f), matOcean, null, true);
 
-            // Main island courtyard deck (38m x 38m)
-            AddPart(env.transform, "ArenaMainDeck", PrimitiveType.Cube, new Vector3(0f, -0.5f, 0f), new Vector3(38f, 1f, 38f), matDeck, null, false);
-            AddPart(env.transform, "ArenaIslandBase", PrimitiveType.Cube, new Vector3(0f, -3.5f, 0f), new Vector3(41f, 5f, 41f), matSandstone, null, true);
+            // Grand 88m x 88m main sanctuary fortress courtyard (over 5x larger than old 38m deck!)
+            AddPart(env.transform, "ArenaMainDeck", PrimitiveType.Cube, new Vector3(0f, -0.5f, 0f), new Vector3(88f, 1f, 88f), matDeck, null, false);
+            AddPart(env.transform, "ArenaIslandBase", PrimitiveType.Cube, new Vector3(0f, -5.0f, 0f), new Vector3(94f, 8f, 94f), matSandstone, null, true);
 
-            // Center combat inlay ring
-            AddPart(env.transform, "CenterInlay", PrimitiveType.Cylinder, new Vector3(0f, 0.01f, 0f), new Vector3(11f, 0.02f, 11f), matSandstone, null, true);
-            AddPart(env.transform, "CenterGlowTrim", PrimitiveType.Cylinder, new Vector3(0f, 0.025f, 0f), new Vector3(8.5f, 0.02f, 8.5f), matTrimCyan, null, true);
-            AddPart(env.transform, "CenterInnerDeck", PrimitiveType.Cylinder, new Vector3(0f, 0.035f, 0f), new Vector3(7.9f, 0.02f, 7.9f), matDeck, null, true);
+            // Grand central Rift Plaza inlay + glowing concentric conduits
+            AddPart(env.transform, "CenterInlay", PrimitiveType.Cylinder, new Vector3(0f, 0.015f, 4f), new Vector3(24f, 0.02f, 24f), matSandstone, null, true);
+            AddPart(env.transform, "CenterGlowTrim", PrimitiveType.Cylinder, new Vector3(0f, 0.028f, 4f), new Vector3(19f, 0.02f, 19f), matTrimCyan, null, true);
+            AddPart(env.transform, "CenterInnerDeck", PrimitiveType.Cylinder, new Vector3(0f, 0.04f, 4f), new Vector3(17.8f, 0.02f, 17.8f), matDeck, null, true);
+            // Grand glowing ceremonial runway leading straight from Hero Spawn to the Rift Gate!
+            AddPart(env.transform, "RunwayStripL", PrimitiveType.Cube, new Vector3(-3.8f, 0.05f, -10f), new Vector3(0.32f, 0.05f, 34f), matTrimCyan, null, true);
+            AddPart(env.transform, "RunwayStripR", PrimitiveType.Cube, new Vector3(3.8f, 0.05f, -10f), new Vector3(0.32f, 0.05f, 34f), matTrimCyan, null, true);
 
-            // Glowing perimeter rails (north/south/east/west)
-            AddPart(env.transform, "RailNorth", PrimitiveType.Cube, new Vector3(0f, 0.14f, 18.8f), new Vector3(38f, 0.28f, 0.35f), matTrimCyan, null, false);
-            AddPart(env.transform, "RailSouth", PrimitiveType.Cube, new Vector3(0f, 0.14f, -18.8f), new Vector3(38f, 0.28f, 0.35f), matTrimCyan, null, false);
-            AddPart(env.transform, "RailEast", PrimitiveType.Cube, new Vector3(18.8f, 0.14f, 0f), new Vector3(0.35f, 0.28f, 38f), matTrimCyan, null, false);
-            AddPart(env.transform, "RailWest", PrimitiveType.Cube, new Vector3(-18.8f, 0.14f, 0f), new Vector3(0.35f, 0.28f, 38f), matTrimCyan, null, false);
+            // Glowing perimeter battlements & beacon towers on all 4 corners
+            AddPart(env.transform, "RailNorth", PrimitiveType.Cube, new Vector3(0f, 0.35f, 43.6f), new Vector3(88f, 0.7f, 0.8f), matWallMetal, null, false);
+            AddPart(env.transform, "RailSouth", PrimitiveType.Cube, new Vector3(0f, 0.35f, -43.6f), new Vector3(88f, 0.7f, 0.8f), matWallMetal, null, false);
+            AddPart(env.transform, "RailEast", PrimitiveType.Cube, new Vector3(43.6f, 0.35f, 0f), new Vector3(0.8f, 0.7f, 88f), matWallMetal, null, false);
+            AddPart(env.transform, "RailWest", PrimitiveType.Cube, new Vector3(-43.6f, 0.35f, 0f), new Vector3(0.8f, 0.7f, 88f), matWallMetal, null, false);
+            AddPart(env.transform, "RailNorthGlow", PrimitiveType.Cube, new Vector3(0f, 0.76f, 43.6f), new Vector3(86f, 0.14f, 0.35f), matTrimCyan, null, true);
+            AddPart(env.transform, "RailSouthGlow", PrimitiveType.Cube, new Vector3(0f, 0.76f, -43.6f), new Vector3(86f, 0.14f, 0.35f), matTrimCyan, null, true);
+            AddPart(env.transform, "RailEastGlow", PrimitiveType.Cube, new Vector3(43.6f, 0.76f, 0f), new Vector3(0.35f, 0.14f, 86f), matGlowPurple, null, true);
+            AddPart(env.transform, "RailWestGlow", PrimitiveType.Cube, new Vector3(-43.6f, 0.76f, 0f), new Vector3(0.35f, 0.14f, 86f), matGlowPurple, null, true);
 
-            // EAST SIDE: Jump & Double-Jump Platforming Course
-            AddPart(env.transform, "JumpStep_1_Low", PrimitiveType.Cube, new Vector3(11f, 0.6f, -6f), new Vector3(4.2f, 1.2f, 4.2f), matSandstone, null, false);
-            AddPart(env.transform, "JumpStep_2_Mid", PrimitiveType.Cube, new Vector3(13f, 1.3f, 0f), new Vector3(4.2f, 2.6f, 4.2f), matSandstone, null, false);
-            AddPart(env.transform, "JumpStep_3_DoubleJump", PrimitiveType.Cube, new Vector3(11.5f, 2.2f, 6.5f), new Vector3(4.6f, 4.4f, 4.6f), matWallMetal, null, false);
-            AddPart(env.transform, "JumpStep_3_Beacon", PrimitiveType.Cube, new Vector3(11.5f, 4.46f, 6.5f), new Vector3(4.2f, 0.12f, 4.2f), matTrimCyan, null, true);
+            Vector3[] cornerBeacons = { new Vector3(-42f, 0f, 42f), new Vector3(42f, 0f, 42f), new Vector3(-42f, 0f, -42f), new Vector3(42f, 0f, -42f) };
+            for (int c = 0; c < cornerBeacons.Length; c++)
+            {
+                AddPart(env.transform, $"CitadelSpire_{c}", PrimitiveType.Cube, cornerBeacons[c] + Vector3.up * 7.5f, new Vector3(3.6f, 15f, 3.6f), matWallMetal, null, false);
+                AddPart(env.transform, $"CitadelBeacon_{c}", PrimitiveType.Sphere, cornerBeacons[c] + Vector3.up * 15.8f, new Vector3(2.2f, 2.2f, 2.2f), c % 2 == 0 ? matTrimCyan : matGlowPurple, null, true);
+            }
 
-            // WEST SIDE: Sloped Ramp + Elevated Overlook + Camera Collision Archway
-            AddPart(env.transform, "SlopeRamp", PrimitiveType.Cube, new Vector3(-11.5f, 1.15f, -5.5f), new Vector3(4.2f, 0.5f, 9.0f), matSandstone, new Vector3(-18f, 0f, 0f), false);
-            AddPart(env.transform, "WestOverlook", PrimitiveType.Cube, new Vector3(-11.5f, 1.4f, 2.6f), new Vector3(5.2f, 2.8f, 6.0f), matWallMetal, null, false);
-            AddPart(env.transform, "WestOverlookTrim", PrimitiveType.Cube, new Vector3(-11.5f, 2.85f, 2.6f), new Vector3(5.0f, 0.10f, 5.8f), matGlowPurple, null, true);
+            // Ceremonial Colonnade Pillars framing the grand approach to the Rift Gate
+            for (int p = -1; p <= 1; p += 2)
+            {
+                for (int r = 0; r < 3; r++)
+                {
+                    float z = -12f + r * 8.5f;
+                    AddPart(env.transform, $"Colonnade_{p}_{r}", PrimitiveType.Cube, new Vector3(p * 11.5f, 3.4f, z), new Vector3(1.8f, 6.8f, 1.8f), matWallMetal, null, false);
+                    AddPart(env.transform, $"ColonnadeCap_{p}_{r}", PrimitiveType.Cube, new Vector3(p * 11.5f, 6.9f, z), new Vector3(2.0f, 0.25f, 2.0f), matTrimCyan, null, true);
+                }
+            }
 
-            // Camera Collision Test Pillars & Wall Cover (tests SphereCast camera pull-in cleanly)
-            AddPart(env.transform, "CollisionWall_SW", PrimitiveType.Cube, new Vector3(-6.5f, 2.5f, -13.5f), new Vector3(6.5f, 5.0f, 1.1f), matWallMetal, null, false);
-            AddPart(env.transform, "CollisionPillar_SE", PrimitiveType.Cube, new Vector3(7.0f, 3.0f, -12.5f), new Vector3(2.2f, 6.0f, 2.2f), matWallMetal, null, false);
+            // Distant scenic tropical-sci-fi cliff islands & floating obelisks on the horizon for rich depth!
+            Vector3[] horizonIslands = { new Vector3(-92f, -3f, 88f), new Vector3(98f, -2f, 92f), new Vector3(-115f, -4f, -45f), new Vector3(112f, -3f, -55f), new Vector3(0f, -1f, 138f) };
+            for (int i = 0; i < horizonIslands.Length; i++)
+            {
+                AddPart(env.transform, $"DistantCliff_{i}", PrimitiveType.Cube, horizonIslands[i] + Vector3.up * 10f, new Vector3(28f + i * 4f, 24f + i * 3f, 24f), matSandstone, new Vector3(0f, i * 28f, 0f), true);
+                AddPart(env.transform, $"DistantSpire_{i}", PrimitiveType.Cylinder, horizonIslands[i] + Vector3.up * 28f, new Vector3(3.5f, 12f, 3.5f), matWallMetal, null, true);
+                AddPart(env.transform, $"DistantOrb_{i}", PrimitiveType.Sphere, horizonIslands[i] + Vector3.up * 41f, new Vector3(3.4f, 3.4f, 3.4f), i % 2 == 0 ? matTrimCyan : matGlowPurple, null, true);
+            }
+
+            // EAST SIDE: Expanded Parkour & Double-Jump Citadel Course
+            AddPart(env.transform, "JumpStep_1_Low", PrimitiveType.Cube, new Vector3(22f, 0.7f, -12f), new Vector3(6.0f, 1.4f, 6.0f), matSandstone, null, false);
+            AddPart(env.transform, "JumpStep_2_Mid", PrimitiveType.Cube, new Vector3(26f, 1.6f, -1f), new Vector3(6.2f, 3.2f, 6.2f), matSandstone, null, false);
+            AddPart(env.transform, "JumpStep_3_High", PrimitiveType.Cube, new Vector3(23f, 2.6f, 11f), new Vector3(7.5f, 5.2f, 7.5f), matWallMetal, null, false);
+            AddPart(env.transform, "JumpStep_3_Beacon", PrimitiveType.Cube, new Vector3(23f, 5.26f, 11f), new Vector3(7.0f, 0.14f, 7.0f), matTrimCyan, null, true);
+
+            // WEST SIDE: Grand Sloped Citadel Ramp + Elevated Observation Mezzanine
+            AddPart(env.transform, "SlopeRamp", PrimitiveType.Cube, new Vector3(-23f, 1.8f, -10f), new Vector3(6.5f, 0.6f, 14.0f), matSandstone, new Vector3(-16f, 0f, 0f), false);
+            AddPart(env.transform, "WestOverlook", PrimitiveType.Cube, new Vector3(-23f, 2.0f, 4.0f), new Vector3(8.5f, 4.0f, 11.0f), matWallMetal, null, false);
+            AddPart(env.transform, "WestOverlookTrim", PrimitiveType.Cube, new Vector3(-23f, 4.06f, 4.0f), new Vector3(8.2f, 0.14f, 10.6f), matGlowPurple, null, true);
+
+            // Camera Collision Test Archway & Cover Pillars
+            AddPart(env.transform, "CollisionWall_SW", PrimitiveType.Cube, new Vector3(-13f, 2.8f, -24f), new Vector3(9.5f, 5.6f, 1.4f), matWallMetal, null, false);
+            AddPart(env.transform, "CollisionPillar_SE", PrimitiveType.Cube, new Vector3(13f, 3.4f, -22f), new Vector3(2.8f, 6.8f, 2.8f), matWallMetal, null, false);
 
             // =========================================================================
             // 1B. THE RIFT GATE — CENTRAL DIMENSIONAL LEVEL-SELECT PORTAL
@@ -332,163 +360,28 @@ namespace TezosArena.Editor
             spinner.coreTransform = bossCore.transform;
 
             // =========================================================================
-            // 3. ORIGINAL ALIEN MECHANIC HERO (ARTICULATED STYLIZED RIG)
+            // 3. REAL UPGRADED BLENDER 3D ORIGINAL HERO (SKINNED ALIEN-FOX MECHANIC)
             // =========================================================================
-            GameObject heroGo = new GameObject("TezosArenaHero");
-            heroGo.layer = IgnoreRaycastLayer;
-            heroGo.transform.position = new Vector3(0f, 0.2f, -10f);
-
-            CharacterController cc = heroGo.AddComponent<CharacterController>();
-            cc.height = 1.82f;
-            cc.radius = 0.42f;
-            cc.center = new Vector3(0f, 0.91f, 0f);
-            cc.slopeLimit = 48f;
-            cc.stepOffset = 0.42f;
-            cc.skinWidth = 0.04f;
-
-            HeroCharacterMotor motor = heroGo.AddComponent<HeroCharacterMotor>();
-            motor.spawnPosition = new Vector3(0f, 0.2f, -10f);
-
-            HeroProceduralAnimator heroAnim = heroGo.AddComponent<HeroProceduralAnimator>();
-            heroAnim.motor = motor;
-
-            GameObject visualRoot = new GameObject("VisualRoot");
-            visualRoot.layer = IgnoreRaycastLayer;
-            visualRoot.transform.SetParent(heroGo.transform, false);
-            heroAnim.visualRoot = visualRoot.transform;
-
-            // Articulated Legs
-            GameObject leftLeg = new GameObject("LeftLegPivot");
-            leftLeg.transform.SetParent(visualRoot.transform, false);
-            leftLeg.transform.localPosition = new Vector3(-0.18f, 0.68f, 0f);
-            AddPart(leftLeg.transform, "LeftThigh", PrimitiveType.Capsule, new Vector3(0f, -0.28f, 0f), new Vector3(0.22f, 0.30f, 0.22f), matFurCopper, null, true, IgnoreRaycastLayer);
-            AddPart(leftLeg.transform, "LeftBoot", PrimitiveType.Cube, new Vector3(0f, -0.58f, 0.06f), new Vector3(0.24f, 0.20f, 0.36f), matArmorPurple, null, true, IgnoreRaycastLayer);
-            AddPart(leftLeg.transform, "LeftBootTrim", PrimitiveType.Cube, new Vector3(0f, -0.52f, 0.06f), new Vector3(0.26f, 0.06f, 0.38f), matTrimCyan, null, true, IgnoreRaycastLayer);
-            heroAnim.leftLegPivot = leftLeg.transform;
-
-            GameObject rightLeg = new GameObject("RightLegPivot");
-            rightLeg.transform.SetParent(visualRoot.transform, false);
-            rightLeg.transform.localPosition = new Vector3(0.18f, 0.68f, 0f);
-            AddPart(rightLeg.transform, "RightThigh", PrimitiveType.Capsule, new Vector3(0f, -0.28f, 0f), new Vector3(0.22f, 0.30f, 0.22f), matFurCopper, null, true, IgnoreRaycastLayer);
-            AddPart(rightLeg.transform, "RightBoot", PrimitiveType.Cube, new Vector3(0f, -0.58f, 0.06f), new Vector3(0.24f, 0.20f, 0.36f), matArmorPurple, null, true, IgnoreRaycastLayer);
-            AddPart(rightLeg.transform, "RightBootTrim", PrimitiveType.Cube, new Vector3(0f, -0.52f, 0.06f), new Vector3(0.26f, 0.06f, 0.38f), matTrimCyan, null, true, IgnoreRaycastLayer);
-            heroAnim.rightLegPivot = rightLeg.transform;
-
-            // Torso + Asymmetrical Mechanic Armor + Compact Backpack
-            GameObject torso = new GameObject("TorsoPivot");
-            torso.transform.SetParent(visualRoot.transform, false);
-            torso.transform.localPosition = new Vector3(0f, 0.72f, 0f);
-            heroAnim.torsoPivot = torso.transform;
-
-            AddPart(torso.transform, "PelvisBelt", PrimitiveType.Cube, new Vector3(0f, 0.02f, 0f), new Vector3(0.54f, 0.16f, 0.38f), matArmorPurple, null, true, IgnoreRaycastLayer);
-            AddPart(torso.transform, "BeltBuckleCyan", PrimitiveType.Cube, new Vector3(0f, 0.02f, 0.20f), new Vector3(0.16f, 0.11f, 0.05f), matTrimCyan, null, true, IgnoreRaycastLayer);
-            AddPart(torso.transform, "ChestBody", PrimitiveType.Capsule, new Vector3(0f, 0.34f, 0f), new Vector3(0.52f, 0.34f, 0.38f), matFurCopper, null, true, IgnoreRaycastLayer);
-            AddPart(torso.transform, "ChestCreamMark", PrimitiveType.Sphere, new Vector3(0f, 0.34f, 0.14f), new Vector3(0.32f, 0.42f, 0.20f), matFurCream, null, true, IgnoreRaycastLayer);
-            // Asymmetrical shoulder pauldron + tech chest strap
-            AddPart(torso.transform, "AsymPauldronLeft", PrimitiveType.Sphere, new Vector3(-0.34f, 0.56f, 0f), new Vector3(0.30f, 0.24f, 0.32f), matArmorPurple, new Vector3(0f, 0f, 18f), true, IgnoreRaycastLayer);
-            AddPart(torso.transform, "AsymPauldronGlow", PrimitiveType.Cube, new Vector3(-0.42f, 0.58f, 0.04f), new Vector3(0.08f, 0.14f, 0.22f), matTrimCyan, null, true, IgnoreRaycastLayer);
-            AddPart(torso.transform, "DiagonalHarness", PrimitiveType.Cube, new Vector3(0f, 0.38f, 0.19f), new Vector3(0.56f, 0.10f, 0.06f), matArmorPurple, new Vector3(0f, 0f, -36f), true, IgnoreRaycastLayer);
-
-            // Compact Mechanical Backpack + Thruster Glow
-            AddPart(torso.transform, "MechanicBackpack", PrimitiveType.Cube, new Vector3(0f, 0.38f, -0.28f), new Vector3(0.46f, 0.50f, 0.24f), matArmorPurple, null, true, IgnoreRaycastLayer);
-            AddPart(torso.transform, "BackpackPurpleCore", PrimitiveType.Cylinder, new Vector3(0f, 0.44f, -0.40f), new Vector3(0.20f, 0.06f, 0.20f), matGlowPurple, new Vector3(90f, 0f, 0f), true, IgnoreRaycastLayer);
-            GameObject thrusterGlow = AddPart(torso.transform, "BackpackThrusterGlow", PrimitiveType.Cube, new Vector3(0f, 0.16f, -0.34f), new Vector3(0.34f, 0.10f, 0.14f), matTrimCyan, null, true, IgnoreRaycastLayer);
-            heroAnim.backpackThrusterGlow = thrusterGlow.transform;
-
-            // Head + Cream Facial Markings + Big Amber Eyes + Eyebrows + Large Split-Tip Ears
-            GameObject head = new GameObject("HeadPivot");
-            head.transform.SetParent(torso.transform, false);
-            head.transform.localPosition = new Vector3(0f, 0.68f, 0f);
-            heroAnim.headPivot = head.transform;
-
-            AddPart(head.transform, "HeadSphere", PrimitiveType.Sphere, new Vector3(0f, 0.24f, 0f), new Vector3(0.56f, 0.52f, 0.54f), matFurCopper, null, true, IgnoreRaycastLayer);
-            AddPart(head.transform, "CheekCreamL", PrimitiveType.Sphere, new Vector3(-0.18f, 0.18f, 0.18f), new Vector3(0.22f, 0.18f, 0.16f), matFurCream, null, true, IgnoreRaycastLayer);
-            AddPart(head.transform, "CheekCreamR", PrimitiveType.Sphere, new Vector3(0.18f, 0.18f, 0.18f), new Vector3(0.22f, 0.18f, 0.16f), matFurCream, null, true, IgnoreRaycastLayer);
-            AddPart(head.transform, "Muzzle", PrimitiveType.Sphere, new Vector3(0f, 0.17f, 0.26f), new Vector3(0.24f, 0.17f, 0.22f), matFurCream, null, true, IgnoreRaycastLayer);
-            AddPart(head.transform, "Nose", PrimitiveType.Sphere, new Vector3(0f, 0.20f, 0.36f), new Vector3(0.09f, 0.07f, 0.08f), matDarkBrow, null, true, IgnoreRaycastLayer);
-            // Big expressive amber eyes + eyebrows
-            AddPart(head.transform, "EyeLeft", PrimitiveType.Sphere, new Vector3(-0.13f, 0.29f, 0.23f), new Vector3(0.14f, 0.16f, 0.10f), matEyeAmber, null, true, IgnoreRaycastLayer);
-            AddPart(head.transform, "EyeRight", PrimitiveType.Sphere, new Vector3(0.13f, 0.29f, 0.23f), new Vector3(0.14f, 0.16f, 0.10f), matEyeAmber, null, true, IgnoreRaycastLayer);
-            AddPart(head.transform, "PupilLeft", PrimitiveType.Sphere, new Vector3(-0.13f, 0.29f, 0.275f), new Vector3(0.06f, 0.08f, 0.04f), matDarkBrow, null, true, IgnoreRaycastLayer);
-            AddPart(head.transform, "PupilRight", PrimitiveType.Sphere, new Vector3(0.13f, 0.29f, 0.275f), new Vector3(0.06f, 0.08f, 0.04f), matDarkBrow, null, true, IgnoreRaycastLayer);
-            AddPart(head.transform, "BrowLeft", PrimitiveType.Cube, new Vector3(-0.14f, 0.39f, 0.25f), new Vector3(0.15f, 0.045f, 0.05f), matDarkBrow, new Vector3(0f, 0f, -10f), true, IgnoreRaycastLayer);
-            AddPart(head.transform, "BrowRight", PrimitiveType.Cube, new Vector3(0.14f, 0.39f, 0.25f), new Vector3(0.15f, 0.045f, 0.05f), matDarkBrow, new Vector3(0f, 0f, 10f), true, IgnoreRaycastLayer);
-
-            // Large Expressive Ears with Distinctive Split Tips
-            GameObject earL = new GameObject("LeftEarPivot");
-            earL.transform.SetParent(head.transform, false);
-            earL.transform.localPosition = new Vector3(-0.22f, 0.42f, -0.02f);
-            AddPart(earL.transform, "EarBaseL", PrimitiveType.Cube, new Vector3(-0.04f, 0.20f, 0f), new Vector3(0.16f, 0.36f, 0.09f), matFurCopper, new Vector3(0f, 0f, 10f), true, IgnoreRaycastLayer);
-            AddPart(earL.transform, "EarSplitTipL_A", PrimitiveType.Cube, new Vector3(-0.11f, 0.44f, 0f), new Vector3(0.07f, 0.20f, 0.07f), matFurSand, new Vector3(0f, 0f, 24f), true, IgnoreRaycastLayer);
-            AddPart(earL.transform, "EarSplitTipL_B", PrimitiveType.Cube, new Vector3(0.01f, 0.43f, 0f), new Vector3(0.07f, 0.18f, 0.07f), matFurCream, new Vector3(0f, 0f, -8f), true, IgnoreRaycastLayer);
-            heroAnim.leftEarPivot = earL.transform;
-
-            GameObject earR = new GameObject("RightEarPivot");
-            earR.transform.SetParent(head.transform, false);
-            earR.transform.localPosition = new Vector3(0.22f, 0.42f, -0.02f);
-            AddPart(earR.transform, "EarBaseR", PrimitiveType.Cube, new Vector3(0.04f, 0.20f, 0f), new Vector3(0.16f, 0.36f, 0.09f), matFurCopper, new Vector3(0f, 0f, -10f), true, IgnoreRaycastLayer);
-            AddPart(earR.transform, "EarSplitTipR_A", PrimitiveType.Cube, new Vector3(0.11f, 0.44f, 0f), new Vector3(0.07f, 0.20f, 0.07f), matFurSand, new Vector3(0f, 0f, -24f), true, IgnoreRaycastLayer);
-            AddPart(earR.transform, "EarSplitTipR_B", PrimitiveType.Cube, new Vector3(-0.01f, 0.43f, 0f), new Vector3(0.07f, 0.18f, 0.07f), matFurCream, new Vector3(0f, 0f, 8f), true, IgnoreRaycastLayer);
-            heroAnim.rightEarPivot = earR.transform;
-
-            // Articulated Arms + Oversized Modular Mechanical Wrench
-            GameObject armL = new GameObject("LeftArmPivot");
-            armL.transform.SetParent(torso.transform, false);
-            armL.transform.localPosition = new Vector3(-0.34f, 0.52f, 0f);
-            AddPart(armL.transform, "LeftArmLimb", PrimitiveType.Capsule, new Vector3(0f, -0.24f, 0f), new Vector3(0.16f, 0.26f, 0.16f), matFurCopper, null, true, IgnoreRaycastLayer);
-            AddPart(armL.transform, "LeftBracer", PrimitiveType.Cube, new Vector3(0f, -0.36f, 0f), new Vector3(0.20f, 0.18f, 0.20f), matArmorPurple, null, true, IgnoreRaycastLayer);
-            heroAnim.leftArmPivot = armL.transform;
-
-            GameObject armR = new GameObject("RightArmPivot");
-            armR.transform.SetParent(torso.transform, false);
-            armR.transform.localPosition = new Vector3(0.34f, 0.52f, 0f);
-            AddPart(armR.transform, "RightArmLimb", PrimitiveType.Capsule, new Vector3(0f, -0.24f, 0f), new Vector3(0.16f, 0.26f, 0.16f), matFurCopper, null, true, IgnoreRaycastLayer);
-            AddPart(armR.transform, "RightGlove", PrimitiveType.Cube, new Vector3(0f, -0.42f, 0f), new Vector3(0.18f, 0.16f, 0.18f), matArmorPurple, null, true, IgnoreRaycastLayer);
-            heroAnim.rightArmPivot = armR.transform;
-
-            GameObject wrench = new GameObject("ModularWrenchPivot");
-            wrench.transform.SetParent(armR.transform, false);
-            wrench.transform.localPosition = new Vector3(0.04f, -0.44f, 0.10f);
-            AddPart(wrench.transform, "WrenchShaft", PrimitiveType.Cylinder, new Vector3(0f, 0f, 0.34f), new Vector3(0.09f, 0.42f, 0.09f), matWrenchMetal, new Vector3(90f, 0f, 0f), true, IgnoreRaycastLayer);
-            AddPart(wrench.transform, "WrenchCoreGlow", PrimitiveType.Cube, new Vector3(0f, 0f, 0.55f), new Vector3(0.14f, 0.12f, 0.14f), matTrimCyan, null, true, IgnoreRaycastLayer);
-            AddPart(wrench.transform, "WrenchJawL", PrimitiveType.Cube, new Vector3(-0.14f, 0f, 0.78f), new Vector3(0.09f, 0.12f, 0.30f), matWrenchMetal, new Vector3(0f, 18f, 0f), true, IgnoreRaycastLayer);
-            AddPart(wrench.transform, "WrenchJawR", PrimitiveType.Cube, new Vector3(0.14f, 0f, 0.78f), new Vector3(0.09f, 0.12f, 0.30f), matWrenchMetal, new Vector3(0f, -18f, 0f), true, IgnoreRaycastLayer);
-            AddPart(wrench.transform, "WrenchHeadBridge", PrimitiveType.Cube, new Vector3(0f, 0f, 0.65f), new Vector3(0.34f, 0.13f, 0.12f), matWrenchMetal, null, true, IgnoreRaycastLayer);
-            heroAnim.wrenchPivot = wrench.transform;
-
-            // Distinctive Striped Tail with Mechanical Attachment
-            Transform tailParent = torso.transform;
-            Transform[] tailSegs = new Transform[4];
-            for (int i = 0; i < 4; i++)
-            {
-                GameObject seg = new GameObject($"TailSeg_{i}");
-                seg.transform.SetParent(tailParent, false);
-                seg.transform.localPosition = i == 0 ? new Vector3(0f, 0.08f, -0.22f) : new Vector3(0f, 0.02f, -0.22f);
-                Material segMat = (i % 2 == 0) ? matFurCopper : matFurSand;
-                AddPart(seg.transform, $"TailMesh_{i}", PrimitiveType.Capsule, new Vector3(0f, 0f, -0.10f), new Vector3(0.14f - i * 0.015f, 0.13f, 0.14f - i * 0.015f), segMat, new Vector3(90f, 0f, 0f), true, IgnoreRaycastLayer);
-                if (i == 3)
-                {
-                    // Mechanical tail-tip attachment
-                    AddPart(seg.transform, "TailMechClamp", PrimitiveType.Cube, new Vector3(0f, 0f, -0.22f), new Vector3(0.16f, 0.16f, 0.18f), matArmorPurple, null, true, IgnoreRaycastLayer);
-                    AddPart(seg.transform, "TailMechTipGlow", PrimitiveType.Sphere, new Vector3(0f, 0f, -0.33f), new Vector3(0.12f, 0.12f, 0.12f), matTrimCyan, null, true, IgnoreRaycastLayer);
-                }
-                tailSegs[i] = seg.transform;
-                tailParent = seg.transform;
-            }
-            heroAnim.tailSegments = tailSegs;
+            GameObject heroGo = PremiumVisualsFactory.BuildUpgraded3DHero(
+                new Vector3(0f, 0.2f, -10.5f),
+                out HeroCharacterMotor motor,
+                out HeroProceduralAnimator heroAnim);
 
             // =========================================================================
-            // 4. MAIN CAMERA + THIRD-PERSON 4-MODE CAMERA RIG + SYSTEMS
+            // 4. MAIN CAMERA + URP BLOOM / ACES + PROCEDURAL SKYBOX + SYSTEMS
             // =========================================================================
             GameObject camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
             UnityEngine.Camera cam = camGo.AddComponent<UnityEngine.Camera>();
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.28f, 0.62f, 0.88f);
-            cam.fieldOfView = 62f;
+            cam.fieldOfView = 64f;
             cam.nearClipPlane = 0.1f;
-            cam.farClipPlane = 240f;
-            camGo.AddComponent<UniversalAdditionalCameraData>();
+            cam.farClipPlane = 380f;
+            PremiumVisualsFactory.EnsurePostProcessingAndSky(
+                cam,
+                zenith: new Color(0.05f, 0.08f, 0.22f),
+                horizon: new Color(0.12f, 0.48f, 0.68f),
+                cloud: new Color(0.28f, 0.84f, 0.98f),
+                sun: new Color(1.0f, 0.82f, 0.42f));
 
             ThirdPersonCameraRig camRig = camGo.AddComponent<ThirdPersonCameraRig>();
             camRig.heroMotor = motor;
@@ -512,6 +405,7 @@ namespace TezosArena.Editor
             hud.cameraRig = camRig;
             hud.riftGate = riftController;
 
+            AssetDatabase.SaveAssets();
             Directory.CreateDirectory(Path.GetDirectoryName(TestArenaScenePath) ?? "Assets/_Project/Scenes");
             EditorSceneManager.SaveScene(scene, TestArenaScenePath);
 
@@ -544,29 +438,29 @@ namespace TezosArena.Editor
             {
                 w.worldId = "pirates-cove";
                 w.displayName = "PIRATE'S COVE";
-                w.biomeTag = "Tropical Battleplex — Alternating Bosses (1A / 1B)";
-                w.description = "Turquoise energy ring, floating pirate galleon stands, jump pads, explosive barrels, and alternating Battleplex bosses.";
+                w.biomeTag = "Grand Pirate Siege Coliseum — Alternating Bosses (1A / 1B)";
+                w.description = "Expansive 104m sky-armada siege coliseum, elevated ramps, jump pads, explosive barrels, and alternating 3D Bosses.";
                 w.targetSceneName = "PiratesCove";
-                w.defaultBossName = "ARACHNO-CORSAIR";
-                w.defaultBossSubtitle = "Abyssal Jumping Spider Queen";
+                w.defaultBossName = "CAPTAIN SCRAPBEARD";
+                w.defaultBossSubtitle = "Dread Steampunk Pirate Captain";
                 w.isRandomizedChaosMode = false;
                 w.bossVariants = new System.Collections.Generic.List<BossVariantEntry>
                 {
                     new BossVariantEntry
                     {
                         variantCode = "1A",
-                        bossId = "pirate-spider",
-                        displayName = "ARACHNO-CORSAIR",
-                        subtitle = "Abyssal Jumping Spider Queen",
-                        usesArachnidModel = true
+                        bossId = "pirate-scrapbeard",
+                        displayName = "CAPTAIN SCRAPBEARD",
+                        subtitle = "Dread Steampunk Pirate Captain",
+                        usesArachnidModel = false
                     },
                     new BossVariantEntry
                     {
                         variantCode = "1B",
-                        bossId = "pirate-scrapbeard",
-                        displayName = "CAPTAIN SCRAPBEARD",
-                        subtitle = "Dread Mechanical Pirate Captain",
-                        usesArachnidModel = false
+                        bossId = "pirate-spider",
+                        displayName = "ARACHNO-CORSAIR",
+                        subtitle = "Abyssal Jumping Spider Queen",
+                        usesArachnidModel = true
                     }
                 };
                 w.coreColor = new Color(0.02f, 0.28f, 0.42f, 1f);
@@ -595,27 +489,19 @@ namespace TezosArena.Editor
                 w.displayName = "INFERNAL REALM";
                 w.biomeTag = "Volcanic Hellfire Dimension";
                 w.description = "Churning molten magma chasms, scorched obsidian bridges, rising embers, and relentless hellfire storms.";
-                w.targetSceneName = "InfernalRealm";
-                w.defaultBossName = "PYRO-FORGE WARDEN";
-                w.defaultBossSubtitle = "Molten Obsidian Colossus";
+                w.targetSceneName = "PiratesCove";
+                w.defaultBossName = "CINDERFANG BEHEMOTH";
+                w.defaultBossSubtitle = "Infernal Magma Hound";
                 w.isRandomizedChaosMode = false;
                 w.bossVariants = new System.Collections.Generic.List<BossVariantEntry>
                 {
                     new BossVariantEntry
                     {
                         variantCode = "2A",
-                        bossId = "infernal-warden",
-                        displayName = "PYRO-FORGE WARDEN",
-                        subtitle = "Hellforged Molten Colossus",
-                        usesArachnidModel = false
-                    },
-                    new BossVariantEntry
-                    {
-                        variantCode = "2B",
                         bossId = "infernal-hound",
                         displayName = "CINDERFANG BEHEMOTH",
-                        subtitle = "Infernal Magma Stalker",
-                        usesArachnidModel = true
+                        subtitle = "Infernal Magma Hound",
+                        usesArachnidModel = false
                     }
                 };
                 w.coreColor = new Color(0.24f, 0.02f, 0.02f, 1f);
@@ -644,9 +530,9 @@ namespace TezosArena.Editor
                 w.displayName = "FROZEN WASTES";
                 w.biomeTag = "Cryogenic Glacial Frontier";
                 w.description = "Razor-sharp ice spires, howling snowstorms, shattered frozen crystals, and sub-zero ancient reactors.";
-                w.targetSceneName = "FrozenWastes";
+                w.targetSceneName = "PiratesCove";
                 w.defaultBossName = "CRYO-LEVIATHAN";
-                w.defaultBossSubtitle = "Sub-Zero Glacial Dreadnought";
+                w.defaultBossSubtitle = "Sub-Zero Glacial Elemental";
                 w.isRandomizedChaosMode = false;
                 w.bossVariants = new System.Collections.Generic.List<BossVariantEntry>
                 {
@@ -657,14 +543,6 @@ namespace TezosArena.Editor
                         displayName = "CRYO-LEVIATHAN",
                         subtitle = "Sub-Zero Glacial Elemental",
                         usesArachnidModel = false
-                    },
-                    new BossVariantEntry
-                    {
-                        variantCode = "3B",
-                        bossId = "frozen-predator",
-                        displayName = "GLACIAL RAVAGER",
-                        subtitle = "Quadrupedal Frost Predator",
-                        usesArachnidModel = true
                     }
                 };
                 w.coreColor = new Color(0.06f, 0.22f, 0.42f, 1f);
@@ -693,9 +571,9 @@ namespace TezosArena.Editor
                 w.displayName = "ALIEN DIMENSION";
                 w.biomeTag = "Fractured Astral Anomaly";
                 w.description = "Warped gravity reefs, bioluminescent monoliths, eerie neon plasma, and reality-bending space rifts.";
-                w.targetSceneName = "AlienDimension";
+                w.targetSceneName = "PiratesCove";
                 w.defaultBossName = "ASTRAL VOIDLORD";
-                w.defaultBossSubtitle = "Gravity-Warping Rift Sovereign";
+                w.defaultBossSubtitle = "Winged Void Guardian";
                 w.isRandomizedChaosMode = false;
                 w.bossVariants = new System.Collections.Generic.List<BossVariantEntry>
                 {
@@ -710,10 +588,10 @@ namespace TezosArena.Editor
                     new BossVariantEntry
                     {
                         variantCode = "4B",
-                        bossId = "alien-witness",
-                        displayName = "OCULAR RIFTMIND",
-                        subtitle = "Witness Bloom Sovereign",
-                        usesArachnidModel = true
+                        bossId = "alien-monster",
+                        displayName = "XENO-STALKER",
+                        subtitle = "Bioluminescent Alien Overlord",
+                        usesArachnidModel = false
                     }
                 };
                 w.coreColor = new Color(0.12f, 0.03f, 0.24f, 1f);
@@ -739,9 +617,9 @@ namespace TezosArena.Editor
             RiftWorldDefinition chaos = CreateOrUpdateWorldAsset("World_05_ChaosRift", w =>
             {
                 w.worldId = "chaos-rift";
-                w.displayName = "CHAOS RIFT [RANDOM]";
-                w.biomeTag = "Randomized Boss + Portal Theme Remix";
-                w.description = "Fuses all 4 realms! Randomizes the arena palette, lighting, Boss encounter, and environmental modifiers on entry.";
+                w.displayName = "CHAOS RIFT [CO-OP RANDOM]";
+                w.biomeTag = "3-Player Co-Op Squad Raid + Randomized Boss & Realm";
+                w.description = "Fuses all 4 realms! Randomizes Sky, Ocean, Modifiers & any of the 6 3D Bosses — play Solo or with a 3P Co-Op Squad!";
                 w.targetSceneName = "PiratesCove";
                 w.defaultBossName = "RANDOMIZED BOSS";
                 w.defaultBossSubtitle = "Chaos Dimension Remix";

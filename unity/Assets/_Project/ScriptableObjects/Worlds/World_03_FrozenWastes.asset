@@ -16,9 +16,9 @@ MonoBehaviour:
   displayName: FROZEN WASTES
   biomeTag: Cryogenic Glacial Frontier
   description: Razor-sharp ice spires, howling snowstorms, shattered frozen crystals, and sub-zero ancient reactors.
-  targetSceneName: FrozenWastes
+  targetSceneName: PiratesCove
   defaultBossName: CRYO-LEVIATHAN
-  defaultBossSubtitle: Sub-Zero Glacial Dreadnought
+  defaultBossSubtitle: Sub-Zero Glacial Elemental
   isRandomizedChaosMode: 0
   bossVariants:
   - variantCode: 3A
@@ -26,11 +26,6 @@ MonoBehaviour:
     displayName: CRYO-LEVIATHAN
     subtitle: Sub-Zero Glacial Elemental
     usesArachnidModel: 0
-  - variantCode: 3B
-    bossId: frozen-predator
-    displayName: GLACIAL RAVAGER
-    subtitle: Quadrupedal Frost Predator
-    usesArachnidModel: 1
   coreColor: {r: 0.06, g: 0.22, b: 0.42, a: 1}
   midColor: {r: 0.36, g: 0.78, b: 0.98, a: 1}
   edgeColor: {r: 0.88, g: 0.97, b: 1, a: 1}

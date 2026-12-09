@@ -13,6 +13,7 @@ This file is kept updated at the end of every milestone and work session.
 
 ## Recently Fixed Bugs & Visual Polish
 
+- **[HERO-FACING-002] Fixed:** Isolated the `180°` Y forward orientation on dedicated plain scene wrapper `GameObject`s (`HeroFacingPivot`, `BotFacingPivot`, `BossModelPivot`) with unpacked `Object.Instantiate` hierarchies in `PremiumVisualsFactory.cs` & `PirateArenaBuilder.cs` (preventing `PrefabInstance` reimport sync from resetting `localRotation` to `0°`), and corrected the `Hero_Walk` / `Hero_Run` knee-lift cosine phase in `upgrade_hero_kera.py`.
 - **[ANIM-360-001] Fixed:** Fixed Blender 5.3 `scene.frame_set(fr)` order bug (which previously overwrote one-shot clip frames back to Frame 1 rest pose) and added quaternion hemisphere continuity (`prev_q.dot(q) >= 0`) so full 360° ground dodge-rolls (`Hero_DodgeRoll`), strafe flips (`Hero_DodgeSideR/L/Back`), and double-jump flips (`Hero_DoubleJump`) play smoothly through 360° without unwinding or staying upright.
 - **[HERO-VISUAL-004] Fixed:** Redesigned playable character to Hero v4 in Blender 5.3 (swept-back split-tip lynx/fennec raider ears, curled gripping fists, flipped-up holo-goggles, Twin-Turbine V-Wing Jetpack with cyan plasma flames, left-forearm Twin-Barrel Blaster, Rift-Breaker Predator-Jaw Omni-Wrench, and smooth 512x512 procedural albedo atlas eliminating jagged per-polygon boundaries).
 

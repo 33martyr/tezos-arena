@@ -510,6 +510,9 @@ namespace TezosArena.Editor
             GameObject modelPivot = new GameObject("BossModelPivot");
             modelPivot.transform.SetParent(bossRoot.transform, false);
             modelPivot.transform.localPosition = Vector3.zero;
+            // Put 180 deg Y orientation on the plain scene GameObject pivot (and instantiate unpacked via Object.Instantiate)
+            // so later FBX/Texture imports never reset Boss forward (+Z) facing!
+            modelPivot.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
             modelPivot.transform.localScale = Vector3.one * uniformScale;
 
             RuntimeAnimatorController bossCtrl = AnimationRigFactory.EnsureBossAnimatorController(animCtrlKey, fbxPath);
@@ -518,12 +521,10 @@ namespace TezosArena.Editor
             Animator bossAnimator = null;
             if (fbx != null)
             {
-                GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(fbx, modelPivot.transform);
+                GameObject inst = UnityEngine.Object.Instantiate(fbx, modelPivot.transform);
                 inst.name = rootName + "_Mesh";
                 inst.transform.localPosition = Vector3.zero;
-                // Skinned Armature FBXs exported from Blender (+Y forward, bake_space_transform=False) face -Z in Unity;
-                // rotating 180 deg around Y makes EVERY animated Boss cleanly face +Z toward the player!
-                inst.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                inst.transform.localRotation = Quaternion.identity;
                 inst.transform.localScale = Vector3.one;
 
                 bossAnimator = inst.GetComponent<Animator>();

@@ -469,10 +469,19 @@ namespace TezosArena.Editor
             GameObject heroFbx = AssetDatabase.LoadAssetAtPath<GameObject>(HeroFbxPath);
             if (heroFbx != null)
             {
-                GameObject modelInst = (GameObject)PrefabUtility.InstantiatePrefab(heroFbx, visualRoot.transform);
+                // Wrap FBX instance inside a plain scene GameObject rotated 180 deg around Y (and use Object.Instantiate
+                // rather than PrefabInstance) so subsequent AssetDatabase imports can NEVER reset Hero forward (+Z) facing!
+                GameObject facingPivot = new GameObject("HeroFacingPivot");
+                facingPivot.layer = IgnoreRaycastLayer;
+                facingPivot.transform.SetParent(visualRoot.transform, false);
+                facingPivot.transform.localPosition = Vector3.zero;
+                facingPivot.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                facingPivot.transform.localScale = Vector3.one;
+
+                GameObject modelInst = UnityEngine.Object.Instantiate(heroFbx, facingPivot.transform);
                 modelInst.name = "TezosHero_FoxMechanic_3D";
                 modelInst.transform.localPosition = Vector3.zero;
-                modelInst.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                modelInst.transform.localRotation = Quaternion.identity;
                 modelInst.transform.localScale = Vector3.one;
                 SetLayerRecursive(modelInst.transform, IgnoreRaycastLayer);
                 ApplyUrpMaterialsToInstance(modelInst);
@@ -601,10 +610,16 @@ namespace TezosArena.Editor
             Animator botAnim = null;
             if (heroFbx != null)
             {
-                GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(heroFbx, botGo.transform);
+                GameObject botFacingPivot = new GameObject("BotFacingPivot");
+                botFacingPivot.transform.SetParent(botGo.transform, false);
+                botFacingPivot.transform.localPosition = Vector3.zero;
+                botFacingPivot.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                botFacingPivot.transform.localScale = Vector3.one;
+
+                GameObject inst = UnityEngine.Object.Instantiate(heroFbx, botFacingPivot.transform);
                 inst.name = $"BotMesh_{callsign}";
                 inst.transform.localPosition = Vector3.zero;
-                inst.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                inst.transform.localRotation = Quaternion.identity;
                 inst.transform.localScale = Vector3.one * 0.96f;
                 ApplyUrpMaterialsToInstance(inst, squadArmorOverride: armorTint);
 

@@ -858,8 +858,8 @@ def anim_walk(u):
     set_char_pose("Chest",      rx=-4.0, rz=s*9.0)
     set_char_pose("Head",       rx=9.0, rz=-s*7.0)
     set_char_pose("Ear_L",      rx=-10.0 - abs(c)*7.0); set_char_pose("Ear_R", rx=-10.0 - abs(c)*7.0)
-    l_th = s * 35.0; l_kn = -max(0.0, -c) * 48.0 - 10.0
-    r_th = -s * 35.0; r_kn = -max(0.0,  c) * 48.0 - 10.0
+    l_th = s * 35.0;  l_kn = -max(0.0,  c) * 48.0 - 10.0
+    r_th = -s * 35.0; r_kn = -max(0.0, -c) * 48.0 - 10.0
     set_char_pose("Thigh_L", rx=l_th); set_char_pose("Shin_L", rx=l_kn); set_char_pose("Foot_L", rx=-l_th*0.35 - l_kn*0.45)
     set_char_pose("Thigh_R", rx=r_th); set_char_pose("Shin_R", rx=r_kn); set_char_pose("Foot_R", rx=-r_th*0.35 - r_kn*0.45)
     set_char_pose("UpperArm_L", rx=-s * 30.0); set_char_pose("Forearm_L", rx=24.0 + max(0.0, -s)*22.0)
@@ -875,8 +875,8 @@ def anim_run(u):
     set_char_pose("Chest",      rx=-9.0, rz=s*15.0)
     set_char_pose("Head",       rx=23.0, rz=-s*11.0)
     set_char_pose("Ear_L",      rx=-26.0 - abs(c)*10.0); set_char_pose("Ear_R", rx=-26.0 - abs(c)*10.0)
-    l_th = s * 58.0 + 6.0; l_kn = -max(0.0, -c) * 84.0 - (14.0 + max(0.0, -s)*30.0)
-    r_th = -s * 58.0 + 6.0; r_kn = -max(0.0,  c) * 84.0 - (14.0 + max(0.0,  s)*30.0)
+    l_th = s * 58.0 + 6.0;  l_kn = -max(0.0,  c) * 84.0 - (14.0 + max(0.0,  s)*18.0)
+    r_th = -s * 58.0 + 6.0; r_kn = -max(0.0, -c) * 84.0 - (14.0 + max(0.0, -s)*18.0)
     set_char_pose("Thigh_L", rx=l_th); set_char_pose("Shin_L", rx=l_kn); set_char_pose("Foot_L", rx=-l_kn*0.4 - 12.0)
     set_char_pose("Thigh_R", rx=r_th); set_char_pose("Shin_R", rx=r_kn); set_char_pose("Foot_R", rx=-r_kn*0.4 - 12.0)
     set_char_pose("UpperArm_L", rx=-s * 54.0, ry=-6.0); set_char_pose("Forearm_L", rx=58.0 + max(0.0, -s)*26.0)

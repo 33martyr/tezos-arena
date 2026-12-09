@@ -487,8 +487,8 @@ namespace TezosArena.Editor
             {
                 w.worldId = "infernal-realm";
                 w.displayName = "INFERNAL REALM";
-                w.biomeTag = "Volcanic Hellfire Dimension";
-                w.description = "Churning molten magma chasms, scorched obsidian bridges, rising embers, and relentless hellfire storms.";
+                w.biomeTag = "Volcanic Hellfire Dimension — Alternating Bosses (2A / 2B)";
+                w.description = "Churning molten magma chasms, scorched obsidian bridges, rising embers, and alternating volcanic demon hound bosses.";
                 w.targetSceneName = "PiratesCove";
                 w.defaultBossName = "CINDERFANG BEHEMOTH";
                 w.defaultBossSubtitle = "Infernal Magma Hound";
@@ -501,6 +501,14 @@ namespace TezosArena.Editor
                         bossId = "infernal-hound",
                         displayName = "CINDERFANG BEHEMOTH",
                         subtitle = "Infernal Magma Hound",
+                        usesArachnidModel = false
+                    },
+                    new BossVariantEntry
+                    {
+                        variantCode = "2B",
+                        bossId = "infernal-emberhound",
+                        displayName = "EMBER HELLHOUND",
+                        subtitle = "Horned Obsidian Demon Hound",
                         usesArachnidModel = false
                     }
                 };
@@ -528,8 +536,8 @@ namespace TezosArena.Editor
             {
                 w.worldId = "frozen-wastes";
                 w.displayName = "FROZEN WASTES";
-                w.biomeTag = "Cryogenic Glacial Frontier";
-                w.description = "Razor-sharp ice spires, howling snowstorms, shattered frozen crystals, and sub-zero ancient reactors.";
+                w.biomeTag = "Cryogenic Glacial Frontier — Alternating Bosses (3A / 3B)";
+                w.description = "Razor-sharp ice spires, howling snowstorms, shattered frozen crystals, and alternating sub-zero apex bosses.";
                 w.targetSceneName = "PiratesCove";
                 w.defaultBossName = "CRYO-LEVIATHAN";
                 w.defaultBossSubtitle = "Sub-Zero Glacial Elemental";
@@ -542,6 +550,14 @@ namespace TezosArena.Editor
                         bossId = "frozen-elemental",
                         displayName = "CRYO-LEVIATHAN",
                         subtitle = "Sub-Zero Glacial Elemental",
+                        usesArachnidModel = false
+                    },
+                    new BossVariantEntry
+                    {
+                        variantCode = "3B",
+                        bossId = "frozen-predator",
+                        displayName = "GLACIER STALKER",
+                        subtitle = "Four-Legged Apex Frost Predator",
                         usesArachnidModel = false
                     }
                 };
@@ -619,7 +635,7 @@ namespace TezosArena.Editor
                 w.worldId = "chaos-rift";
                 w.displayName = "CHAOS RIFT [CO-OP RANDOM]";
                 w.biomeTag = "3-Player Co-Op Squad Raid + Randomized Boss & Realm";
-                w.description = "Fuses all 4 realms! Randomizes Sky, Ocean, Modifiers & any of the 6 3D Bosses — play Solo or with a 3P Co-Op Squad!";
+                w.description = "Fuses all 4 realms! Randomizes Sky, Ocean, Modifiers & any of the 8 animated 3D Bosses — play Solo or with a 3P Co-Op Squad!";
                 w.targetSceneName = "PiratesCove";
                 w.defaultBossName = "RANDOMIZED BOSS";
                 w.defaultBossSubtitle = "Chaos Dimension Remix";

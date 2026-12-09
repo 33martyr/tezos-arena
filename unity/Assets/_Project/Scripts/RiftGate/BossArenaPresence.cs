@@ -9,13 +9,16 @@ namespace TezosArena.RiftGate
         VolcanicBeast = 2,
         GlacialColossus = 3,
         FloatingVoidMonolith = 4,
-        XenoStalker = 5
+        XenoStalker = 5,
+        EmberDemonHound = 6,
+        FrostApexPredator = 7
     }
 
     /// <summary>
-    /// Animates any of our 6 real 3D World Bosses inside the Grand Siege Coliseum:
-    /// tracks the hero smoothly, performs archetype-specific idle/leap/hover/stomp motions,
-    /// drives shockwave rings, flashes bright HDR emission on hit, and plays a defeat collapse.
+    /// Drives full skeletal Animator animations (Boss_Idle, Boss_Stalk, Boss_Attack, Boss_Special,
+    /// Boss_Hit, Boss_Defeat) across ALL 8 real 3D World Bosses inside the Grand Siege Coliseum!
+    /// Synchronizes prowling stage movement, attack telegraphs, shockwave rings, HDR hit flashes,
+    /// and dramatic skeletal defeat collapses with SiegeCombatController.
     /// </summary>
     public sealed class BossArenaPresence : MonoBehaviour
     {
@@ -23,13 +26,14 @@ namespace TezosArena.RiftGate
         public BossAnimArchetype archetype = BossAnimArchetype.HeavyPirateMech;
         public bool isJumpingSpiderMode = false;
 
-        [Header("Rig References")]
+        [Header("Rig & Animator References")]
+        public Animator bossAnimator;
         public Transform modelPivot;
         public Transform shockwaveRing;
         public Transform rotatingRing;
         public Renderer[] flashRenderers;
 
-        // Legacy fields preserved for compatibility
+        // Legacy fields preserved safely
         public Transform upperBodyPivot;
         public Transform cannonArmPivot;
         public Transform anchorArmPivot;
@@ -39,20 +43,39 @@ namespace TezosArena.RiftGate
 
         public bool IsDefeated { get; private set; }
         public float EnrageMultiplier { get; set; } = 1.0f;
-        public Vector3 AttackMuzzlePosition => transform.position + transform.rotation * new Vector3(0f, 3.0f, 2.2f);
+        public Vector3 AttackMuzzlePosition => transform.position + transform.rotation * new Vector3(0f, 3.0f, 2.4f);
+
+        private static readonly int HashIdle    = Animator.StringToHash("Boss_Idle");
+        private static readonly int HashStalk   = Animator.StringToHash("Boss_Stalk");
+        private static readonly int HashAttack  = Animator.StringToHash("Boss_Attack");
+        private static readonly int HashSpecial = Animator.StringToHash("Boss_Special");
+        private static readonly int HashHit     = Animator.StringToHash("Boss_Hit");
+        private static readonly int HashDefeat  = Animator.StringToHash("Boss_Defeat");
 
         private Vector3 _basePos;
         private Vector3 _basePivotScale = Vector3.one;
         private float _hitFlashTimer;
-        private float _defeatTimer;
+        private float _actionLockTimer;
+        private float _shockwaveTimer;
+        private float _stalkPhase;
+        private int _currentAnimHash;
         private MaterialPropertyBlock _mpb;
         private static readonly int PropEmissionColor = Shader.PropertyToID("_EmissionColor");
+
+        private bool HasSkeletalAnimator =>
+            bossAnimator != null &&
+            bossAnimator.isActiveAndEnabled &&
+            bossAnimator.runtimeAnimatorController != null;
 
         private void Awake()
         {
             _basePos = transform.position;
             if (modelPivot == null) modelPivot = spiderModelPivot != null ? spiderModelPivot : upperBodyPivot;
             if (modelPivot != null) _basePivotScale = modelPivot.localScale;
+            if (bossAnimator == null && modelPivot != null)
+            {
+                bossAnimator = modelPivot.GetComponentInChildren<Animator>(true);
+            }
             if ((flashRenderers == null || flashRenderers.Length == 0) && spiderMeshRenderer != null)
             {
                 flashRenderers = new[] { spiderMeshRenderer };
@@ -61,52 +84,117 @@ namespace TezosArena.RiftGate
             _mpb = new MaterialPropertyBlock();
         }
 
+        private void OnEnable()
+        {
+            if (HasSkeletalAnimator && !IsDefeated)
+            {
+                _currentAnimHash = HashIdle;
+                bossAnimator.Play(HashIdle, 0, 0f);
+            }
+        }
+
         public void TriggerHitFlash()
         {
             _hitFlashTimer = 0.14f;
+        }
+
+        public void TriggerHitReact(bool heavyHit)
+        {
+            _hitFlashTimer = heavyHit ? 0.22f : 0.14f;
+            if (IsDefeated || !heavyHit || _actionLockTimer > 0.25f) return;
+            if (HasSkeletalAnimator)
+            {
+                _actionLockTimer = 0.45f;
+                PlayBossClip(HashHit, 0.05f, forceRestart: true);
+            }
+        }
+
+        public void TriggerAttackAnim(bool isSpecial)
+        {
+            if (IsDefeated) return;
+            if (isSpecial)
+            {
+                _actionLockTimer = 1.25f;
+                _shockwaveTimer = 0.95f;
+                if (HasSkeletalAnimator) PlayBossClip(HashSpecial, 0.08f, forceRestart: true);
+            }
+            else
+            {
+                _actionLockTimer = 0.85f;
+                if (HasSkeletalAnimator) PlayBossClip(HashAttack, 0.08f, forceRestart: true);
+            }
         }
 
         public void TriggerDefeat()
         {
             if (IsDefeated) return;
             IsDefeated = true;
-            _defeatTimer = 0f;
+            _actionLockTimer = 99f;
+            _shockwaveTimer = 0f;
+            if (shockwaveRing != null) shockwaveRing.gameObject.SetActive(false);
+            if (HasSkeletalAnimator)
+            {
+                bossAnimator.speed = 1.0f;
+                PlayBossClip(HashDefeat, 0.10f, forceRestart: true);
+            }
         }
 
         public void ResetBossState()
         {
             IsDefeated = false;
-            _defeatTimer = 0f;
             _hitFlashTimer = 0f;
+            _actionLockTimer = 0f;
+            _shockwaveTimer = 0f;
             transform.position = _basePos;
             if (modelPivot != null)
             {
                 modelPivot.localScale = _basePivotScale;
                 modelPivot.localRotation = Quaternion.identity;
             }
+            if (HasSkeletalAnimator)
+            {
+                bossAnimator.speed = 1.0f;
+                _currentAnimHash = HashIdle;
+                bossAnimator.Play(HashIdle, 0, 0f);
+            }
+        }
+
+        private void PlayBossClip(int hash, float fade, bool forceRestart = false)
+        {
+            if (!HasSkeletalAnimator) return;
+            if (forceRestart || hash != _currentAnimHash)
+            {
+                _currentAnimHash = hash;
+                bossAnimator.CrossFadeInFixedTime(hash, fade, 0, forceRestart ? 0f : float.NegativeInfinity);
+            }
         }
 
         private void Update()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
-            float t = Time.time * Mathf.Lerp(1.0f, 1.35f, EnrageMultiplier - 1.0f);
+
+            // Hit flash HDR overlay decay
+            if (_hitFlashTimer > 0f)
+            {
+                _hitFlashTimer = Mathf.Max(0f, _hitFlashTimer - dt);
+                ApplyFlashOverlay(_hitFlashTimer > 0f);
+            }
+
+            if (rotatingRing != null && !IsDefeated)
+            {
+                rotatingRing.Rotate(Vector3.up, 48f * EnrageMultiplier * dt, Space.Self);
+            }
 
             if (IsDefeated)
             {
-                _defeatTimer += dt;
-                float fall = Mathf.Clamp01(_defeatTimer / 1.4f);
-                float ease = fall * fall;
-                transform.position = _basePos - new Vector3(0f, ease * 1.6f, 0f);
-                if (modelPivot != null)
+                if (!HasSkeletalAnimator && modelPivot != null)
                 {
-                    modelPivot.localRotation = Quaternion.Euler(ease * 72f, 0f, ease * 24f);
-                    modelPivot.localScale = _basePivotScale * Mathf.Lerp(1f, 0.72f, ease);
+                    modelPivot.localRotation = Quaternion.Slerp(modelPivot.localRotation, Quaternion.Euler(72f, 0f, 24f), 2.5f * dt);
                 }
-                if (shockwaveRing != null) shockwaveRing.gameObject.SetActive(false);
                 return;
             }
 
-            // Track hero cleanly across the massive siege coliseum
+            // Smoothly track hero across the 104m Grand Siege Coliseum
             if (heroTarget != null)
             {
                 Vector3 toHero = heroTarget.position - transform.position;
@@ -114,134 +202,60 @@ namespace TezosArena.RiftGate
                 if (toHero.sqrMagnitude > 0.35f)
                 {
                     Quaternion look = Quaternion.LookRotation(toHero.normalized, Vector3.up);
-                    transform.rotation = Quaternion.Slerp(transform.rotation, look, 3.2f * dt);
+                    transform.rotation = Quaternion.Slerp(transform.rotation, look, 3.6f * dt);
                 }
             }
 
-            float yOff = 0f;
-            float pitch = 0f;
-            float roll = 0f;
-            float sx = 1f, sy = 1f, sz = 1f;
-            float ringScale = 0.01f;
+            // Dynamic prowling stage patrol so bosses actively stalk and feel menacingly alive!
+            _stalkPhase += dt * (0.55f * EnrageMultiplier);
+            float prowlCycle = Mathf.Sin(_stalkPhase);
+            bool isProwling = _actionLockTimer <= 0f && Mathf.Abs(prowlCycle) > 0.25f;
 
-            switch (archetype)
+            Vector3 desiredOffset = new Vector3(
+                Mathf.Sin(_stalkPhase * 0.85f) * 8.5f,
+                0f,
+                Mathf.Cos(_stalkPhase * 0.65f) * 5.0f);
+            Vector3 desiredWorld = _basePos + desiredOffset;
+
+            if (_actionLockTimer <= 0f)
             {
-                case BossAnimArchetype.JumpingSpider:
-                case BossAnimArchetype.VolcanicBeast:
-                {
-                    const float cycle = 5.0f;
-                    float phase = t % cycle;
-                    if (phase < 2.7f)
-                    {
-                        float b = Mathf.Sin(t * 3.8f);
-                        sy = 1f + b * 0.045f; sx = 1f - b * 0.025f; sz = 1f - b * 0.025f;
-                        pitch = Mathf.Sin(t * 2.4f) * 3.5f;
-                        roll = Mathf.Sin(t * 3.1f) * 2.5f;
-                    }
-                    else if (phase < 3.45f)
-                    {
-                        float u = (phase - 2.7f) / 0.75f;
-                        float e = u * u * (3f - 2f * u);
-                        sy = Mathf.Lerp(1f, 0.76f, e); sx = Mathf.Lerp(1f, 1.12f, e); sz = Mathf.Lerp(1f, 1.10f, e);
-                        pitch = Mathf.Lerp(0f, 11f, e);
-                    }
-                    else if (phase < 4.25f)
-                    {
-                        float u = (phase - 3.45f) / 0.80f;
-                        yOff = Mathf.Sin(u * Mathf.PI) * 3.2f;
-                        float s = Mathf.Sin(u * Mathf.PI);
-                        sy = 1f + s * 0.14f; sx = 1f - s * 0.06f; sz = 1f + s * 0.06f;
-                        pitch = Mathf.Lerp(-16f, 14f, u);
-                    }
-                    else
-                    {
-                        float u = (phase - 4.25f) / 0.75f;
-                        sy = 1f - 0.16f * Mathf.Exp(-u * 5f);
-                        sx = 1f + 0.10f * Mathf.Exp(-u * 5f);
-                        sz = 1f + 0.10f * Mathf.Exp(-u * 5f);
-                        ringScale = Mathf.Lerp(1.6f, 14.0f, u);
-                    }
-                    break;
-                }
+                transform.position = Vector3.MoveTowards(transform.position, desiredWorld, (4.2f * EnrageMultiplier) * dt);
+            }
 
-                case BossAnimArchetype.FloatingVoidMonolith:
-                {
-                    yOff = 1.6f + Mathf.Sin(t * 1.9f) * 0.65f;
-                    pitch = Mathf.Sin(t * 1.3f) * 7f;
-                    roll = Mathf.Cos(t * 1.6f) * 9f;
-                    float p = 1f + 0.04f * Mathf.Sin(t * 4.2f);
-                    sx = p; sy = p; sz = p;
-                    break;
-                }
+            if (_actionLockTimer > 0f)
+            {
+                _actionLockTimer = Mathf.Max(0f, _actionLockTimer - dt);
+            }
 
-                case BossAnimArchetype.GlacialColossus:
+            if (HasSkeletalAnimator)
+            {
+                bossAnimator.speed = Mathf.Lerp(1.0f, 1.32f, EnrageMultiplier - 1.0f);
+                if (_actionLockTimer <= 0f)
                 {
-                    yOff = Mathf.Abs(Mathf.Sin(t * 1.6f)) * 0.25f;
-                    pitch = Mathf.Sin(t * 1.6f) * 5.5f;
-                    roll = Mathf.Sin(t * 0.9f) * 4.0f;
-                    float stomp = (t % 4.6f);
-                    if (stomp > 3.8f)
-                    {
-                        float u = (stomp - 3.8f) / 0.8f;
-                        ringScale = Mathf.Lerp(1.8f, 15.0f, u);
-                    }
-                    break;
-                }
-
-                case BossAnimArchetype.XenoStalker:
-                {
-                    yOff = Mathf.Sin(t * 2.5f) * 0.16f;
-                    pitch = 5f + Mathf.Sin(t * 2.1f) * 6f;
-                    roll = Mathf.Sin(t * 2.8f) * 5.5f;
-                    break;
-                }
-
-                default: // HeavyPirateMech (Captain Scrapbeard!)
-                {
-                    yOff = Mathf.Sin(t * 2.2f) * 0.14f;
-                    pitch = Mathf.Sin(t * 1.5f) * 3.8f;
-                    roll = Mathf.Sin(t * 1.9f) * 3.0f;
-                    float blast = (t % 5.4f);
-                    if (blast > 4.6f)
-                    {
-                        float u = (blast - 4.6f) / 0.8f;
-                        ringScale = Mathf.Lerp(1.8f, 13.5f, u);
-                    }
-                    break;
+                    PlayBossClip(isProwling ? HashStalk : HashIdle, 0.22f);
                 }
             }
 
-            transform.position = new Vector3(_basePos.x, _basePos.y + yOff, _basePos.z);
-
-            if (modelPivot != null)
+            // Expanding ground shockwave ring synced to Special Slam animations!
+            if (_shockwaveTimer > 0f)
             {
-                modelPivot.localScale = new Vector3(_basePivotScale.x * sx, _basePivotScale.y * sy, _basePivotScale.z * sz);
-                modelPivot.localRotation = Quaternion.Euler(pitch, 0f, roll);
-            }
-
-            if (rotatingRing != null)
-            {
-                rotatingRing.Rotate(Vector3.up, 48f * EnrageMultiplier * dt, Space.Self);
-            }
-
-            if (shockwaveRing != null)
-            {
-                bool activeRing = ringScale > 0.15f;
-                if (shockwaveRing.gameObject.activeSelf != activeRing)
+                _shockwaveTimer = Mathf.Max(0f, _shockwaveTimer - dt);
+                float u = 1f - (_shockwaveTimer / 0.95f);
+                // Show shockwave during second half of slam animation (on impact!)
+                bool activeRing = u > 0.32f;
+                if (shockwaveRing != null)
                 {
-                    shockwaveRing.gameObject.SetActive(activeRing);
-                }
-                if (activeRing)
-                {
-                    shockwaveRing.localScale = new Vector3(ringScale, 0.10f, ringScale);
+                    if (shockwaveRing.gameObject.activeSelf != activeRing) shockwaveRing.gameObject.SetActive(activeRing);
+                    if (activeRing)
+                    {
+                        float r = Mathf.Lerp(2.0f, 16.5f, (u - 0.32f) / 0.68f);
+                        shockwaveRing.localScale = new Vector3(r, 0.12f, r);
+                    }
                 }
             }
-
-            // Hit flash HDR feedback
-            if (_hitFlashTimer > 0f)
+            else if (shockwaveRing != null && shockwaveRing.gameObject.activeSelf)
             {
-                _hitFlashTimer = Mathf.Max(0f, _hitFlashTimer - dt);
-                ApplyFlashOverlay(_hitFlashTimer > 0f);
+                shockwaveRing.gameObject.SetActive(false);
             }
         }
 

@@ -309,11 +309,23 @@ namespace TezosArena.Editor
             if (clean.Contains("MagmaLava"))      return TestArenaBuilder.MakeUrpMat("Mat_MagmaLavaVeins",  new Color(1.00f, 0.30f, 0.04f), 0.80f, 0f, new Color(2.40f, 0.65f, 0.06f));
             if (clean.Contains("MagmaHot"))       return TestArenaBuilder.MakeUrpMat("Mat_MagmaHotCore",    new Color(1.00f, 0.62f, 0.10f), 0.85f, 0f, new Color(2.80f, 1.45f, 0.18f));
 
+            // Boss 2B Ember Hellhound (CC-BY 4.0)
+            if (clean.Contains("EmberHide"))      return TestArenaBuilder.MakeUrpMat("Mat_EmberHide",        new Color(0.11f, 0.06f, 0.08f), 0.52f, 0.32f);
+            if (clean.Contains("EmberCrimson"))   return TestArenaBuilder.MakeUrpMat("Mat_EmberCrimson",     new Color(0.46f, 0.09f, 0.06f), 0.46f, 0.25f);
+            if (clean.Contains("EmberHorn"))      return TestArenaBuilder.MakeUrpMat("Mat_EmberHorn",        new Color(0.95f, 0.26f, 0.04f), 0.80f, 0.15f, new Color(2.40f, 0.62f, 0.08f));
+            if (clean.Contains("EmberGlow"))      return TestArenaBuilder.MakeUrpMat("Mat_EmberGlow",        new Color(1.00f, 0.66f, 0.12f), 0.86f, 0f,    new Color(2.90f, 1.55f, 0.20f));
+
             // Boss 3A Ice Elemental
             if (clean.Contains("CryoDeep"))       return TestArenaBuilder.MakeUrpMat("Mat_CryoDeepGlacier", new Color(0.10f, 0.42f, 0.78f), 0.82f, 0.26f);
             if (clean.Contains("CryoFrost"))      return TestArenaBuilder.MakeUrpMat("Mat_CryoFrostArmor",  new Color(0.45f, 0.84f, 1.00f), 0.84f, 0.18f);
             if (clean.Contains("CryoSnow"))       return TestArenaBuilder.MakeUrpMat("Mat_CryoSnowCrystal", new Color(0.88f, 0.97f, 1.00f), 0.88f, 0.10f, new Color(0.45f, 0.88f, 1.25f));
             if (clean.Contains("CryoEnergy"))     return TestArenaBuilder.MakeUrpMat("Mat_CryoEnergyCore",  new Color(0.28f, 0.96f, 1.00f), 0.90f, 0f, new Color(0.35f, 2.15f, 2.60f));
+
+            // Boss 3B Frost Predator (CC-BY 4.0)
+            if (clean.Contains("FrostPredHide"))  return TestArenaBuilder.MakeUrpMat("Mat_FrostPredHide",   new Color(0.14f, 0.25f, 0.44f), 0.48f, 0.20f);
+            if (clean.Contains("FrostPredFur"))   return TestArenaBuilder.MakeUrpMat("Mat_FrostPredFur",    new Color(0.76f, 0.91f, 1.00f), 0.36f, 0.05f);
+            if (clean.Contains("FrostPredClaw"))  return TestArenaBuilder.MakeUrpMat("Mat_FrostPredClaw",   new Color(0.20f, 0.90f, 1.00f), 0.84f, 0.28f, new Color(0.28f, 1.65f, 2.15f));
+            if (clean.Contains("FrostPredGlow"))  return TestArenaBuilder.MakeUrpMat("Mat_FrostPredGlow",   new Color(0.42f, 0.98f, 1.00f), 0.90f, 0f,    new Color(0.45f, 2.35f, 2.80f));
 
             // Boss 4A Void Guardian
             if (clean.Contains("VoidObsidian"))   return TestArenaBuilder.MakeUrpMat("Mat_VoidObsidianMetal", new Color(0.14f, 0.10f, 0.26f), 0.68f, 0.78f);
@@ -396,6 +408,7 @@ namespace TezosArena.Editor
             visualRoot.transform.SetParent(heroGo.transform, false);
             heroAnim.visualRoot = visualRoot.transform;
 
+            RuntimeAnimatorController heroCtrl = AnimationRigFactory.EnsureHeroAnimatorController(HeroFbxPath);
             GameObject heroFbx = AssetDatabase.LoadAssetAtPath<GameObject>(HeroFbxPath);
             if (heroFbx != null)
             {
@@ -407,17 +420,27 @@ namespace TezosArena.Editor
                 SetLayerRecursive(modelInst.transform, IgnoreRaycastLayer);
                 ApplyUrpMaterialsToInstance(modelInst);
 
-                // Wire real Blender Skinned Armature bones directly into HeroProceduralAnimator!
-                heroAnim.torsoPivot = FindDeepChild(modelInst.transform, "Spine");
+                // Wire real Unity Animator + 13-clip AC_TezosHero.controller!
+                Animator anim = modelInst.GetComponent<Animator>();
+                if (anim == null) anim = modelInst.AddComponent<Animator>();
+                anim.runtimeAnimatorController = heroCtrl;
+                anim.applyRootMotion = false;
+                anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                heroAnim.optionalUnityAnimator = anim;
+
+                // Keep bone references cleanly mapped for diagnostics & safe fallback
+                heroAnim.torsoPivot = FindDeepChild(modelInst.transform, "Chest") ?? FindDeepChild(modelInst.transform, "Spine");
                 heroAnim.headPivot = FindDeepChild(modelInst.transform, "Head");
-                heroAnim.leftArmPivot = FindDeepChild(modelInst.transform, "Arm_L");
-                heroAnim.rightArmPivot = FindDeepChild(modelInst.transform, "Arm_R");
-                heroAnim.leftLegPivot = FindDeepChild(modelInst.transform, "Leg_L");
-                heroAnim.rightLegPivot = FindDeepChild(modelInst.transform, "Leg_R");
+                heroAnim.leftArmPivot = FindDeepChild(modelInst.transform, "UpperArm_L");
+                heroAnim.rightArmPivot = FindDeepChild(modelInst.transform, "UpperArm_R");
+                heroAnim.leftLegPivot = FindDeepChild(modelInst.transform, "Thigh_L");
+                heroAnim.rightLegPivot = FindDeepChild(modelInst.transform, "Thigh_R");
 
                 Transform t1 = FindDeepChild(modelInst.transform, "Tail_1");
                 Transform t2 = FindDeepChild(modelInst.transform, "Tail_2");
-                if (t1 != null && t2 != null) heroAnim.tailSegments = new[] { t1, t2 };
+                Transform t3 = FindDeepChild(modelInst.transform, "Tail_3");
+                if (t1 != null && t2 != null && t3 != null) heroAnim.tailSegments = new[] { t1, t2, t3 };
+                else if (t1 != null && t2 != null) heroAnim.tailSegments = new[] { t1, t2 };
                 else if (t1 != null) heroAnim.tailSegments = new[] { t1 };
             }
             else
@@ -455,7 +478,9 @@ namespace TezosArena.Editor
             GameObject botGo = new GameObject($"CoopBot_{callsign}");
             botGo.transform.position = spawnPos;
 
+            RuntimeAnimatorController heroCtrl = AnimationRigFactory.EnsureHeroAnimatorController(HeroFbxPath);
             GameObject heroFbx = AssetDatabase.LoadAssetAtPath<GameObject>(HeroFbxPath);
+            Animator botAnim = null;
             if (heroFbx != null)
             {
                 GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(heroFbx, botGo.transform);
@@ -464,6 +489,12 @@ namespace TezosArena.Editor
                 inst.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
                 inst.transform.localScale = Vector3.one * 0.96f;
                 ApplyUrpMaterialsToInstance(inst, squadArmorOverride: armorTint);
+
+                botAnim = inst.GetComponent<Animator>();
+                if (botAnim == null) botAnim = inst.AddComponent<Animator>();
+                botAnim.runtimeAnimatorController = heroCtrl;
+                botAnim.applyRootMotion = false;
+                botAnim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             }
 
             // Glowing overhead squad beacon ring so player immediately tracks their Co-Op teammates in big battles!
@@ -474,6 +505,7 @@ namespace TezosArena.Editor
             bot.callsign = callsign;
             bot.roleTitle = roleTitle;
             bot.accentColor = armorTint;
+            bot.botAnimator = botAnim;
             bot.orbitRadius = orbitRadius;
             bot.orbitSpeed = orbitSpeed;
             bot.phaseOffset = phaseOffset;

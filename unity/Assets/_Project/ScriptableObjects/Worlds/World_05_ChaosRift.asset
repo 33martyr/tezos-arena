@@ -15,7 +15,7 @@ MonoBehaviour:
   worldId: chaos-rift
   displayName: 'CHAOS RIFT [CO-OP RANDOM]'
   biomeTag: 3-Player Co-Op Squad Raid + Randomized Boss & Realm
-  description: "Fuses all 4 realms! Randomizes Sky, Ocean, Modifiers & any of the 6 3D Bosses \u2014 play Solo or with a 3P Co-Op Squad!"
+  description: "Fuses all 4 realms! Randomizes Sky, Ocean, Modifiers & any of the 8 animated 3D Bosses \u2014 play Solo or with a 3P Co-Op Squad!"
   targetSceneName: PiratesCove
   defaultBossName: RANDOMIZED BOSS
   defaultBossSubtitle: Chaos Dimension Remix

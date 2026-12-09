@@ -57,9 +57,14 @@ namespace TezosArena.Player
         private bool _usedAirDodge;
 
         private float _wrenchSwingTimer;
+        private float _meleeComboResetTimer;
+        private int _meleeComboIndex;
+        private int _meleeSwingSequence;
+        private float _novaCastTimer;
         private float _shootPulseTimer;
         private float _landPulseTimer;
         private bool _wasGrounded;
+        private bool _isVictory;
 
         // Driven each frame by ThirdPersonCameraRig before or alongside motor tick
         public Vector3 CameraForwardPlanar { get; set; } = Vector3.forward;
@@ -73,7 +78,11 @@ namespace TezosArena.Player
         public bool IsInvulnerable => _invulnTimer > 0f;
         public bool IsAiming { get; private set; }
         public bool IsSwingingWrench => _wrenchSwingTimer > 0f;
-        public float WrenchSwingNormalized => _wrenchSwingTimer > 0f ? 1f - (_wrenchSwingTimer / 0.32f) : 0f;
+        public int MeleeComboIndex => _meleeComboIndex;
+        public int MeleeSwingSequence => _meleeSwingSequence;
+        public float WrenchSwingNormalized => _wrenchSwingTimer > 0f ? 1f - (_wrenchSwingTimer / 0.42f) : 0f;
+        public bool IsCastingNova => _novaCastTimer > 0f;
+        public bool IsVictory => _isVictory;
         public bool IsShootingPulse => _shootPulseTimer > 0f;
         public bool JustDoubleJumped { get; private set; }
         public bool JustLanded { get; private set; }
@@ -103,6 +112,16 @@ namespace TezosArena.Player
             _usedAirDodge = false;
         }
 
+        public void TriggerNovaCast()
+        {
+            _novaCastTimer = 0.52f;
+        }
+
+        public void SetVictory(bool victory)
+        {
+            _isVictory = victory;
+        }
+
         public void ResetToSpawn()
         {
             if (_controller == null) _controller = GetComponent<CharacterController>();
@@ -116,6 +135,11 @@ namespace TezosArena.Player
             _dodgeTimer = 0f;
             _invulnTimer = 0f;
             _dodgeCooldownTimer = 0f;
+            _wrenchSwingTimer = 0f;
+            _meleeComboIndex = 0;
+            _meleeComboResetTimer = 0f;
+            _novaCastTimer = 0f;
+            _isVictory = false;
             _airJumpsRemaining = maxAirJumps;
             _usedAirDodge = false;
         }
@@ -133,19 +157,28 @@ namespace TezosArena.Player
             if (_dodgeCooldownTimer > 0f) _dodgeCooldownTimer = Mathf.Max(0f, _dodgeCooldownTimer - dt);
             if (_invulnTimer > 0f) _invulnTimer = Mathf.Max(0f, _invulnTimer - dt);
             if (_wrenchSwingTimer > 0f) _wrenchSwingTimer = Mathf.Max(0f, _wrenchSwingTimer - dt);
+            if (_meleeComboResetTimer > 0f)
+            {
+                _meleeComboResetTimer = Mathf.Max(0f, _meleeComboResetTimer - dt);
+                if (_meleeComboResetTimer <= 0f) _meleeComboIndex = 0;
+            }
+            if (_novaCastTimer > 0f) _novaCastTimer = Mathf.Max(0f, _novaCastTimer - dt);
             if (_shootPulseTimer > 0f) _shootPulseTimer = Mathf.Max(0f, _shootPulseTimer - dt);
             if (_landPulseTimer > 0f) _landPulseTimer = Mathf.Max(0f, _landPulseTimer - dt);
 
             IsAiming = input.AimHeld;
 
-            // Milestone 2 combat-feel animation triggers (full hitboxes & pooled weapons come in Milestone 3)
-            if (input.MeleePressed && _wrenchSwingTimer <= 0.05f && !IsDodging)
+            // 3-Hit Omni-Wrench Melee Combo (Slash 1 -> Slash 2 -> Overhead Slam Finisher!)
+            if (input.MeleePressed && _wrenchSwingTimer <= 0.10f && !IsDodging)
             {
-                _wrenchSwingTimer = 0.32f;
+                _meleeComboIndex = (_meleeComboIndex % 3) + 1;
+                _meleeSwingSequence++;
+                _wrenchSwingTimer = _meleeComboIndex == 3 ? 0.52f : 0.40f;
+                _meleeComboResetTimer = 0.95f;
             }
-            if (input.ShootHeld && _shootPulseTimer <= 0f)
+            if ((input.ShootHeld || input.ShootAnalog > 0.25f) && _shootPulseTimer <= 0f)
             {
-                _shootPulseTimer = 0.14f;
+                _shootPulseTimer = 0.20f;
             }
 
             // Compute camera-relative desired move vector

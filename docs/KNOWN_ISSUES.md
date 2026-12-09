@@ -7,11 +7,7 @@ This file is kept updated at the end of every milestone and work session.
 ## Active Verification Items
 
 - **[M3-VERIFY-001] DualShock 4 & Firefox hands-on check pending:**
-  - *Status:* Premium Grand Siege WebGL build (`15.43 MiB` total; `WebGL.wasm.br` = `8.21 MiB`, `WebGL.data.br` = `7.13 MiB`) verified live in Chromium at `172–175 FPS` with `0` JS alerts, upgraded Blender 3D Skinned Hero facing forward, all 6 real 3D World Bosses across all 5 enterable Rift Portals, URP ACES/Bloom, Procedural Skybox & Animated Ocean, live Combat (`Plasma Blaster`, `Omni-Wrench Cleave`, `Rift Nova`, shootable `Explosive Barrels`), and `3P Co-Op Squad` mode (`YOU`, `[BOT] VEX`, `[BOT] KORA`). Ready for hands-on DualShock 4 testing in Chrome & Firefox!
-- **[HUD-004] Narrow-viewport (`< 1050px` width) Co-Op Squad HUD edge overlap:**
-  - *Status:* On narrow `< 1050px` browser split panes (such as `851x758`), the right-side `CO-OP SQUAD RAID` box touches the right edge of the centered Boss HP banner. On standard `1280px+` desktop / Fullscreen mode there is clean clearance. *Planned fix:* anchor `CO-OP SQUAD RAID` to bottom-right (above the `Fullscreen` button) on the next rebuild.
-- **[WEBGL-LOAD-001] Non-fatal `level1` serialization log on scene load:**
-  - *Status:* Unity logs one non-fatal `"The file 'level1' is corrupted! [Position out of bounds!]"` message on `SceneManager.LoadSceneAsync("PiratesCove")` (zero gameplay impact, 0 JS alerts, 172 FPS). Investigate `PostProcess_TezosArena.asset` / Unity 6.6 `PROGRESSIVE_ASSET_LOADING` interaction before Milestone 4.
+  - *Status:* Animated 8-Boss Grand Siege WebGL build (`16.17 MiB` total; `WebGL.wasm.br` = `8.22 MiB`, `WebGL.data.br` = `7.86 MiB`) verified live in Chromium at **`238–240 FPS` (`4.2 ms`)** with **`0` console errors across both Hub and Arena scene load**, **`0` JS alerts**, forward-facing 25-bone Hero with 13 authored skeletal clips + 3-Hit Omni-Wrench Combo, both animated Co-Op Squad Bots (`[BOT] VEX` & `[BOT] KORA`) dealing live damage, and all 8 rigged & animated 3D World Bosses (6 clips each = 48 boss clips, including `2B Ember Hellhound` and `3B Glacier Stalker / Frost Predator`). Ready for hands-on DualShock 4 testing in Chrome & Firefox!
 - **[M1-GIT-001] GitHub remote not yet configured:**
   - *Status:* Local commits are clean on `main`; awaiting target GitHub repository URL to add `origin` and push.
 
@@ -19,6 +15,10 @@ This file is kept updated at the end of every milestone and work session.
 
 ## Recently Fixed Bugs & Visual Polish
 
+- **[WEBGL-LOAD-001] Fixed:** Split `CoopSquadBot.cs` and `ExplosiveBarrelTarget.cs` out of `SiegeCombatController.cs` into matching dedicated `.cs` files — completely eliminated the `level1` serialization warning and restored `[BOT] KORA (Heavy Gunner)` (`0` console errors across both Hub and Boss Arena!).
+- **[HERO-FACING-001] Fixed:** Cached `ConfigureAnimatedFbxImporter` in `AnimationRigFactory.SessionCache` so Hero & Co-Op Bot prefab overrides (`180°` forward facing & custom squad armor colors) are never wiped on subsequent bot instantiation.
+- **[HUD-004] Fixed:** Anchored `CO-OP SQUAD RAID` panel to bottom-right above the browser Fullscreen button so it has full clearance from the top-center Boss HP bar on every viewport width.
+- **[ANIM-GUID-001] Fixed:** Preserved `AC_TezosHero.controller` asset GUID in-place inside `AnimationRigFactory.cs` (with per-session cache) so Hub Hero, Arena Hero, and both Co-Op Bots share the same valid controller reference without GUID invalidation.
 - **[ARENA-COL-001] Fixed:** Replaced default Unity `Cylinder` `CapsuleCollider` on non-uniform scaled `BattleplexMainCylinder` and `BossPedestalBase` with exact `MeshCollider`s so the hero spawns cleanly inside the Pirate Battleplex ring.
 - **[RIFT-VFX-001] Fixed:** Replaced URP `Particles/Unlit` square quads with custom WebGL2 additive radial shader (`RiftSoftParticle.shader`) — verified soft glowing circular orbs in browser.
 - **[HUD-003] Fixed:** Moved transient Rift status banners to bottom-center so they never overlap top HUD cards.

@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: TezosArena.Core::TezosArena.Core.RiftWorldDefinition
   worldId: infernal-realm
   displayName: INFERNAL REALM
-  biomeTag: Volcanic Hellfire Dimension
-  description: Churning molten magma chasms, scorched obsidian bridges, rising embers, and relentless hellfire storms.
+  biomeTag: "Volcanic Hellfire Dimension \u2014 Alternating Bosses (2A / 2B)"
+  description: Churning molten magma chasms, scorched obsidian bridges, rising embers, and alternating volcanic demon hound bosses.
   targetSceneName: PiratesCove
   defaultBossName: CINDERFANG BEHEMOTH
   defaultBossSubtitle: Infernal Magma Hound
@@ -25,6 +25,11 @@ MonoBehaviour:
     bossId: infernal-hound
     displayName: CINDERFANG BEHEMOTH
     subtitle: Infernal Magma Hound
+    usesArachnidModel: 0
+  - variantCode: 2B
+    bossId: infernal-emberhound
+    displayName: EMBER HELLHOUND
+    subtitle: Horned Obsidian Demon Hound
     usesArachnidModel: 0
   coreColor: {r: 0.24, g: 0.02, b: 0.02, a: 1}
   midColor: {r: 0.92, g: 0.16, b: 0.02, a: 1}

@@ -6,117 +6,6 @@ using TezosArena.Player;
 
 namespace TezosArena.RiftGate
 {
-    public sealed class ExplosiveBarrelTarget : MonoBehaviour
-    {
-        public float blastRadius = 11.5f;
-        public float bossDamage = 340f;
-        public float respawnTime = 16f;
-        public bool IsIntact => _intact;
-
-        private bool _intact = true;
-        private float _respawnTimer;
-        private Renderer[] _renderers;
-        private Collider[] _colliders;
-
-        private void Awake()
-        {
-            _renderers = GetComponentsInChildren<Renderer>(true);
-            _colliders = GetComponentsInChildren<Collider>(true);
-        }
-
-        public bool Detonate()
-        {
-            if (!_intact) return false;
-            _intact = false;
-            _respawnTimer = respawnTime;
-            SetVisuals(false);
-            return true;
-        }
-
-        private void Update()
-        {
-            if (_intact) return;
-            _respawnTimer -= Time.deltaTime;
-            if (_respawnTimer <= 0f)
-            {
-                _intact = true;
-                SetVisuals(true);
-            }
-        }
-
-        private void SetVisuals(bool on)
-        {
-            if (_renderers != null)
-            {
-                for (int i = 0; i < _renderers.Length; i++)
-                    if (_renderers[i] != null) _renderers[i].enabled = on;
-            }
-            if (_colliders != null)
-            {
-                for (int i = 0; i < _colliders.Length; i++)
-                    if (_colliders[i] != null) _colliders[i].enabled = on;
-            }
-        }
-    }
-
-    public sealed class CoopSquadBot : MonoBehaviour
-    {
-        public string callsign = "VEX";
-        public string roleTitle = "Rift Ranger";
-        public Color accentColor = new Color(0.14f, 0.94f, 1f);
-        public float orbitRadius = 24f;
-        public float orbitSpeed = 0.42f;
-        public float phaseOffset = 0f;
-        public float fireInterval = 0.58f;
-        public float boltDamage = 28f;
-        public float totalDamageDealt;
-        public float currentHp = 100f;
-        public float maxHp = 100f;
-
-        private float _fireTimer;
-        private float _jumpPhase;
-
-        public bool TickAndShouldFire(Transform bossTarget, float dt, out Vector3 fireOrigin, out Vector3 fireDir)
-        {
-            fireOrigin = transform.position + Vector3.up * 1.25f;
-            fireDir = transform.forward;
-            if (bossTarget == null) return false;
-
-            float t = Time.time * orbitSpeed + phaseOffset;
-            float r = orbitRadius + Mathf.Sin(t * 2.1f) * 6.5f;
-            Vector3 desired = new Vector3(Mathf.Sin(t) * r, 0f, Mathf.Cos(t) * r - 4f);
-            Vector3 toDesired = desired - transform.position;
-            toDesired.y = 0f;
-            if (toDesired.sqrMagnitude > 0.4f)
-            {
-                transform.position += toDesired.normalized * Mathf.Min(toDesired.magnitude, 9.5f * dt);
-            }
-
-            // Energetic athletic sprint hop
-            _jumpPhase += dt * 4.8f;
-            float hop = Mathf.Max(0f, Mathf.Sin(_jumpPhase) * 0.45f);
-            transform.position = new Vector3(transform.position.x, hop, transform.position.z);
-
-            Vector3 toBoss = (bossTarget.position + Vector3.up * 2.4f) - fireOrigin;
-            Vector3 flatLook = new Vector3(toBoss.x, 0f, toBoss.z);
-            if (flatLook.sqrMagnitude > 0.1f)
-            {
-                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(flatLook.normalized, Vector3.up), 10f * dt);
-            }
-
-            currentHp = Mathf.Min(maxHp, currentHp + 3.5f * dt);
-
-            _fireTimer -= dt;
-            if (_fireTimer <= 0f)
-            {
-                _fireTimer = fireInterval + Random.Range(-0.08f, 0.12f);
-                fireDir = toBoss.normalized;
-                return true;
-            }
-            return false;
-        }
-    }
-
     public struct DamagePopup
     {
         public Vector3 worldPos;
@@ -175,6 +64,7 @@ namespace TezosArena.RiftGate
         private float _novaCooldown;
         private float _wrenchDamageCooldown;
         private float _bossAttackTimer = 2.6f;
+        private int _bossAttackCount;
         private float _shieldDelayTimer;
         private float _comboDecayTimer;
 
@@ -295,7 +185,13 @@ namespace TezosArena.RiftGate
             if (coopBots != null)
             {
                 for (int i = 0; i < coopBots.Length; i++)
-                    if (coopBots[i] != null) coopBots[i].totalDamageDealt = 0f;
+                {
+                    if (coopBots[i] != null)
+                    {
+                        coopBots[i].totalDamageDealt = 0f;
+                        coopBots[i].SetVictory(false);
+                    }
+                }
             }
         }
 
@@ -353,21 +249,26 @@ namespace TezosArena.RiftGate
             if (snap.SpecialPressed && _novaCooldown <= 0f)
             {
                 _novaCooldown = NovaCooldownDuration;
+                heroMotor.TriggerNovaCast();
                 SpawnBolt(muzzle, fireDir * 44f, 265f, 0.85f, isPlayerSide: true, isExplosive: true, novaRocketMat, null);
             }
 
-            // 3. Omni-Wrench Close-Range Cleave (F / X / Square)
+            // 3. 3-Hit Omni-Wrench Combo Cleave (F / X / Square -> escalating Hit 1 / Hit 2 / Hit 3 Overhead Slam!)
             if (snap.MeleePressed && _wrenchDamageCooldown <= 0f)
             {
-                _wrenchDamageCooldown = 0.34f;
-                Vector3 strikeCenter = heroMotor.transform.position + heroMotor.transform.forward * 2.2f + Vector3.up * 1.1f;
-                SpawnBlast(strikeCenter, 2.8f, 0.22f);
+                int comboStep = Mathf.Clamp(heroMotor.MeleeComboIndex, 1, 3);
+                _wrenchDamageCooldown = comboStep == 3 ? 0.44f : 0.30f;
+                float strikeDmg = comboStep == 3 ? 225f : (comboStep == 2 ? 150f : 125f);
+                float blastScale = comboStep == 3 ? 4.8f : 2.8f;
 
-                if (_activeBossTransform != null && Vector3.Distance(strikeCenter, _activeBossTransform.position + Vector3.up * 2.2f) <= 7.2f)
+                Vector3 strikeCenter = heroMotor.transform.position + heroMotor.transform.forward * 2.2f + Vector3.up * 1.1f;
+                SpawnBlast(strikeCenter, blastScale, comboStep == 3 ? 0.30f : 0.20f);
+
+                if (_activeBossTransform != null && Vector3.Distance(strikeCenter, _activeBossTransform.position + Vector3.up * 2.2f) <= (comboStep == 3 ? 8.2f : 7.2f))
                 {
-                    DamageBoss(135f, _activeBossTransform.position + Vector3.up * 2.6f, null, isCrit: true);
+                    DamageBoss(strikeDmg, _activeBossTransform.position + Vector3.up * 2.6f, null, isCrit: true);
                 }
-                CheckBarrelBlastAt(strikeCenter, 3.8f);
+                CheckBarrelBlastAt(strikeCenter, comboStep == 3 ? 4.8f : 3.8f);
             }
         }
 
@@ -422,13 +323,16 @@ namespace TezosArena.RiftGate
             if (_bossAttackTimer > 0f) return;
 
             _bossAttackTimer = BossPhase == 1 ? 2.55f : (BossPhase == 2 ? 1.85f : 1.35f);
+            _bossAttackCount++;
+            bool isSpecialAttack = (BossPhase >= 2 && _bossAttackCount % 3 == 0) || (BossPhase == 1 && _bossAttackCount % 4 == 0);
+            _activeBoss.TriggerAttackAnim(isSpecialAttack);
 
             Vector3 muzzle = _activeBoss.AttackMuzzlePosition;
             Vector3 target = heroMotor.transform.position + Vector3.up * 1.0f;
             Vector3 baseDir = (target - muzzle).normalized;
 
-            int orbCount = BossPhase == 1 ? 3 : (BossPhase == 2 ? 5 : 7);
-            float spreadTotal = BossPhase == 1 ? 26f : (BossPhase == 2 ? 48f : 66f);
+            int orbCount = isSpecialAttack ? (BossPhase == 3 ? 9 : 7) : (BossPhase == 1 ? 3 : (BossPhase == 2 ? 5 : 7));
+            float spreadTotal = isSpecialAttack ? 84f : (BossPhase == 1 ? 26f : (BossPhase == 2 ? 48f : 66f));
             float speed = BossPhase == 1 ? 23f : (BossPhase == 2 ? 27f : 31f);
 
             for (int i = 0; i < orbCount; i++)
@@ -565,7 +469,7 @@ namespace TezosArena.RiftGate
         {
             if (IsVictory || _activeBoss == null) return;
             BossHp = Mathf.Max(0f, BossHp - dmg);
-            _activeBoss.TriggerHitFlash();
+            _activeBoss.TriggerHitReact(heavyHit: isCrit && dmg >= 180f);
 
             if (ownerBot != null)
             {
@@ -594,6 +498,12 @@ namespace TezosArena.RiftGate
             {
                 IsVictory = true;
                 _activeBoss.TriggerDefeat();
+                if (heroMotor != null) heroMotor.SetVictory(true);
+                if (coopBots != null)
+                {
+                    for (int i = 0; i < coopBots.Length; i++)
+                        if (coopBots[i] != null) coopBots[i].SetVictory(true);
+                }
                 SpawnBlast(_activeBossTransform.position + Vector3.up * 2.5f, 16f, 0.9f);
             }
         }

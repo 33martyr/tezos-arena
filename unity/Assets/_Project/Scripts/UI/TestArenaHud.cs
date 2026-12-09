@@ -345,9 +345,9 @@ namespace TezosArena.UI
         {
             float w = 320f;
             float h = 128f;
-            // Place cleanly on the right under Return Rift Gate so it NEVER overlaps the Top-Center Boss Banner!
-            float topY = (riftGate != null && riftGate.IsInInteractRange) ? 174f : 132f;
-            GUILayout.BeginArea(new Rect(Screen.width - w - 14f, topY, w, h), _panelStyle);
+            // Anchor cleanly to bottom-right above Fullscreen button so it NEVER touches the top-center Boss HP bar (HUD-004 fix)!
+            float y = Mathf.Max(140f, Screen.height - h - 56f);
+            GUILayout.BeginArea(new Rect(Screen.width - w - 14f, y, w, h), _panelStyle);
             GUILayout.Label("CO-OP SQUAD RAID — DAMAGE RACE", _titleStyle);
             GUILayout.Space(2f);
             GUILayout.Label($"YOU (Fox Mechanic):  {Mathf.RoundToInt(combat.PlayerDamageDealt)} DMG  (x{combat.ComboHits})", _okStyle);

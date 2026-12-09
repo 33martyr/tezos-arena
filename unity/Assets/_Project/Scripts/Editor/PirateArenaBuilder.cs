@@ -39,7 +39,9 @@ namespace TezosArena.Editor
         private const string SpiderTexDir = "Assets/_Project/Art/Models/Bosses/JumpingSpider/Textures";
         private const string ScrapbeardFbxPath = "Assets/_Project/Art/Models/Bosses/CaptainScrapbeard/Boss1A_CaptainScrapbeard.fbx";
         private const string MagmaHoundFbxPath = "Assets/_Project/Art/Models/Bosses/MagmaHound/Boss2A_MagmaHound.fbx";
+        private const string EmberHellhoundFbxPath = "Assets/_Project/Art/Models/Bosses/EmberHellhound/Boss2B_EmberHellhound.fbx";
         private const string IceElementalFbxPath = "Assets/_Project/Art/Models/Bosses/IceElemental/Boss3A_IceElemental.fbx";
+        private const string FrostPredatorFbxPath = "Assets/_Project/Art/Models/Bosses/FrostPredator/Boss3B_FrostPredator.fbx";
         private const string VoidGuardianFbxPath = "Assets/_Project/Art/Models/Bosses/VoidGuardian/Boss4A_VoidGuardian.fbx";
         private const string MonsterAlienFbxPath = "Assets/_Project/Art/Models/Bosses/MonsterAlien/Boss4B_MonsterAlien.fbx";
 
@@ -307,32 +309,40 @@ namespace TezosArena.Editor
             }
 
             // =========================================================================
-            // 8. ALL 6 REAL UPGRADED 3D WORLD BOSSES ON THE NORTH GRAND STAGE!
+            // 8. ALL 8 REAL RIGGED & ANIMATED 3D WORLD BOSSES ON THE NORTH GRAND STAGE!
             // =========================================================================
             Vector3 bossStagePos = new Vector3(0f, 0.35f, 22f);
             List<BossRosterSlot> roster = new List<BossRosterSlot>
             {
-                BuildReal3DBossSlot("pirate-scrapbeard", "Boss1A_CaptainScrapbeard", ScrapbeardFbxPath, BossAnimArchetype.HeavyPirateMech,
+                BuildReal3DBossSlot("pirate-scrapbeard", "Boss1A_CaptainScrapbeard", ScrapbeardFbxPath, "Scrapbeard", BossAnimArchetype.HeavyPirateMech,
                     bossStagePos, 1.35f, new Vector3(0f, 3.6f, 0f), 3.0f, heroGo.transform, matBossIron, matPrimaryGlow, matLaserAccent,
                     primaryEnergyRenderers, secondaryAccentRenderers, useCustomSpiderPbr: false),
 
-                BuildReal3DBossSlot("pirate-spider", "Boss1B_ArachnoCorsair_Spider", SpiderFbxPath, BossAnimArchetype.JumpingSpider,
+                BuildReal3DBossSlot("pirate-spider", "Boss1B_ArachnoCorsair_Spider", SpiderFbxPath, "JumpingSpider", BossAnimArchetype.JumpingSpider,
                     bossStagePos, 1.25f, new Vector3(0f, 2.4f, 1.2f), 2.8f, heroGo.transform, matBossIron, matPrimaryGlow, matLaserAccent,
                     primaryEnergyRenderers, secondaryAccentRenderers, useCustomSpiderPbr: true),
 
-                BuildReal3DBossSlot("infernal-hound", "Boss2A_InfernalMagmaHound", MagmaHoundFbxPath, BossAnimArchetype.VolcanicBeast,
+                BuildReal3DBossSlot("infernal-hound", "Boss2A_InfernalMagmaHound", MagmaHoundFbxPath, "MagmaHound", BossAnimArchetype.VolcanicBeast,
                     bossStagePos, 1.35f, new Vector3(0f, 2.8f, 1.4f), 2.9f, heroGo.transform, matBossIron, matPrimaryGlow, matLaserAccent,
                     primaryEnergyRenderers, secondaryAccentRenderers, useCustomSpiderPbr: false),
 
-                BuildReal3DBossSlot("frozen-elemental", "Boss3A_CryoLeviathan", IceElementalFbxPath, BossAnimArchetype.GlacialColossus,
+                BuildReal3DBossSlot("infernal-emberhound", "Boss2B_EmberHellhound", EmberHellhoundFbxPath, "EmberHellhound", BossAnimArchetype.EmberDemonHound,
+                    bossStagePos, 1.35f, new Vector3(0f, 3.1f, 1.4f), 3.0f, heroGo.transform, matBossIron, matPrimaryGlow, matLaserAccent,
+                    primaryEnergyRenderers, secondaryAccentRenderers, useCustomSpiderPbr: false),
+
+                BuildReal3DBossSlot("frozen-elemental", "Boss3A_CryoLeviathan", IceElementalFbxPath, "IceElemental", BossAnimArchetype.GlacialColossus,
                     bossStagePos, 1.35f, new Vector3(0f, 3.8f, 0f), 3.0f, heroGo.transform, matBossIron, matPrimaryGlow, matLaserAccent,
                     primaryEnergyRenderers, secondaryAccentRenderers, useCustomSpiderPbr: false),
 
-                BuildReal3DBossSlot("alien-guardian", "Boss4A_AstralVoidlord", VoidGuardianFbxPath, BossAnimArchetype.FloatingVoidMonolith,
+                BuildReal3DBossSlot("frozen-predator", "Boss3B_GlacierStalker", FrostPredatorFbxPath, "FrostPredator", BossAnimArchetype.FrostApexPredator,
+                    bossStagePos, 1.35f, new Vector3(0f, 2.6f, 1.8f), 3.1f, heroGo.transform, matBossIron, matPrimaryGlow, matLaserAccent,
+                    primaryEnergyRenderers, secondaryAccentRenderers, useCustomSpiderPbr: false),
+
+                BuildReal3DBossSlot("alien-guardian", "Boss4A_AstralVoidlord", VoidGuardianFbxPath, "VoidGuardian", BossAnimArchetype.FloatingVoidMonolith,
                     bossStagePos, 1.35f, new Vector3(0f, 4.4f, 0f), 3.2f, heroGo.transform, matBossIron, matPrimaryGlow, matLaserAccent,
                     primaryEnergyRenderers, secondaryAccentRenderers, useCustomSpiderPbr: false),
 
-                BuildReal3DBossSlot("alien-monster", "Boss4B_XenoStalker", MonsterAlienFbxPath, BossAnimArchetype.XenoStalker,
+                BuildReal3DBossSlot("alien-monster", "Boss4B_XenoStalker", MonsterAlienFbxPath, "MonsterAlien", BossAnimArchetype.XenoStalker,
                     bossStagePos, 1.35f, new Vector3(0f, 3.8f, 0f), 2.8f, heroGo.transform, matBossIron, matPrimaryGlow, matLaserAccent,
                     primaryEnergyRenderers, secondaryAccentRenderers, useCustomSpiderPbr: false),
             };
@@ -472,6 +482,7 @@ namespace TezosArena.Editor
             string bossId,
             string rootName,
             string fbxPath,
+            string animCtrlKey,
             BossAnimArchetype archetype,
             Vector3 worldPos,
             float uniformScale,
@@ -501,15 +512,25 @@ namespace TezosArena.Editor
             modelPivot.transform.localPosition = Vector3.zero;
             modelPivot.transform.localScale = Vector3.one * uniformScale;
 
+            RuntimeAnimatorController bossCtrl = AnimationRigFactory.EnsureBossAnimatorController(animCtrlKey, fbxPath);
             GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
             Renderer[] flashRends = null;
+            Animator bossAnimator = null;
             if (fbx != null)
             {
                 GameObject inst = (GameObject)PrefabUtility.InstantiatePrefab(fbx, modelPivot.transform);
                 inst.name = rootName + "_Mesh";
                 inst.transform.localPosition = Vector3.zero;
-                inst.transform.localRotation = Quaternion.identity;
+                // Skinned Armature FBXs exported from Blender (+Y forward, bake_space_transform=False) face -Z in Unity;
+                // rotating 180 deg around Y makes EVERY animated Boss cleanly face +Z toward the player!
+                inst.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
                 inst.transform.localScale = Vector3.one;
+
+                bossAnimator = inst.GetComponent<Animator>();
+                if (bossAnimator == null) bossAnimator = inst.AddComponent<Animator>();
+                bossAnimator.runtimeAnimatorController = bossCtrl;
+                bossAnimator.applyRootMotion = false;
+                bossAnimator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
 
                 if (useCustomSpiderPbr)
                 {
@@ -566,6 +587,7 @@ namespace TezosArena.Editor
 
             BossArenaPresence presence = bossRoot.AddComponent<BossArenaPresence>();
             presence.heroTarget = heroTransform;
+            presence.bossAnimator = bossAnimator;
             presence.archetype = archetype;
             presence.isJumpingSpiderMode = (archetype == BossAnimArchetype.JumpingSpider);
             presence.modelPivot = modelPivot.transform;

@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: TezosArena.Core::TezosArena.Core.RiftWorldDefinition
   worldId: frozen-wastes
   displayName: FROZEN WASTES
-  biomeTag: Cryogenic Glacial Frontier
-  description: Razor-sharp ice spires, howling snowstorms, shattered frozen crystals, and sub-zero ancient reactors.
+  biomeTag: "Cryogenic Glacial Frontier \u2014 Alternating Bosses (3A / 3B)"
+  description: Razor-sharp ice spires, howling snowstorms, shattered frozen crystals, and alternating sub-zero apex bosses.
   targetSceneName: PiratesCove
   defaultBossName: CRYO-LEVIATHAN
   defaultBossSubtitle: Sub-Zero Glacial Elemental
@@ -25,6 +25,11 @@ MonoBehaviour:
     bossId: frozen-elemental
     displayName: CRYO-LEVIATHAN
     subtitle: Sub-Zero Glacial Elemental
+    usesArachnidModel: 0
+  - variantCode: 3B
+    bossId: frozen-predator
+    displayName: GLACIER STALKER
+    subtitle: Four-Legged Apex Frost Predator
     usesArachnidModel: 0
   coreColor: {r: 0.06, g: 0.22, b: 0.42, a: 1}
   midColor: {r: 0.36, g: 0.78, b: 0.98, a: 1}

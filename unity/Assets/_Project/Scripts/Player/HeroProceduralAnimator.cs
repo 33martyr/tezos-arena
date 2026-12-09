@@ -11,21 +11,28 @@ namespace TezosArena.Player
         DoubleJump,
         Fall,
         Dodge,
-        MeleeSwing,
-        Aim
+        MeleeSlash1,
+        MeleeSlash2,
+        MeleeSlash3,
+        AimShoot,
+        NovaCast,
+        Victory
     }
 
     /// <summary>
-    /// Procedural animation state machine driving BOTH our upgraded Blender 3D Skinned Hero Rig
-    /// (preserving exact Blender rest bone orientations via character-space delta math!)
-    /// AND modular fallback/Co-Op rigs.
+    /// Full console-grade Hero Animation State Machine:
+    /// - Drives our real 25-bone Blender Skinned Rig via Unity Animator + AC_TezosHero.controller
+    ///   with crisp CrossFadeInFixedTime blending across all 13 authored clips (Idle, Walk, Run,
+    ///   JumpUp, Fall, DoubleJump Flip, DodgeRoll, 3-Hit Omni-Wrench Combo, AimShoot, NovaCast, Victory!)
+    /// - Adds subtle landing squash/stretch, sprint turn banking lean, and thruster scale polish on visualRoot
+    /// - Preserves safe character-space procedural bone fallback if a model has no AnimatorController attached.
     /// </summary>
     public sealed class HeroProceduralAnimator : MonoBehaviour
     {
         public HeroCharacterMotor motor;
         public Animator optionalUnityAnimator;
 
-        [Header("Articulated Hero Rig Transforms")]
+        [Header("Hero Visual & Fallback Rig Transforms")]
         public Transform visualRoot;
         public Transform torsoPivot;
         public Transform headPivot;
@@ -41,24 +48,44 @@ namespace TezosArena.Player
 
         public HeroAnimState CurrentState { get; private set; } = HeroAnimState.Idle;
 
+        private static readonly int HashIdle       = Animator.StringToHash("Hero_Idle");
+        private static readonly int HashWalk       = Animator.StringToHash("Hero_Walk");
+        private static readonly int HashRun        = Animator.StringToHash("Hero_Run");
+        private static readonly int HashJumpUp     = Animator.StringToHash("Hero_JumpUp");
+        private static readonly int HashFall       = Animator.StringToHash("Hero_Fall");
+        private static readonly int HashDoubleJump = Animator.StringToHash("Hero_DoubleJump");
+        private static readonly int HashDodgeRoll  = Animator.StringToHash("Hero_DodgeRoll");
+        private static readonly int HashMelee1     = Animator.StringToHash("Hero_MeleeSlash1");
+        private static readonly int HashMelee2     = Animator.StringToHash("Hero_MeleeSlash2");
+        private static readonly int HashMelee3     = Animator.StringToHash("Hero_MeleeSlash3");
+        private static readonly int HashAimShoot   = Animator.StringToHash("Hero_AimShoot");
+        private static readonly int HashNovaCast   = Animator.StringToHash("Hero_NovaCast");
+        private static readonly int HashVictory    = Animator.StringToHash("Hero_Victory");
+
+        private int _activeClipHash;
+        private int _lastMeleeSeq = -1;
+        private bool _doingDoubleJumpFlip;
+        private float _doubleJumpTimer;
+
         private float _stridePhase;
         private float _idleTime;
-        private float _doubleJumpFlipAngle;
-        private bool _doingDoubleJumpFlip;
         private Vector3 _baseVisualScale = Vector3.one;
         private Vector3 _baseThrusterScale = Vector3.one;
         private Vector3 _lastForward = Vector3.forward;
         private float _smoothedTurnLean;
 
-        // Cached exact rest poses so Blender Armature bones NEVER twist or lose their authored stance!
         private Quaternion _restTorso = Quaternion.identity;
         private Quaternion _restHead = Quaternion.identity;
         private Quaternion _restLeftArm = Quaternion.identity;
         private Quaternion _restRightArm = Quaternion.identity;
         private Quaternion _restLeftLeg = Quaternion.identity;
         private Quaternion _restRightLeg = Quaternion.identity;
-        private Quaternion _restWrench = Quaternion.identity;
         private Quaternion[] _restTail;
+
+        private bool HasSkeletalAnimator =>
+            optionalUnityAnimator != null &&
+            optionalUnityAnimator.isActiveAndEnabled &&
+            optionalUnityAnimator.runtimeAnimatorController != null;
 
         private void Awake()
         {
@@ -66,42 +93,23 @@ namespace TezosArena.Player
             if (backpackThrusterGlow != null) _baseThrusterScale = backpackThrusterGlow.localScale;
             _lastForward = transform.forward;
 
+            if (optionalUnityAnimator == null && visualRoot != null)
+            {
+                optionalUnityAnimator = visualRoot.GetComponentInChildren<Animator>(true);
+            }
+
             if (torsoPivot != null) _restTorso = torsoPivot.localRotation;
             if (headPivot != null) _restHead = headPivot.localRotation;
             if (leftArmPivot != null) _restLeftArm = leftArmPivot.localRotation;
             if (rightArmPivot != null) _restRightArm = rightArmPivot.localRotation;
             if (leftLegPivot != null) _restLeftLeg = leftLegPivot.localRotation;
             if (rightLegPivot != null) _restRightLeg = rightLegPivot.localRotation;
-            if (wrenchPivot != null) _restWrench = wrenchPivot.localRotation;
             if (tailSegments != null && tailSegments.Length > 0)
             {
                 _restTail = new Quaternion[tailSegments.Length];
                 for (int i = 0; i < tailSegments.Length; i++)
-                {
                     _restTail[i] = tailSegments[i] != null ? tailSegments[i].localRotation : Quaternion.identity;
-                }
             }
-        }
-
-        /// <summary>
-        /// Applies a character-space Euler delta (pitch around Hero Right, yaw around Hero Up, roll around Hero Forward)
-        /// cleanly on top of a bone's authored rest localRotation regardless of Blender bone axis roll!
-        /// </summary>
-        private void ApplyCharSpaceDelta(Transform bone, Quaternion restLocal, float pitchDeg, float yawDeg, float rollDeg)
-        {
-            if (bone == null || visualRoot == null) return;
-            Quaternion charDelta = Quaternion.Euler(pitchDeg, yawDeg, rollDeg);
-            Transform parent = bone.parent;
-            if (parent == null || parent == visualRoot)
-            {
-                bone.localRotation = charDelta * restLocal;
-                return;
-            }
-
-            // Convert character-space delta cleanly into bone.parent's local space
-            Quaternion parentInChar = Quaternion.Inverse(visualRoot.rotation) * parent.rotation;
-            Quaternion deltaInParent = Quaternion.Inverse(parentInChar) * charDelta * parentInChar;
-            bone.localRotation = deltaInParent * restLocal;
         }
 
         private void LateUpdate()
@@ -114,177 +122,179 @@ namespace TezosArena.Player
             if (motor.JustDoubleJumped)
             {
                 _doingDoubleJumpFlip = true;
-                _doubleJumpFlipAngle = 0f;
+                _doubleJumpTimer = 0.56f;
             }
-            if (motor.IsGrounded)
+            if (_doingDoubleJumpFlip)
             {
-                _doingDoubleJumpFlip = false;
-                _doubleJumpFlipAngle = 0f;
+                _doubleJumpTimer -= dt;
+                if (_doubleJumpTimer <= 0f || motor.IsGrounded)
+                {
+                    _doingDoubleJumpFlip = false;
+                }
             }
 
             CurrentState = EvaluateState();
-            SyncOptionalUnityAnimator();
 
             float speed01 = motor.NormalizedSpeed;
-            if (motor.IsGrounded && speed01 > 0.05f && !motor.IsDodging)
-            {
-                _stridePhase += dt * Mathf.Lerp(7.8f, 15.2f, speed01);
-            }
-            else
-            {
-                _stridePhase = Mathf.MoveTowards(_stridePhase, Mathf.Round(_stridePhase / Mathf.PI) * Mathf.PI, dt * 8f);
-            }
-
             float signedTurn = Vector3.SignedAngle(_lastForward, transform.forward, Vector3.up);
             _lastForward = transform.forward;
-            float targetLean = Mathf.Clamp(-signedTurn * 1.4f, -16f, 16f) * speed01;
+            float targetLean = Mathf.Clamp(-signedTurn * 1.15f, -14f, 14f) * speed01;
             _smoothedTurnLean = Mathf.Lerp(_smoothedTurnLean, targetLean, 10f * dt);
 
+            // Subtle console-platformer squash & stretch on landing / jump launch
             Vector3 targetScale = _baseVisualScale;
             if (motor.LandPulseNormalized > 0f)
             {
                 float s = Mathf.Sin(motor.LandPulseNormalized * Mathf.PI);
-                targetScale = new Vector3(_baseVisualScale.x * (1f + 0.14f * s), _baseVisualScale.y * (1f - 0.16f * s), _baseVisualScale.z * (1f + 0.14f * s));
+                targetScale = new Vector3(_baseVisualScale.x * (1f + 0.13f * s), _baseVisualScale.y * (1f - 0.14f * s), _baseVisualScale.z * (1f + 0.13f * s));
             }
-            else if (!motor.IsGrounded && motor.VerticalVelocity > 1.5f)
+            else if (!motor.IsGrounded && motor.VerticalVelocity > 2.2f && !_doingDoubleJumpFlip)
             {
-                targetScale = new Vector3(_baseVisualScale.x * 0.93f, _baseVisualScale.y * 1.09f, _baseVisualScale.z * 0.93f);
-            }
-            else if (motor.IsDodging)
-            {
-                targetScale = new Vector3(_baseVisualScale.x * 0.95f, _baseVisualScale.y * 0.89f, _baseVisualScale.z * 1.10f);
+                targetScale = new Vector3(_baseVisualScale.x * 0.94f, _baseVisualScale.y * 1.07f, _baseVisualScale.z * 0.94f);
             }
             visualRoot.localScale = Vector3.Lerp(visualRoot.localScale, targetScale, 18f * dt);
 
-            float rootPitch = 0f;
-            float bobY = 0f;
-            if (motor.IsDodging)
+            if (HasSkeletalAnimator)
             {
-                rootPitch = motor.DodgeNormalized * 360f;
-                bobY = Mathf.Sin(motor.DodgeNormalized * Mathf.PI) * 0.22f;
+                DriveRealSkeletalAnimator(speed01);
+                // Keep visualRoot grounded & cleanly banked while the 25-bone Animator handles flips, rolls & strides!
+                visualRoot.localPosition = Vector3.zero;
+                visualRoot.localRotation = Quaternion.Euler(0f, 0f, _smoothedTurnLean);
             }
-            else if (_doingDoubleJumpFlip)
+            else
             {
-                _doubleJumpFlipAngle += dt * 760f;
-                if (_doubleJumpFlipAngle >= 360f)
-                {
-                    _doingDoubleJumpFlip = false;
-                    _doubleJumpFlipAngle = 0f;
-                }
-                rootPitch = _doubleJumpFlipAngle;
-            }
-            else if (motor.IsGrounded && speed01 > 0.05f)
-            {
-                bobY = Mathf.Abs(Mathf.Sin(_stridePhase)) * 0.10f * speed01;
-            }
-            else if (motor.IsGrounded)
-            {
-                bobY = Mathf.Sin(_idleTime * 2.6f) * 0.022f;
-            }
-
-            visualRoot.localPosition = new Vector3(0f, bobY, 0f);
-            visualRoot.localRotation = Quaternion.Euler(rootPitch, 0f, _smoothedTurnLean);
-
-            // Torso lean forward while sprinting & twist dynamically on Wrench swing
-            if (torsoPivot != null)
-            {
-                float forwardLean = motor.IsGrounded ? (speed01 * 12f) : Mathf.Clamp(-motor.VerticalVelocity * 1.1f, -12f, 15f);
-                float swingYaw = motor.IsSwingingWrench ? Mathf.Sin(motor.WrenchSwingNormalized * Mathf.PI) * 38f : 0f;
-                ApplyCharSpaceDelta(torsoPivot, _restTorso, forwardLean + (motor.IsSwingingWrench ? 8f : 0f), swingYaw, 0f);
-            }
-
-            // Head counter-stabilization & lively idle look
-            if (headPivot != null)
-            {
-                float idleHeadYaw = motor.IsGrounded && speed01 < 0.05f ? Mathf.Sin(_idleTime * 1.4f) * 6f : 0f;
-                float headPitch = !motor.IsGrounded ? Mathf.Clamp(-motor.VerticalVelocity * 1.4f, -14f, 16f) : 0f;
-                ApplyCharSpaceDelta(headPivot, _restHead, headPitch, idleHeadYaw, 0f);
-            }
-
-            // Optional separate ear pivots (used on legacy/procedural co-op bots)
-            float earLag = Mathf.Clamp(motor.VerticalVelocity * 2.2f, -24f, 24f) + speed01 * 16f;
-            float earTwitch = Mathf.Sin(_idleTime * 4.2f) * 3.5f;
-            if (leftEarPivot != null) leftEarPivot.localRotation = Quaternion.Euler(-earLag, 0f, 26f + earTwitch);
-            if (rightEarPivot != null) rightEarPivot.localRotation = Quaternion.Euler(-earLag, 0f, -26f - earTwitch);
-
-            // Legs & Arms stride using safe character-space delta math!
-            float legSwing = motor.IsGrounded ? Mathf.Sin(_stridePhase) * 38f * speed01 : 20f;
-            float armSwing = motor.IsGrounded ? Mathf.Sin(_stridePhase) * 30f * speed01 : -28f;
-
-            if (leftLegPivot != null) ApplyCharSpaceDelta(leftLegPivot, _restLeftLeg, motor.IsGrounded ? legSwing : -20f, 0f, 0f);
-            if (rightLegPivot != null) ApplyCharSpaceDelta(rightLegPivot, _restRightLeg, motor.IsGrounded ? -legSwing : 16f, 0f, 0f);
-            if (leftArmPivot != null)
-            {
-                float lPitch = motor.IsAiming ? -46f : -armSwing;
-                ApplyCharSpaceDelta(leftArmPivot, _restLeftArm, lPitch, 0f, 0f);
-            }
-            if (rightArmPivot != null)
-            {
-                if (motor.IsSwingingWrench)
-                {
-                    float swing = Mathf.Lerp(-110f, 65f, motor.WrenchSwingNormalized);
-                    ApplyCharSpaceDelta(rightArmPivot, _restRightArm, swing, -22f, -14f);
-                }
-                else if (motor.IsAiming || motor.IsShootingPulse)
-                {
-                    float recoil = motor.IsShootingPulse ? -12f : 0f;
-                    ApplyCharSpaceDelta(rightArmPivot, _restRightArm, -68f + recoil, 0f, 0f);
-                }
-                else
-                {
-                    ApplyCharSpaceDelta(rightArmPivot, _restRightArm, armSwing, 0f, 0f);
-                }
-            }
-
-            if (wrenchPivot != null)
-            {
-                float wrenchRoll = motor.IsSwingingWrench ? Mathf.Sin(motor.WrenchSwingNormalized * Mathf.PI) * 38f : 0f;
-                ApplyCharSpaceDelta(wrenchPivot, _restWrench, 0f, 0f, wrenchRoll);
-            }
-
-            // Striped mechanical tail lively wagging
-            if (tailSegments != null && _restTail != null)
-            {
-                for (int i = 0; i < tailSegments.Length && i < _restTail.Length; i++)
-                {
-                    Transform seg = tailSegments[i];
-                    if (seg == null) continue;
-                    float wave = Mathf.Sin(_idleTime * (3.4f + speed01 * 5.8f) - i * 0.7f) * (9f + speed01 * 10f);
-                    float lift = !motor.IsGrounded ? Mathf.Clamp(-motor.VerticalVelocity * 1.2f, -10f, 16f) : 4f;
-                    ApplyCharSpaceDelta(seg, _restTail[i], lift, wave, 0f);
-                }
+                DriveFallbackProceduralRig(dt, speed01);
             }
 
             if (backpackThrusterGlow != null)
             {
-                bool boosted = _doingDoubleJumpFlip || motor.IsDodging || motor.IsInvulnerable;
+                bool boosted = _doingDoubleJumpFlip || motor.IsDodging || motor.IsInvulnerable || motor.IsCastingNova;
                 float mult = boosted ? 1.85f : (0.88f + 0.12f * Mathf.Sin(_idleTime * 6f));
                 backpackThrusterGlow.localScale = Vector3.Lerp(backpackThrusterGlow.localScale, _baseThrusterScale * mult, 18f * dt);
             }
         }
 
+        private void DriveRealSkeletalAnimator(float speed01)
+        {
+            int targetHash = HashIdle;
+            float fade = 0.12f;
+            float animSpeed = 1.0f;
+            bool forceRestart = false;
+
+            switch (CurrentState)
+            {
+                case HeroAnimState.Victory:
+                    targetHash = HashVictory; fade = 0.18f; animSpeed = 1.0f;
+                    break;
+                case HeroAnimState.Dodge:
+                    targetHash = HashDodgeRoll; fade = 0.05f; animSpeed = 1.45f;
+                    break;
+                case HeroAnimState.NovaCast:
+                    targetHash = HashNovaCast; fade = 0.06f; animSpeed = 1.25f;
+                    break;
+                case HeroAnimState.MeleeSlash1:
+                    targetHash = HashMelee1; fade = 0.05f; animSpeed = 1.25f;
+                    forceRestart = motor.MeleeSwingSequence != _lastMeleeSeq;
+                    break;
+                case HeroAnimState.MeleeSlash2:
+                    targetHash = HashMelee2; fade = 0.05f; animSpeed = 1.28f;
+                    forceRestart = motor.MeleeSwingSequence != _lastMeleeSeq;
+                    break;
+                case HeroAnimState.MeleeSlash3:
+                    targetHash = HashMelee3; fade = 0.05f; animSpeed = 1.20f;
+                    forceRestart = motor.MeleeSwingSequence != _lastMeleeSeq;
+                    break;
+                case HeroAnimState.DoubleJump:
+                    targetHash = HashDoubleJump; fade = 0.05f; animSpeed = 1.15f;
+                    break;
+                case HeroAnimState.Jump:
+                    targetHash = HashJumpUp; fade = 0.07f; animSpeed = 1.10f;
+                    break;
+                case HeroAnimState.Fall:
+                    targetHash = HashFall; fade = 0.14f; animSpeed = 1.0f;
+                    break;
+                case HeroAnimState.AimShoot:
+                    targetHash = HashAimShoot; fade = 0.08f; animSpeed = motor.IsShootingPulse ? 1.55f : 0.75f;
+                    break;
+                case HeroAnimState.Run:
+                    targetHash = HashRun; fade = 0.10f; animSpeed = Mathf.Lerp(0.85f, 1.32f, speed01);
+                    break;
+                case HeroAnimState.Walk:
+                    targetHash = HashWalk; fade = 0.12f; animSpeed = Mathf.Lerp(0.75f, 1.25f, speed01 / 0.55f);
+                    break;
+                default:
+                    targetHash = HashIdle; fade = 0.16f; animSpeed = 1.0f;
+                    break;
+            }
+
+            _lastMeleeSeq = motor.MeleeSwingSequence;
+            optionalUnityAnimator.speed = animSpeed;
+
+            if (forceRestart)
+            {
+                _activeClipHash = targetHash;
+                optionalUnityAnimator.CrossFadeInFixedTime(targetHash, fade, 0, 0f);
+            }
+            else if (targetHash != _activeClipHash)
+            {
+                _activeClipHash = targetHash;
+                optionalUnityAnimator.CrossFadeInFixedTime(targetHash, fade, 0);
+            }
+        }
+
         private HeroAnimState EvaluateState()
         {
+            if (motor.IsVictory && motor.IsGrounded && motor.NormalizedSpeed < 0.12f) return HeroAnimState.Victory;
             if (motor.IsDodging) return HeroAnimState.Dodge;
-            if (motor.IsSwingingWrench) return HeroAnimState.MeleeSwing;
+            if (motor.IsCastingNova) return HeroAnimState.NovaCast;
+            if (motor.IsSwingingWrench)
+            {
+                if (motor.MeleeComboIndex == 2) return HeroAnimState.MeleeSlash2;
+                if (motor.MeleeComboIndex == 3) return HeroAnimState.MeleeSlash3;
+                return HeroAnimState.MeleeSlash1;
+            }
             if (!motor.IsGrounded)
             {
                 if (_doingDoubleJumpFlip) return HeroAnimState.DoubleJump;
                 return motor.VerticalVelocity > 0.2f ? HeroAnimState.Jump : HeroAnimState.Fall;
             }
-            if (motor.IsAiming) return HeroAnimState.Aim;
-            if (motor.NormalizedSpeed > 0.55f) return HeroAnimState.Run;
-            if (motor.NormalizedSpeed > 0.08f) return HeroAnimState.Walk;
+            if (motor.IsAiming || motor.IsShootingPulse) return HeroAnimState.AimShoot;
+            if (motor.NormalizedSpeed > 0.45f) return HeroAnimState.Run;
+            if (motor.NormalizedSpeed > 0.06f) return HeroAnimState.Walk;
             return HeroAnimState.Idle;
         }
 
-        private void SyncOptionalUnityAnimator()
+        private void ApplyCharSpaceDelta(Transform bone, Quaternion restLocal, float pitchDeg, float yawDeg, float rollDeg)
         {
-            if (optionalUnityAnimator == null || !optionalUnityAnimator.isActiveAndEnabled) return;
-            optionalUnityAnimator.SetFloat("Speed", motor.NormalizedSpeed);
-            optionalUnityAnimator.SetBool("Grounded", motor.IsGrounded);
-            optionalUnityAnimator.SetBool("Dodging", motor.IsDodging);
-            optionalUnityAnimator.SetBool("Aiming", motor.IsAiming);
+            if (bone == null || visualRoot == null) return;
+            Quaternion charDelta = Quaternion.Euler(pitchDeg, yawDeg, rollDeg);
+            Transform parent = bone.parent;
+            if (parent == null || parent == visualRoot)
+            {
+                bone.localRotation = charDelta * restLocal;
+                return;
+            }
+            Quaternion parentInChar = Quaternion.Inverse(visualRoot.rotation) * parent.rotation;
+            Quaternion deltaInParent = Quaternion.Inverse(parentInChar) * charDelta * parentInChar;
+            bone.localRotation = deltaInParent * restLocal;
+        }
+
+        private void DriveFallbackProceduralRig(float dt, float speed01)
+        {
+            if (motor.IsGrounded && speed01 > 0.05f && !motor.IsDodging)
+                _stridePhase += dt * Mathf.Lerp(7.8f, 15.2f, speed01);
+            float bobY = motor.IsGrounded && speed01 > 0.05f ? Mathf.Abs(Mathf.Sin(_stridePhase)) * 0.10f * speed01 : Mathf.Sin(_idleTime * 2.6f) * 0.02f;
+            float rootPitch = motor.IsDodging ? motor.DodgeNormalized * 360f : 0f;
+            visualRoot.localPosition = new Vector3(0f, bobY, 0f);
+            visualRoot.localRotation = Quaternion.Euler(rootPitch, 0f, _smoothedTurnLean);
+
+            float legSwing = motor.IsGrounded ? Mathf.Sin(_stridePhase) * 38f * speed01 : 20f;
+            if (leftLegPivot != null) ApplyCharSpaceDelta(leftLegPivot, _restLeftLeg, legSwing, 0f, 0f);
+            if (rightLegPivot != null) ApplyCharSpaceDelta(rightLegPivot, _restRightLeg, -legSwing, 0f, 0f);
+            if (leftArmPivot != null) ApplyCharSpaceDelta(leftArmPivot, _restLeftArm, -legSwing * 0.8f, 0f, 0f);
+            if (rightArmPivot != null) ApplyCharSpaceDelta(rightArmPivot, _restRightArm, legSwing * 0.8f, 0f, 0f);
+            if (torsoPivot != null) ApplyCharSpaceDelta(torsoPivot, _restTorso, speed01 * 12f, 0f, 0f);
+            if (headPivot != null) ApplyCharSpaceDelta(headPivot, _restHead, 0f, Mathf.Sin(_idleTime * 1.4f) * 6f, 0f);
         }
     }
 }

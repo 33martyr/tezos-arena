@@ -360,6 +360,30 @@ namespace TezosArena.Editor
             spinner.ringTransform = ringRoot.transform;
             spinner.coreTransform = bossCore.transform;
 
+            // Shootable Red Explosive Hazard Barrels in the Sanctuary Hub Training Yard so the gun has instant live targets!
+            Material matBarrelRed = MakeUrpMat("Mat_HubExplosiveBarrelRed", new Color(0.86f, 0.14f, 0.10f), 0.52f, 0.22f, new Color(0.35f, 0.04f, 0.02f));
+            Vector3[] hubBarrelPositions =
+            {
+                new Vector3(-7.5f, 0f, -2.5f),
+                new Vector3(-8.8f, 0f, -1.6f),
+                new Vector3( 7.5f, 0f, -2.5f),
+                new Vector3( 8.8f, 0f, -1.6f),
+                new Vector3(-6.2f, 0f, 12.2f),
+                new Vector3( 6.2f, 0f, 12.2f)
+            };
+            ExplosiveBarrelTarget[] hubBarrels = new ExplosiveBarrelTarget[hubBarrelPositions.Length];
+            for (int b = 0; b < hubBarrelPositions.Length; b++)
+            {
+                GameObject bRoot = new GameObject($"HubExplosiveBarrel_{b}");
+                bRoot.transform.SetParent(env.transform, false);
+                bRoot.transform.position = hubBarrelPositions[b];
+                AddPart(bRoot.transform, "BarrelBody", PrimitiveType.Cylinder, new Vector3(0f, 0.82f, 0f), new Vector3(1.1f, 0.82f, 1.1f), matBarrelRed, null, false);
+                AddPart(bRoot.transform, "BarrelHazardBand", PrimitiveType.Cylinder, new Vector3(0f, 0.82f, 0f), new Vector3(1.14f, 0.16f, 1.14f), matHazardAmber, null, true);
+                ExplosiveBarrelTarget bt = bRoot.AddComponent<ExplosiveBarrelTarget>();
+                bt.respawnTime = 6.5f;
+                hubBarrels[b] = bt;
+            }
+
             // =========================================================================
             // 3. REAL UPGRADED BLENDER 3D ORIGINAL HERO (SKINNED ALIEN-FOX MECHANIC)
             // =========================================================================
@@ -389,9 +413,14 @@ namespace TezosArena.Editor
             camRig.targetCamera = cam;
             camRig.collisionMask = ~(1 << IgnoreRaycastLayer); // Ignore hero's collider
 
+            Material matHubPlayerBolt = MakeUrpMat("Mat_HubPlayerPlasmaBolt", new Color(0.18f, 0.96f, 1.0f), 0.90f, 0f, new Color(0.35f, 2.50f, 3.00f));
+            Material matHubNovaRocket = MakeUrpMat("Mat_HubNovaRocket", new Color(0.85f, 0.30f, 1.0f), 0.90f, 0f, new Color(2.20f, 0.55f, 2.90f));
+            Material matHubBlastVfx   = MakeUrpMat("Mat_HubPlasmaBlast", new Color(1.0f, 0.68f, 0.16f), 0.88f, 0f, new Color(2.60f, 1.35f, 0.25f));
+
             GameObject systemsGo = new GameObject("GameSystems");
             PerformanceMonitor perf = systemsGo.AddComponent<PerformanceMonitor>();
             TezosInputMonitor input = systemsGo.AddComponent<TezosInputMonitor>();
+            SiegeCombatController hubCombat = systemsGo.AddComponent<SiegeCombatController>();
             TestArenaHud hud = systemsGo.AddComponent<TestArenaHud>();
 
             motor.inputMonitor = input;
@@ -399,12 +428,24 @@ namespace TezosArena.Editor
             riftController.inputMonitor = input;
             riftController.heroMotor = motor;
 
+            hubCombat.isHubSandboxMode = true;
+            hubCombat.inputMonitor = input;
+            hubCombat.heroMotor = motor;
+            hubCombat.heroAnimator = heroAnim;
+            hubCombat.mainCamera = cam;
+            hubCombat.hubPracticeTarget = lockTarget;
+            hubCombat.playerBoltMat = matHubPlayerBolt;
+            hubCombat.novaRocketMat = matHubNovaRocket;
+            hubCombat.blastVfxMat = matHubBlastVfx;
+            hubCombat.barrels = hubBarrels;
+
             hud.perfMonitor = perf;
             hud.inputMonitor = input;
             hud.heroMotor = motor;
             hud.heroAnimator = heroAnim;
             hud.cameraRig = camRig;
             hud.riftGate = riftController;
+            hud.combat = hubCombat;
 
             AssetDatabase.SaveAssets();
             Directory.CreateDirectory(Path.GetDirectoryName(TestArenaScenePath) ?? "Assets/_Project/Scenes");

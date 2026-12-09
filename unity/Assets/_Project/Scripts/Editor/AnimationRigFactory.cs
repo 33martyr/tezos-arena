@@ -54,11 +54,13 @@ namespace TezosArena.Editor
                 return cached;
             }
             ConfigureAnimatedFbxImporter(heroFbxPath, HeroLoopClips);
-            return BuildOrUpdateController(
+            RuntimeAnimatorController ctrl = BuildOrUpdateController(
                 ctrlPath,
                 heroFbxPath,
                 HeroClipNames,
-                defaultStateName: "Hero_Idle");
+                defaultStateName: "Hero_Idle",
+                buildUpperBodyGunLayer: true);
+            return ctrl;
         }
 
         public static RuntimeAnimatorController EnsureBossAnimatorController(string bossKey, string bossFbxPath)
@@ -73,7 +75,8 @@ namespace TezosArena.Editor
                 ctrlPath,
                 bossFbxPath,
                 BossClipNames,
-                defaultStateName: "Boss_Idle");
+                defaultStateName: "Boss_Idle",
+                buildUpperBodyGunLayer: false);
         }
 
         private static void ConfigureAnimatedFbxImporter(string fbxPath, HashSet<string> loopClipNames)
@@ -136,11 +139,42 @@ namespace TezosArena.Editor
             }
         }
 
+        private static AvatarMask EnsureHeroUpperBodyMask(string heroFbxPath)
+        {
+            Directory.CreateDirectory(AnimCtrlDir);
+            string maskPath = $"{AnimCtrlDir}/Mask_HeroUpperBody.mask";
+            AvatarMask mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(maskPath);
+            if (mask == null)
+            {
+                mask = new AvatarMask();
+                AssetDatabase.CreateAsset(mask, maskPath);
+            }
+
+            GameObject fbxRoot = AssetDatabase.LoadAssetAtPath<GameObject>(heroFbxPath);
+            if (fbxRoot != null)
+            {
+                mask.transformCount = 0;
+                mask.AddTransformPath(fbxRoot.transform, true);
+                for (int i = 0; i < mask.transformCount; i++)
+                {
+                    string p = mask.GetTransformPath(i) ?? string.Empty;
+                    // Activate ONLY Spine & descendants (Chest, Neck, Head, Ears, Shoulders, Arms, Hands + Gun)
+                    // so Layer 0 keeps driving Hips, Legs, Feet & Tail smoothly while running and shooting!
+                    bool isUpper = p.IndexOf("/Spine", StringComparison.OrdinalIgnoreCase) >= 0;
+                    mask.SetTransformActive(i, isUpper);
+                }
+            }
+
+            EditorUtility.SetDirty(mask);
+            return mask;
+        }
+
         private static RuntimeAnimatorController BuildOrUpdateController(
             string controllerPath,
             string fbxPath,
             string[] expectedStateNames,
-            string defaultStateName)
+            string defaultStateName,
+            bool buildUpperBodyGunLayer)
         {
             if (SessionCache.TryGetValue(controllerPath, out RuntimeAnimatorController cached) && cached != null)
             {
@@ -201,6 +235,40 @@ namespace TezosArena.Editor
             if (defaultState != null)
             {
                 sm.defaultState = defaultState;
+            }
+
+            if (buildUpperBodyGunLayer)
+            {
+                AvatarMask upperMask = EnsureHeroUpperBodyMask(fbxPath);
+                while (ctrl.layers.Length > 1)
+                {
+                    ctrl.RemoveLayer(ctrl.layers.Length - 1);
+                }
+                ctrl.AddLayer("UpperBodyAim");
+                AnimatorControllerLayer[] layers = ctrl.layers;
+                AnimatorControllerLayer upperLayer = layers[1];
+                upperLayer.avatarMask = upperMask;
+                upperLayer.blendingMode = AnimatorLayerBlendingMode.Override;
+                upperLayer.defaultWeight = 0f;
+
+                AnimatorStateMachine usm = upperLayer.stateMachine;
+                AnimatorState idleUpper = usm.AddState("Upper_None", new Vector3(240f, 0f, 0f));
+                usm.defaultState = idleUpper;
+
+                if (clipMap.TryGetValue("Hero_AimShoot", out AnimationClip aimClip))
+                {
+                    AnimatorState stAim = usm.AddState("Hero_AimShoot", new Vector3(240f, 70f, 0f));
+                    stAim.motion = aimClip;
+                    stAim.writeDefaultValues = true;
+                }
+                if (clipMap.TryGetValue("Hero_NovaCast", out AnimationClip novaClip))
+                {
+                    AnimatorState stNova = usm.AddState("Hero_NovaCast", new Vector3(240f, 140f, 0f));
+                    stNova.motion = novaClip;
+                    stNova.writeDefaultValues = true;
+                }
+                layers[1] = upperLayer;
+                ctrl.layers = layers;
             }
 
             EditorUtility.SetDirty(ctrl);

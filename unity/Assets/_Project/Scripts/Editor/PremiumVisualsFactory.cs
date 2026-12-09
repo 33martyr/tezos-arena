@@ -551,11 +551,35 @@ namespace TezosArena.Editor
                 Transform handRBone = FindDeepChild(modelInst.transform, "Hand_R");
                 if (handRBone != null)
                 {
-                    GameObject wrenchTrailGo = new GameObject("WrenchPlasmaTrail");
+                    GameObject muzzleGo = new GameObject("GunMuzzlePoint");
+                    muzzleGo.layer = IgnoreRaycastLayer;
+                    muzzleGo.transform.position = handRBone.position + heroGo.transform.forward * 0.62f + Vector3.up * 0.08f;
+                    muzzleGo.transform.rotation = heroGo.transform.rotation;
+                    muzzleGo.transform.SetParent(handRBone, true);
+                    heroAnim.gunMuzzlePoint = muzzleGo.transform;
+                    heroAnim.wrenchPivot = muzzleGo.transform;
+
+                    Material muzzleFlashMat = TestArenaBuilder.MakeUrpMat(
+                        "Mat_HeroGunMuzzleFlash",
+                        new Color(0.25f, 0.98f, 1.00f),
+                        0.92f,
+                        0f,
+                        new Color(0.55f, 2.85f, 3.30f));
+
+                    GameObject flashRoot = new GameObject("GunMuzzleFlash");
+                    flashRoot.layer = IgnoreRaycastLayer;
+                    flashRoot.transform.SetParent(muzzleGo.transform, false);
+                    flashRoot.transform.localPosition = Vector3.zero;
+                    TestArenaBuilder.AddPart(flashRoot.transform, "FlashCrossA", PrimitiveType.Sphere, Vector3.zero, new Vector3(0.32f, 0.08f, 0.08f), muzzleFlashMat, null, true, IgnoreRaycastLayer);
+                    TestArenaBuilder.AddPart(flashRoot.transform, "FlashCrossB", PrimitiveType.Sphere, Vector3.zero, new Vector3(0.08f, 0.32f, 0.08f), muzzleFlashMat, null, true, IgnoreRaycastLayer);
+                    TestArenaBuilder.AddPart(flashRoot.transform, "FlashJet",    PrimitiveType.Sphere, new Vector3(0f, 0f, 0.14f), new Vector3(0.14f, 0.14f, 0.34f), muzzleFlashMat, null, true, IgnoreRaycastLayer);
+                    flashRoot.transform.localScale = Vector3.zero;
+                    heroAnim.gunMuzzleFlash = flashRoot.transform;
+
+                    GameObject wrenchTrailGo = new GameObject("GunMeleePlasmaTrail");
                     wrenchTrailGo.layer = IgnoreRaycastLayer;
-                    wrenchTrailGo.transform.position = handRBone.position + heroGo.transform.forward * 0.52f;
-                    wrenchTrailGo.transform.SetParent(handRBone, true);
-                    heroAnim.wrenchPivot = wrenchTrailGo.transform;
+                    wrenchTrailGo.transform.SetParent(muzzleGo.transform, false);
+                    wrenchTrailGo.transform.localPosition = Vector3.zero;
 
                     TrailRenderer wrenchTrail = wrenchTrailGo.AddComponent<TrailRenderer>();
                     wrenchTrail.time = 0.16f;

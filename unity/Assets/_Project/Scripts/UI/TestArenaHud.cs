@@ -417,20 +417,20 @@ namespace TezosArena.UI
             if (glyphs == InputGlyphSet.PlayStation)
             {
                 GUILayout.Label("L-Stick: Move  |  R-Stick: Camera  |  Cross: Jump / 2x Jump", _labelStyle);
-                GUILayout.Label("Circle: Dodge  |  Square: Wrench  |  Triangle: Boss Lock-On", _labelStyle);
-                GUILayout.Label("L2: Aim  |  R2: Plasma Blaster  |  R1: Rift Nova  |  Options: Pause", _smallMutedStyle);
+                GUILayout.Label("Circle: Dodge Roll  |  Square: Rifle Bash  |  Triangle: Lock-On", _labelStyle);
+                GUILayout.Label("L2: Aim  |  R2: Plasma Rifle  |  R1: Rift Nova  |  Options: Pause", _smallMutedStyle);
             }
             else if (glyphs == InputGlyphSet.Xbox)
             {
                 GUILayout.Label("L-Stick: Move  |  R-Stick: Camera  |  A: Jump / 2x Jump", _labelStyle);
-                GUILayout.Label("B: Dodge  |  X: Wrench  |  Y: Boss Lock-On", _labelStyle);
-                GUILayout.Label("LT: Aim  |  RT: Plasma Blaster  |  RB: Rift Nova  |  Menu: Pause", _smallMutedStyle);
+                GUILayout.Label("B: Dodge Roll  |  X: Rifle Bash  |  Y: Boss Lock-On", _labelStyle);
+                GUILayout.Label("LT: Aim  |  RT: Plasma Rifle  |  RB: Rift Nova  |  Menu: Pause", _smallMutedStyle);
             }
             else
             {
                 GUILayout.Label("WASD: Move  |  Mouse: Camera  |  Space: Jump / 2x Jump", _labelStyle);
-                GUILayout.Label("Shift: Dodge  |  F: Wrench Cleave  |  Tab / MMB: Boss Lock-On", _labelStyle);
-                GUILayout.Label("LMB: Plasma Blaster  |  RMB: OTS Aim  |  Q: Rift Nova  |  P: Settings", _smallMutedStyle);
+                GUILayout.Label("Shift: Dodge Roll  |  F: Rifle Bash  |  Tab / MMB: Boss Lock-On", _labelStyle);
+                GUILayout.Label("LMB: Plasma Rifle  |  RMB: OTS Aim  |  Q: Rift Nova  |  P: Settings", _smallMutedStyle);
             }
             GUILayout.EndArea();
         }
@@ -577,7 +577,7 @@ namespace TezosArena.UI
 
         private void DrawAimCrosshair()
         {
-            if (cameraRig == null || (!cameraRig.IsAiming && !isBossArenaScene)) return;
+            if (cameraRig == null || (inputMonitor != null && !inputMonitor.HasUserInteracted)) return;
             float cx = Screen.width * 0.5f;
             float cy = Screen.height * 0.5f;
             float gap = cameraRig.IsAiming ? 5f : 9f;

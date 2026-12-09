@@ -44,6 +44,8 @@ namespace TezosArena.Player
         public Transform rightLegPivot;
         public Transform backpackThrusterGlow;
         public Transform wrenchPivot;
+        public Transform gunMuzzlePoint;
+        public Transform gunMuzzleFlash;
         public Transform[] tailSegments;
         public TrailRenderer acrobaticTrail;
         public TrailRenderer wrenchArcTrail;
@@ -66,8 +68,12 @@ namespace TezosArena.Player
         private static readonly int HashAimShoot   = Animator.StringToHash("Hero_AimShoot");
         private static readonly int HashNovaCast   = Animator.StringToHash("Hero_NovaCast");
         private static readonly int HashVictory    = Animator.StringToHash("Hero_Victory");
+        private static readonly int HashUpperNone  = Animator.StringToHash("Upper_None");
 
         private int _activeClipHash;
+        private int _activeUpperHash;
+        private float _upperLayerWeight;
+        private float _muzzleFlashTimer;
         private int _lastMeleeSeq = -1;
         private int _lastDodgeSeq = -1;
         private bool _doingDoubleJumpFlip;
@@ -116,14 +122,66 @@ namespace TezosArena.Player
                 for (int i = 0; i < tailSegments.Length; i++)
                     _restTail[i] = tailSegments[i] != null ? tailSegments[i].localRotation : Quaternion.identity;
             }
+            if (gunMuzzleFlash != null) gunMuzzleFlash.localScale = Vector3.zero;
+        }
+
+        public void TriggerMuzzleFlash(float duration = 0.065f)
+        {
+            _muzzleFlashTimer = Mathf.Max(_muzzleFlashTimer, duration);
+            if (gunMuzzleFlash != null)
+            {
+                gunMuzzleFlash.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
+                gunMuzzleFlash.localScale = Vector3.one;
+            }
         }
 
         private void LateUpdate()
         {
             if (motor == null || visualRoot == null) return;
 
+            // When paused, immediately stop running/walking animations & trails so hero stands calmly at rest!
+            if (motor.IsPaused)
+            {
+                CurrentState = HeroAnimState.Idle;
+                _doingDoubleJumpFlip = false;
+                _smoothedTurnLean = 0f;
+                _muzzleFlashTimer = 0f;
+                if (gunMuzzleFlash != null) gunMuzzleFlash.localScale = Vector3.zero;
+                if (acrobaticTrail != null) acrobaticTrail.emitting = false;
+                if (wrenchArcTrail != null) wrenchArcTrail.emitting = false;
+                visualRoot.localScale = _baseVisualScale;
+                visualRoot.localPosition = Vector3.zero;
+                visualRoot.localRotation = Quaternion.identity;
+
+                if (HasSkeletalAnimator)
+                {
+                    optionalUnityAnimator.speed = 1.0f;
+                    if (optionalUnityAnimator.layerCount > 1)
+                    {
+                        _upperLayerWeight = 0f;
+                        optionalUnityAnimator.SetLayerWeight(1, 0f);
+                    }
+                    if (_activeClipHash != HashIdle)
+                    {
+                        _activeClipHash = HashIdle;
+                        optionalUnityAnimator.CrossFadeInFixedTime(HashIdle, 0.08f, 0);
+                    }
+                }
+                return;
+            }
+
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             _idleTime += dt;
+
+            if (_muzzleFlashTimer > 0f)
+            {
+                _muzzleFlashTimer = Mathf.Max(0f, _muzzleFlashTimer - dt);
+                if (gunMuzzleFlash != null)
+                {
+                    float s = _muzzleFlashTimer > 0f ? Mathf.Lerp(0.35f, 1.15f, _muzzleFlashTimer / 0.065f) : 0f;
+                    gunMuzzleFlash.localScale = Vector3.one * s;
+                }
+            }
 
             if (motor.JustDoubleJumped)
             {
@@ -162,7 +220,7 @@ namespace TezosArena.Player
 
             if (HasSkeletalAnimator)
             {
-                DriveRealSkeletalAnimator(speed01);
+                DriveRealSkeletalAnimator(dt, speed01);
                 // Keep visualRoot grounded & cleanly banked while the 25-bone Animator handles flips, rolls & strides!
                 visualRoot.localPosition = Vector3.zero;
                 visualRoot.localRotation = Quaternion.Euler(0f, 0f, _smoothedTurnLean);
@@ -190,7 +248,7 @@ namespace TezosArena.Player
             }
         }
 
-        private void DriveRealSkeletalAnimator(float speed01)
+        private void DriveRealSkeletalAnimator(float dt, float speed01)
         {
             int targetHash = HashIdle;
             float fade = 0.12f;
@@ -240,7 +298,7 @@ namespace TezosArena.Player
                     targetHash = HashFall; fade = 0.14f; animSpeed = 1.0f;
                     break;
                 case HeroAnimState.AimShoot:
-                    targetHash = HashAimShoot; fade = 0.08f; animSpeed = motor.IsShootingPulse ? 1.55f : 0.75f;
+                    targetHash = HashAimShoot; fade = 0.08f; animSpeed = motor.IsShootingPulse ? 1.45f : 0.75f;
                     break;
                 case HeroAnimState.Run:
                     targetHash = HashRun; fade = 0.10f; animSpeed = Mathf.Lerp(0.85f, 1.32f, speed01);
@@ -267,13 +325,30 @@ namespace TezosArena.Player
                 _activeClipHash = targetHash;
                 optionalUnityAnimator.CrossFadeInFixedTime(targetHash, fade, 0);
             }
+
+            // Drive Layer 1 (UpperBodyAim AvatarMask on Spine/Chest/Arms/Gun) so Hero can smoothly RUN & GUN,
+            // WALK & GUN, or JUMP & GUN without ever freezing or glitching his leg stride!
+            if (optionalUnityAnimator.layerCount > 1)
+            {
+                bool wantUpperGun = !motor.IsVictory && !motor.IsDodging && !_doingDoubleJumpFlip && !motor.IsSwingingWrench &&
+                                    (motor.IsAiming || motor.IsShootingPulse || motor.IsCastingNova);
+                float targetWeight = wantUpperGun ? 1.0f : 0.0f;
+                _upperLayerWeight = Mathf.MoveTowards(_upperLayerWeight, targetWeight, dt * 14f);
+                optionalUnityAnimator.SetLayerWeight(1, _upperLayerWeight);
+
+                int desiredUpper = !wantUpperGun ? HashUpperNone : (motor.IsCastingNova ? HashNovaCast : HashAimShoot);
+                if (desiredUpper != _activeUpperHash)
+                {
+                    _activeUpperHash = desiredUpper;
+                    optionalUnityAnimator.CrossFadeInFixedTime(desiredUpper, 0.06f, 1);
+                }
+            }
         }
 
         private HeroAnimState EvaluateState()
         {
             if (motor.IsVictory && motor.IsGrounded && motor.NormalizedSpeed < 0.12f) return HeroAnimState.Victory;
             if (motor.IsDodging) return HeroAnimState.Dodge;
-            if (motor.IsCastingNova) return HeroAnimState.NovaCast;
             if (motor.IsSwingingWrench)
             {
                 if (motor.MeleeComboIndex == 2) return HeroAnimState.MeleeSlash2;
@@ -285,9 +360,11 @@ namespace TezosArena.Player
                 if (_doingDoubleJumpFlip) return HeroAnimState.DoubleJump;
                 return motor.VerticalVelocity > 0.2f ? HeroAnimState.Jump : HeroAnimState.Fall;
             }
-            if (motor.IsAiming || motor.IsShootingPulse) return HeroAnimState.AimShoot;
+            // Keep full-body Walk & Run legs active while moving; Layer 1 handles upper-body gun aiming/recoil!
             if (motor.NormalizedSpeed > 0.45f) return HeroAnimState.Run;
             if (motor.NormalizedSpeed > 0.06f) return HeroAnimState.Walk;
+            if (motor.IsCastingNova) return HeroAnimState.NovaCast;
+            if (motor.IsAiming || motor.IsShootingPulse) return HeroAnimState.AimShoot;
             return HeroAnimState.Idle;
         }
 

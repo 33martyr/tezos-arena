@@ -77,12 +77,33 @@ namespace TezosArena.Player
         private float _landPulseTimer;
         private bool _wasGrounded;
         private bool _isVictory;
+        private bool _isPaused;
 
         // Driven each frame by ThirdPersonCameraRig before or alongside motor tick
         public Vector3 CameraForwardPlanar { get; set; } = Vector3.forward;
         public Vector3 CameraRightPlanar { get; set; } = Vector3.right;
         public LockOnTarget LockedTarget { get; set; }
-        public bool IsPaused { get; set; }
+        public bool IsPaused
+        {
+            get => _isPaused;
+            set
+            {
+                if (_isPaused == value) return;
+                _isPaused = value;
+                if (_isPaused)
+                {
+                    // Immediately halt walking/running/dodging/shooting when paused so character never keeps jogging!
+                    _horizontalVelocity = Vector3.zero;
+                    _jumpBufferTimer = 0f;
+                    _shootPulseTimer = 0f;
+                    _wrenchSwingTimer = 0f;
+                    _novaCastTimer = 0f;
+                    _dodgeTimer = 0f;
+                    IsAiming = false;
+                    SetColliderDucked(false);
+                }
+            }
+        }
 
         // Read-only runtime state for HeroProceduralAnimator & HUD
         public bool IsGrounded { get; private set; }
@@ -212,9 +233,10 @@ namespace TezosArena.Player
                 _wrenchSwingTimer = _meleeComboIndex == 3 ? 0.52f : 0.40f;
                 _meleeComboResetTimer = 0.95f;
             }
-            if ((input.ShootHeld || input.ShootAnalog > 0.25f) && _shootPulseTimer <= 0f)
+            // Continuously sustain shooting state while trigger/LMB is held or tapped (prevents 1-frame walk/shoot animation glitch!)
+            if (input.ShootPressed || input.ShootHeld || input.ShootAnalog > 0.25f)
             {
-                _shootPulseTimer = 0.20f;
+                _shootPulseTimer = 0.28f;
             }
 
             // Compute camera-relative desired move vector
@@ -378,15 +400,23 @@ namespace TezosArena.Player
             else if (IsAiming)
             {
                 desiredFacing = camFwd;
-                turnRate = aimRotationSpeed;
+                turnRate = 28f;
             }
-            else if (LockedTarget != null && moveMag < 0.05f)
+            else if (IsShootingPulse || IsCastingNova)
             {
-                Vector3 toBoss = LockedTarget.AimWorldPosition - transform.position;
-                toBoss.y = 0f;
-                if (toBoss.sqrMagnitude > 0.01f) desiredFacing = toBoss.normalized;
+                if (LockedTarget != null)
+                {
+                    Vector3 toBoss = LockedTarget.AimWorldPosition - transform.position;
+                    toBoss.y = 0f;
+                    desiredFacing = toBoss.sqrMagnitude > 0.01f ? toBoss.normalized : camFwd;
+                }
+                else
+                {
+                    desiredFacing = camFwd;
+                }
+                turnRate = 28f;
             }
-            else if (LockedTarget != null && (IsSwingingWrench || IsShootingPulse))
+            else if (LockedTarget != null && (moveMag < 0.05f || IsSwingingWrench))
             {
                 Vector3 toBoss = LockedTarget.AimWorldPosition - transform.position;
                 toBoss.y = 0f;

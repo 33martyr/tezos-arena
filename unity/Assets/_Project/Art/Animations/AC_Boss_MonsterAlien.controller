@@ -1,50 +1,13 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1107 &-6719277980614025392
-AnimatorStateMachine:
-  serializedVersion: 7
-  m_ObjectHideFlags: 1
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: Base Layer
-  m_ChildStates:
-  - serializedVersion: 1
-    m_State: {fileID: 6117426369525968497}
-    m_Position: {x: 260, y: 0, z: 0}
-  - serializedVersion: 1
-    m_State: {fileID: 9103178171860959518}
-    m_Position: {x: 260, y: 56, z: 0}
-  - serializedVersion: 1
-    m_State: {fileID: -3655826415669463198}
-    m_Position: {x: 260, y: 112, z: 0}
-  - serializedVersion: 1
-    m_State: {fileID: 4798499129374368514}
-    m_Position: {x: 260, y: 168, z: 0}
-  - serializedVersion: 1
-    m_State: {fileID: -1634905505217309430}
-    m_Position: {x: 260, y: 224, z: 0}
-  - serializedVersion: 1
-    m_State: {fileID: 3908016579153100783}
-    m_Position: {x: 260, y: 280, z: 0}
-  m_ChildStateMachines: []
-  m_AnyStateTransitions: []
-  m_EntryTransitions: []
-  m_StateMachineTransitions: {}
-  m_StateMachineBehaviours: []
-  m_AnyStatePosition: {x: 50, y: 20, z: 0}
-  m_EntryPosition: {x: 50, y: 120, z: 0}
-  m_ExitPosition: {x: 800, y: 120, z: 0}
-  m_ParentStateMachinePosition: {x: 800, y: 20, z: 0}
-  m_DefaultState: {fileID: 6117426369525968497}
---- !u!1102 &-3655826415669463198
+--- !u!1102 &-7344800773337863063
 AnimatorState:
   serializedVersion: 6
   m_ObjectHideFlags: 1
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Boss_Attack
+  m_Name: Boss_Special
   m_Speed: 1
   m_CycleOffset: 0
   m_Transitions: []
@@ -57,13 +20,50 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: -5333053437329776148, guid: 4aef6ef18a990b34291ff834bb53ac95, type: 3}
+  m_Motion: {fileID: 8673989889779284798, guid: 4aef6ef18a990b34291ff834bb53ac95, type: 3}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
   m_CycleOffsetParameter: 
   m_TimeParameter: 
---- !u!1102 &-1634905505217309430
+--- !u!1107 &-6719277980614025392
+AnimatorStateMachine:
+  serializedVersion: 7
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Base Layer
+  m_ChildStates:
+  - serializedVersion: 1
+    m_State: {fileID: 3656586315874800209}
+    m_Position: {x: 260, y: 0, z: 0}
+  - serializedVersion: 1
+    m_State: {fileID: 3185173609078590744}
+    m_Position: {x: 260, y: 56, z: 0}
+  - serializedVersion: 1
+    m_State: {fileID: 8156979168919538849}
+    m_Position: {x: 260, y: 112, z: 0}
+  - serializedVersion: 1
+    m_State: {fileID: -7344800773337863063}
+    m_Position: {x: 260, y: 168, z: 0}
+  - serializedVersion: 1
+    m_State: {fileID: -2490248265614830944}
+    m_Position: {x: 260, y: 224, z: 0}
+  - serializedVersion: 1
+    m_State: {fileID: 1325951935242340781}
+    m_Position: {x: 260, y: 280, z: 0}
+  m_ChildStateMachines: []
+  m_AnyStateTransitions: []
+  m_EntryTransitions: []
+  m_StateMachineTransitions: {}
+  m_StateMachineBehaviours: []
+  m_AnyStatePosition: {x: 50, y: 20, z: 0}
+  m_EntryPosition: {x: 50, y: 120, z: 0}
+  m_ExitPosition: {x: 800, y: 120, z: 0}
+  m_ParentStateMachinePosition: {x: 800, y: 20, z: 0}
+  m_DefaultState: {fileID: 3656586315874800209}
+--- !u!1102 &-2490248265614830944
 AnimatorState:
   serializedVersion: 6
   m_ObjectHideFlags: 1
@@ -112,7 +112,7 @@ AnimatorController:
     m_SyncedLayerAffectsTiming: 0
     m_Controller: {fileID: 9100000}
   m_EvaluateTransitionsOnStart: 1
---- !u!1102 &3908016579153100783
+--- !u!1102 &1325951935242340781
 AnimatorState:
   serializedVersion: 6
   m_ObjectHideFlags: 1
@@ -138,14 +138,14 @@ AnimatorState:
   m_MirrorParameter: 
   m_CycleOffsetParameter: 
   m_TimeParameter: 
---- !u!1102 &4798499129374368514
+--- !u!1102 &3185173609078590744
 AnimatorState:
   serializedVersion: 6
   m_ObjectHideFlags: 1
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Boss_Special
+  m_Name: Boss_Stalk
   m_Speed: 1
   m_CycleOffset: 0
   m_Transitions: []
@@ -158,13 +158,13 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: 8673989889779284798, guid: 4aef6ef18a990b34291ff834bb53ac95, type: 3}
+  m_Motion: {fileID: -4998883440182780921, guid: 4aef6ef18a990b34291ff834bb53ac95, type: 3}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 
   m_CycleOffsetParameter: 
   m_TimeParameter: 
---- !u!1102 &6117426369525968497
+--- !u!1102 &3656586315874800209
 AnimatorState:
   serializedVersion: 6
   m_ObjectHideFlags: 1
@@ -190,14 +190,14 @@ AnimatorState:
   m_MirrorParameter: 
   m_CycleOffsetParameter: 
   m_TimeParameter: 
---- !u!1102 &9103178171860959518
+--- !u!1102 &8156979168919538849
 AnimatorState:
   serializedVersion: 6
   m_ObjectHideFlags: 1
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Boss_Stalk
+  m_Name: Boss_Attack
   m_Speed: 1
   m_CycleOffset: 0
   m_Transitions: []
@@ -210,7 +210,7 @@ AnimatorState:
   m_MirrorParameterActive: 0
   m_CycleOffsetParameterActive: 0
   m_TimeParameterActive: 0
-  m_Motion: {fileID: -4998883440182780921, guid: 4aef6ef18a990b34291ff834bb53ac95, type: 3}
+  m_Motion: {fileID: -5333053437329776148, guid: 4aef6ef18a990b34291ff834bb53ac95, type: 3}
   m_Tag: 
   m_SpeedParameter: 
   m_MirrorParameter: 

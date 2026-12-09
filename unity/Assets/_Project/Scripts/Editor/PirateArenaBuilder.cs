@@ -454,6 +454,7 @@ namespace TezosArena.Editor
 
             combat.inputMonitor = input;
             combat.heroMotor = motor;
+            combat.heroAnimator = heroAnim;
             combat.mainCamera = cam;
             combat.themeApplier = themeApplier;
             combat.playerBoltMat = matPlayerBolt;

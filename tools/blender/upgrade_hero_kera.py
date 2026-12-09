@@ -549,27 +549,37 @@ add_box("Armor_KneePadR",        ( knee_x, 0.042, 0.37), (0.092, 0.048, 0.105), 
 add_cyl("Gear_TailMechCuff",     ( 0.00,  -0.40, tail_z_avg), 0.082, 0.082, 0.075, (64, 0, 0), MAT_WRENCH_METAL, "Tail_2", segs=14)
 add_cyl("Gear_TailCuffGlow",     ( 0.00,  -0.41, tail_z_avg), 0.089, 0.089, 0.024, (64, 0, 0), MAT_TRIM_CYAN, "Tail_2", segs=14)
 
-# D. LEFT-FOREARM TWIN-BARREL PLASMA BLASTER GAUNTLET (Forearm_L)
+# D. LEFT-FOREARM TACTICAL SHIELD BRACER (Forearm_L — sleek off-hand support gauntlet)
 bl_x = -(hand_max_x - 0.11)
-add_box("Blaster_HousingL",      (bl_x, arm_y + 0.055, arm_z + 0.035), (0.15, 0.10, 0.068), (0, 0, 0), MAT_SUIT_DARK, "Forearm_L", bevel=0.010)
-add_cyl("Blaster_BarrelTopL",    (bl_x - 0.08, arm_y + 0.075, arm_z + 0.045), 0.018, 0.016, 0.16, (0, -90, 0), MAT_WRENCH_METAL, "Forearm_L", segs=12)
-add_cyl("Blaster_BarrelBotL",    (bl_x - 0.08, arm_y + 0.038, arm_z + 0.045), 0.018, 0.016, 0.16, (0, -90, 0), MAT_WRENCH_METAL, "Forearm_L", segs=12)
-add_box("Blaster_PlasmaRailL",   (bl_x - 0.05, arm_y + 0.056, arm_z + 0.068), (0.14, 0.022, 0.020), (0, 0, 0), MAT_TRIM_CYAN, "Forearm_L", bevel=0.004)
+add_box("Armor_BracerPlateL",    (bl_x, arm_y + 0.035, arm_z + 0.032), (0.14, 0.085, 0.056), (0, 0, 0), MAT_ARMOR_PURPLE, "Forearm_L", bevel=0.010)
+add_box("Armor_BracerTrimCyanL", (bl_x - 0.02, arm_y + 0.038, arm_z + 0.060), (0.12, 0.022, 0.016), (0, 0, 0), MAT_TRIM_CYAN, "Forearm_L", bevel=0.004)
 
-# E. "RIFT-BREAKER" PREDATOR-JAW HEAVY OMNI-WRENCH (Hand_R — Sleek, Bevelled, Iconic!)
+# E. "RIFT-BLASTER MK-IV" HEAVY SCI-FI PLASMA ASSAULT CANNON (Hand_R — Ratchet-Style Oversized Sci-Fi Gun!)
 hx = (hand_max_x - 0.035)
-add_cyl("Wrench_Grip",           (hx, arm_y + 0.00, arm_z), 0.032, 0.032, 0.24, (90, 0, 0), MAT_SUIT_DARK, "Hand_R", segs=12)
-add_cyl("Wrench_Pommel",         (hx, arm_y - 0.13, arm_z), 0.044, 0.034, 0.05, (90, 0, 0), MAT_ARMOR_PURPLE, "Hand_R", segs=12)
-add_box("Wrench_KnuckleGuard",   (hx + 0.038, arm_y + 0.01, arm_z), (0.022, 0.18, 0.045), (0, 0, 0), MAT_ARMOR_PURPLE, "Hand_R", bevel=0.006)
-add_cyl("Wrench_OctShaft",       (hx, arm_y + 0.27, arm_z), 0.025, 0.028, 0.34, (90, 0, 0), MAT_WRENCH_METAL, "Hand_R", segs=8)
-add_box("Wrench_ShaftConduit",   (hx, arm_y + 0.27, arm_z + 0.024), (0.018, 0.28, 0.016), (0, 0, 0), MAT_TRIM_CYAN, "Hand_R", bevel=0.003)
-add_box("Wrench_HeadCollar",     (hx, arm_y + 0.46, arm_z), (0.15, 0.11, 0.072), (0, 0, 0), MAT_ARMOR_PURPLE, "Hand_R", bevel=0.012)
-# Tapered Angled Predator Clamp Jaws + Suspended Cyan Plasma Core!
-add_box("Wrench_JawLeft",        (hx - 0.088, arm_y + 0.585, arm_z), (0.058, 0.21, 0.062), (0, 0, -14), MAT_WRENCH_METAL, "Hand_R", bevel=0.010)
-add_box("Wrench_JawRight",       (hx + 0.088, arm_y + 0.585, arm_z), (0.058, 0.21, 0.062), (0, 0,  14), MAT_WRENCH_METAL, "Hand_R", bevel=0.010)
-add_box("Wrench_JawTipLeft",     (hx - 0.070, arm_y + 0.690, arm_z), (0.042, 0.07, 0.052), (0, 0,  22), MAT_WRENCH_METAL, "Hand_R", bevel=0.007)
-add_box("Wrench_JawTipRight",    (hx + 0.070, arm_y + 0.690, arm_z), (0.042, 0.07, 0.052), (0, 0, -22), MAT_WRENCH_METAL, "Hand_R", bevel=0.007)
-add_cyl("Wrench_PlasmaArcCore",  (hx, arm_y + 0.565, arm_z), 0.048, 0.048, 0.048, (0, 0, 0), MAT_TRIM_CYAN, "Hand_R", segs=12)
+# 1. Ergonomic Pistol Grip, Trigger Guard & Rear Tactical Stock
+add_box("Gun_PistolGrip",        (hx, arm_y + 0.005, arm_z - 0.010), (0.044, 0.062, 0.135), (-14, 0, 0), MAT_SUIT_DARK, "Hand_R", bevel=0.008)
+add_box("Gun_TriggerGuard",      (hx, arm_y + 0.062, arm_z - 0.022), (0.032, 0.075, 0.045), (0, 0, 0), MAT_WRENCH_METAL, "Hand_R", bevel=0.005)
+add_box("Gun_RearStock",         (hx, arm_y - 0.125, arm_z + 0.042), (0.068, 0.175, 0.095), (6, 0, 0), MAT_ARMOR_PURPLE, "Hand_R", bevel=0.012)
+add_cyl("Gun_StockReactorCap",   (hx, arm_y - 0.215, arm_z + 0.045), 0.034, 0.028, 0.030, (90, 0, 0), MAT_GLOW_PURPLE, "Hand_R", segs=12)
+
+# 2. Chunky Stylized Receiver Chassis, Glowing Side Power Cells & Top Holo-Sight
+add_box("Gun_ReceiverMain",      (hx, arm_y + 0.105, arm_z + 0.062), (0.105, 0.295, 0.118), (0, 0, 0), MAT_ARMOR_PURPLE, "Hand_R", bevel=0.014)
+add_box("Gun_ReceiverLower",     (hx, arm_y + 0.135, arm_z + 0.008), (0.082, 0.235, 0.062), (0, 0, 0), MAT_SUIT_DARK, "Hand_R", bevel=0.010)
+add_cyl("Gun_PowerCellL",        (hx - 0.060, arm_y + 0.105, arm_z + 0.064), 0.028, 0.028, 0.155, (90, 0, 0), MAT_GLOW_PURPLE, "Hand_R", segs=12)
+add_cyl("Gun_PowerCellR",        (hx + 0.060, arm_y + 0.105, arm_z + 0.064), 0.028, 0.028, 0.155, (90, 0, 0), MAT_GLOW_PURPLE, "Hand_R", segs=12)
+add_box("Gun_TopPicatinnyRail",  (hx, arm_y + 0.125, arm_z + 0.128), (0.052, 0.255, 0.024), (0, 0, 0), MAT_WRENCH_METAL, "Hand_R", bevel=0.005)
+add_box("Gun_HoloSightHood",     (hx, arm_y + 0.085, arm_z + 0.160), (0.062, 0.075, 0.048), (0, 0, 0), MAT_SUIT_DARK, "Hand_R", bevel=0.006)
+add_cyl("Gun_HoloSightLens",     (hx, arm_y + 0.085, arm_z + 0.160), 0.020, 0.020, 0.060, (90, 0, 0), MAT_TRIM_CYAN, "Hand_R", segs=12)
+
+# 3. Heavy Over-Under Twin Barrels, Cooling Rails & Flared Ratchet-Style Plasma Muzzle Bell!
+add_box("Gun_ForegripShroud",    (hx, arm_y + 0.315, arm_z + 0.045), (0.092, 0.175, 0.092), (0, 0, 0), MAT_SUIT_DARK, "Hand_R", bevel=0.012)
+add_box("Gun_SideCoilCyanL",     (hx - 0.050, arm_y + 0.320, arm_z + 0.062), (0.016, 0.145, 0.024), (0, 0, 0), MAT_TRIM_CYAN, "Hand_R", bevel=0.003)
+add_box("Gun_SideCoilCyanR",     (hx + 0.050, arm_y + 0.320, arm_z + 0.062), (0.016, 0.145, 0.024), (0, 0, 0), MAT_TRIM_CYAN, "Hand_R", bevel=0.003)
+add_cyl("Gun_MainBarrelUpper",   (hx, arm_y + 0.435, arm_z + 0.078), 0.036, 0.036, 0.250, (90, 0, 0), MAT_WRENCH_METAL, "Hand_R", segs=16)
+add_cyl("Gun_UnderBarrelNova",   (hx, arm_y + 0.405, arm_z + 0.020), 0.026, 0.028, 0.195, (90, 0, 0), MAT_WRENCH_METAL, "Hand_R", segs=14)
+add_cyl("Gun_MuzzleFlaredBell",  (hx, arm_y + 0.565, arm_z + 0.078), 0.042, 0.064, 0.095, (90, 0, 0), MAT_ARMOR_PURPLE, "Hand_R", segs=16)
+add_cyl("Gun_MuzzleRimMetal",    (hx, arm_y + 0.608, arm_z + 0.078), 0.066, 0.060, 0.028, (90, 0, 0), MAT_WRENCH_METAL, "Hand_R", segs=16)
+add_cyl("Gun_MuzzlePlasmaCore",  (hx, arm_y + 0.618, arm_z + 0.078), 0.046, 0.032, 0.026, (90, 0, 0), MAT_TRIM_CYAN, "Hand_R", segs=16)
 
 # ==============================================================================
 # 5. BUILD 25-BONE ARTICULATED ARMATURE & LAPLACIAN-SMOOTHED SKIN WEIGHTS
@@ -844,7 +854,7 @@ def anim_idle(u):
     set_char_pose("Thigh_L",    rx=12.0, ry=-4.0); set_char_pose("Shin_L", rx=-18.0); set_char_pose("Foot_L", rx=6.0)
     set_char_pose("Thigh_R",    rx=8.0,  ry= 4.0); set_char_pose("Shin_R", rx=-15.0); set_char_pose("Foot_R", rx=7.0)
     set_char_pose("UpperArm_L", rx=8.0 + s2*4.0, ry=-6.0); set_char_pose("Forearm_L", rx=22.0 + s2*5.0, rz=-10.0)
-    set_char_pose("UpperArm_R", rx=16.0 - s2*4.0, ry= 6.0); set_char_pose("Forearm_R", rx=26.0 + s2*5.0, rz= 12.0)
+    set_char_pose("UpperArm_R", rx=18.0 - s2*3.0, ry=-18.0, rz=-6.0); set_char_pose("Forearm_R", rx=18.0 + s2*4.0, rz=2.0); set_char_pose("Hand_R", rx=-22.0, ry=-34.0)
     set_char_pose("Tail_1",     rx=6.0, rz=math.sin(u*TAU)*15.0)
     set_char_pose("Tail_2",     rx=7.0, rz=math.sin(u*TAU - 0.8)*19.0)
     set_char_pose("Tail_3",     rx=9.0, rz=math.sin(u*TAU - 1.6)*24.0)
@@ -863,7 +873,7 @@ def anim_walk(u):
     set_char_pose("Thigh_L", rx=l_th); set_char_pose("Shin_L", rx=l_kn); set_char_pose("Foot_L", rx=-l_th*0.35 - l_kn*0.45)
     set_char_pose("Thigh_R", rx=r_th); set_char_pose("Shin_R", rx=r_kn); set_char_pose("Foot_R", rx=-r_th*0.35 - r_kn*0.45)
     set_char_pose("UpperArm_L", rx=-s * 30.0); set_char_pose("Forearm_L", rx=24.0 + max(0.0, -s)*22.0)
-    set_char_pose("UpperArm_R", rx= s * 26.0); set_char_pose("Forearm_R", rx=26.0 + max(0.0,  s)*18.0)
+    set_char_pose("UpperArm_R", rx=16.0 + s * 14.0, ry=-16.0, rz=-4.0); set_char_pose("Forearm_R", rx=18.0 + max(0.0, s)*10.0, rz=2.0); set_char_pose("Hand_R", rx=-24.0, ry=-34.0)
     set_char_pose("Tail_1", rx=8.0, rz=s*16.0); set_char_pose("Tail_2", rx=6.0, rz=math.sin(p-0.7)*20.0); set_char_pose("Tail_3", rx=4.0, rz=math.sin(p-1.4)*24.0)
 
 # 3. Hero_Run: Aggressive Ratchet-style forward sprint!
@@ -880,7 +890,7 @@ def anim_run(u):
     set_char_pose("Thigh_L", rx=l_th); set_char_pose("Shin_L", rx=l_kn); set_char_pose("Foot_L", rx=-l_kn*0.4 - 12.0)
     set_char_pose("Thigh_R", rx=r_th); set_char_pose("Shin_R", rx=r_kn); set_char_pose("Foot_R", rx=-r_kn*0.4 - 12.0)
     set_char_pose("UpperArm_L", rx=-s * 54.0, ry=-6.0); set_char_pose("Forearm_L", rx=58.0 + max(0.0, -s)*26.0)
-    set_char_pose("UpperArm_R", rx= s * 46.0 - 8.0, ry=10.0); set_char_pose("Forearm_R", rx=40.0 + max(0.0, s)*22.0)
+    set_char_pose("UpperArm_R", rx=20.0 + s * 22.0, ry=-14.0, rz=-4.0); set_char_pose("Forearm_R", rx=22.0 + max(0.0, s)*14.0, rz=2.0); set_char_pose("Hand_R", rx=-26.0, ry=-36.0)
     set_char_pose("Tail_1", rx=18.0, rz=s*24.0); set_char_pose("Tail_2", rx=12.0, rz=math.sin(p-0.8)*28.0); set_char_pose("Tail_3", rx=8.0, rz=math.sin(p-1.5)*32.0)
 
 # 4. Hero_JumpUp
@@ -1039,39 +1049,43 @@ def anim_melee3(u):
     set_char_pose("Thigh_R", rx=30.0*p); set_char_pose("Shin_R", rx=knee*0.85)
     set_char_pose("Tail_1", rx=24.0*p); set_char_pose("Tail_2", rx=18.0*p)
 
-# 14. Hero_AimShoot (20f loop): Left-Arm Plasma Blaster Aiming Forward + Recoil, Wrench Held Low Ready!
+# 14. Hero_AimShoot (20f loop): Right-Hand Heavy Plasma Assault Cannon Aimed Straight Forward + Two-Handed Brace & Recoil!
 def anim_aim_shoot(u):
-    recoil = math.exp(-((u * 2.0) % 1.0) * 6.0)
+    recoil = math.exp(-((u * 2.0) % 1.0) * 6.5)
     s = math.sin(u * TAU)
-    set_char_pose("Hips",       rx=-10.0, rz=-14.0, loc=(0.0, -0.025*recoil, -0.06))
-    set_char_pose("Spine",      rx=-5.0, rz=-8.0)
-    set_char_pose("Chest",      rx=-4.0 + recoil*5.0, rz=-10.0)
-    set_char_pose("Head",       rx=12.0, rz=26.0)
-    # Left Forearm Twin-Barrel Plasma Blaster aimed dead-level forward with punchy recoil!
-    set_char_pose("UpperArm_L", rx=78.0 + recoil*14.0, ry=10.0, rz=14.0)
-    set_char_pose("Forearm_L",  rx=12.0 + recoil*10.0, rz=-14.0)
-    # Right arm holds Rift-Breaker Wrench angled low & ready at his side (never blocking camera!)
-    set_char_pose("UpperArm_R", rx=-16.0, ry=14.0, rz=12.0)
-    set_char_pose("Forearm_R",  rx=28.0, rz=10.0)
-    set_char_pose("Thigh_L", rx=-14.0, ry=-8.0); set_char_pose("Shin_L", rx=-22.0); set_char_pose("Foot_L", rx=14.0)
-    set_char_pose("Thigh_R", rx=28.0,  ry= 8.0); set_char_pose("Shin_R", rx=-34.0); set_char_pose("Foot_R", rx=6.0)
+    set_char_pose("Hips",       rx=-8.0, rz=10.0, loc=(0.0, -0.025*recoil, -0.05))
+    set_char_pose("Spine",      rx=-4.0, rz=6.0)
+    set_char_pose("Chest",      rx=-3.0 + recoil*6.0, rz=8.0)
+    set_char_pose("Head",       rx=10.0 - recoil*3.0, rz=-16.0)
+    # Right Arm raises Heavy Plasma Cannon dead-level forward (+Y) at shoulder/chest line with crisp kickback!
+    set_char_pose("UpperArm_R", rx=34.0 + recoil*11.0, ry=-20.0, rz=10.0)
+    set_char_pose("Forearm_R",  rx=12.0 + recoil*9.0,  rz=12.0)
+    set_char_pose("Hand_R",     rx=-62.0 + recoil*6.0, ry=-32.0, rz=-26.0)
+    # Left Arm reaches across chest to brace the rifle's foregrip shroud!
+    set_char_pose("UpperArm_L", rx=56.0 + recoil*8.0,  ry=22.0,  rz=-32.0)
+    set_char_pose("Forearm_L",  rx=26.0 + recoil*6.0,  rz=-28.0)
+    set_char_pose("Thigh_L", rx=22.0,  ry=-6.0); set_char_pose("Shin_L", rx=-30.0); set_char_pose("Foot_L", rx=8.0)
+    set_char_pose("Thigh_R", rx=-12.0, ry= 6.0); set_char_pose("Shin_R", rx=-20.0); set_char_pose("Foot_R", rx=14.0)
     set_char_pose("Tail_1", rx=10.0, rz=s*12.0); set_char_pose("Tail_2", rx=8.0, rz=-s*15.0)
 
-# 15. Hero_NovaCast (22f): Dual-Arm Overcharged Rift Nova Blast!
+# 15. Hero_NovaCast (22f): Overcharged Underbarrel Rift-Nova Cannon Blast with Heavy Kickback!
 def anim_nova_cast(u):
-    if u < 0.30:
-        t = u / 0.30; chest = 14.0 * t; l_arm = 96.0 * t; kick = -0.04 * t
+    if u < 0.28:
+        t = u / 0.28; chest = 10.0 * t; r_lift = 14.0 * t; kick = -0.04 * t
     elif u < 0.55:
-        t = (u - 0.30) / 0.25; chest = 14.0 + 18.0 * t; l_arm = 96.0 + 28.0 * t; kick = -0.04 - 0.14 * t
+        t = (u - 0.28) / 0.27; chest = 10.0 + 18.0 * t; r_lift = 14.0 + 22.0 * t; kick = -0.04 - 0.14 * t
     else:
-        t = (u - 0.55) / 0.45; chest = 32.0 * (1.0 - t); l_arm = 124.0 * (1.0 - t); kick = -0.18 * (1.0 - t)
+        t = (u - 0.55) / 0.45; chest = 28.0 * (1.0 - t); r_lift = 36.0 * (1.0 - t); kick = -0.18 * (1.0 - t)
     p = math.sin(u * math.pi)
-    set_char_pose("Hips",       rx=-8.0, rz=-16.0*p, loc=(0.0, kick, -0.08*p))
-    set_char_pose("Chest",      rx=chest, rz=-14.0*p); set_char_pose("Head", rx=-chest*0.5, rz=22.0*p)
-    set_char_pose("UpperArm_L", rx=l_arm, ry=-6.0, rz=10.0); set_char_pose("Forearm_L", rx=12.0)
-    set_char_pose("UpperArm_R", rx=-24.0*p, ry=26.0*p); set_char_pose("Forearm_R", rx=36.0*p)
-    set_char_pose("Thigh_R", rx=32.0*p); set_char_pose("Shin_R", rx=-38.0*p)
-    set_char_pose("Thigh_L", rx=-22.0*p); set_char_pose("Shin_L", rx=-24.0*p)
+    set_char_pose("Hips",       rx=-8.0, rz=12.0*p, loc=(0.0, kick, -0.07*p))
+    set_char_pose("Chest",      rx=chest, rz=10.0*p); set_char_pose("Head", rx=-chest*0.45, rz=-16.0*p)
+    set_char_pose("UpperArm_R", rx=34.0 + r_lift, ry=-20.0, rz=10.0)
+    set_char_pose("Forearm_R",  rx=12.0 + r_lift*0.35, rz=12.0)
+    set_char_pose("Hand_R",     rx=-62.0 + r_lift*0.25, ry=-32.0, rz=-24.0)
+    set_char_pose("UpperArm_L", rx=56.0 + r_lift*0.6, ry=22.0, rz=-32.0)
+    set_char_pose("Forearm_L",  rx=26.0, rz=-28.0)
+    set_char_pose("Thigh_L", rx=28.0*p); set_char_pose("Shin_L", rx=-34.0*p)
+    set_char_pose("Thigh_R", rx=-18.0*p); set_char_pose("Shin_R", rx=-22.0*p)
     set_char_pose("Tail_1", rx=22.0*p)
 
 # 16. Hero_Victory (60f loop)

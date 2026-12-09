@@ -27,8 +27,11 @@ namespace TezosArena.RiftGate
     {
         public TezosInputMonitor inputMonitor;
         public HeroCharacterMotor heroMotor;
+        public HeroProceduralAnimator heroAnimator;
         public UnityEngine.Camera mainCamera;
         public ArenaThemeApplier themeApplier;
+        public LockOnTarget hubPracticeTarget;
+        public bool isHubSandboxMode = false;
         public Material playerBoltMat;
         public Material novaRocketMat;
         public Material bossOrbMat;
@@ -74,6 +77,7 @@ namespace TezosArena.RiftGate
         private sealed class PooledBolt
         {
             public GameObject go;
+            public TrailRenderer trail;
             public Vector3 velocity;
             public float life;
             public float damage;
@@ -96,11 +100,20 @@ namespace TezosArena.RiftGate
 
         private void Start()
         {
-            IsCoopActive = RiftRunContext.IsCoopSquadEnabled;
+            IsCoopActive = !isHubSandboxMode && RiftRunContext.IsCoopSquadEnabled;
             BossMaxHp = IsCoopActive ? 5400f : 3400f;
             BossHp = BossMaxHp;
             HeroHp = HeroMaxHp;
             HeroShield = HeroMaxShield;
+
+            if (heroAnimator == null && heroMotor != null)
+            {
+                heroAnimator = heroMotor.GetComponent<HeroProceduralAnimator>();
+            }
+            if (isHubSandboxMode && hubPracticeTarget == null)
+            {
+                hubPracticeTarget = FindFirstObjectByType<LockOnTarget>();
+            }
 
             if (coopBots != null)
             {
@@ -146,15 +159,28 @@ namespace TezosArena.RiftGate
             {
                 GameObject g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 g.name = $"Bolt_{i}";
+                g.layer = 2; // Ignore Raycast
                 g.transform.SetParent(poolRoot.transform, false);
                 Destroy(g.GetComponent<Collider>());
+
+                TrailRenderer tr = g.AddComponent<TrailRenderer>();
+                tr.time = 0.09f;
+                tr.minVertexDistance = 0.05f;
+                tr.startWidth = 0.16f;
+                tr.endWidth = 0.01f;
+                tr.numCornerVertices = 2;
+                tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                tr.receiveShadows = false;
+                if (playerBoltMat != null) tr.sharedMaterial = playerBoltMat;
+
                 g.SetActive(false);
-                _bolts.Add(new PooledBolt { go = g });
+                _bolts.Add(new PooledBolt { go = g, trail = tr });
             }
-            for (int i = 0; i < 14; i++)
+            for (int i = 0; i < 16; i++)
             {
                 GameObject g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 g.name = $"Blast_{i}";
+                g.layer = 2; // Ignore Raycast
                 g.transform.SetParent(poolRoot.transform, false);
                 Destroy(g.GetComponent<Collider>());
                 Renderer r = g.GetComponent<Renderer>();
@@ -234,26 +260,31 @@ namespace TezosArena.RiftGate
             if (inputMonitor == null || heroMotor == null || !inputMonitor.HasUserInteracted) return;
             InputSnapshot snap = inputMonitor.Current;
 
-            Vector3 aimPoint = GetHeroAimTargetPoint();
-            Vector3 muzzle = heroMotor.transform.position + Vector3.up * 1.18f - heroMotor.transform.right * 0.26f + heroMotor.transform.forward * 0.65f;
-            Vector3 fireDir = (aimPoint - muzzle).normalized;
+            Vector3 muzzle = (heroAnimator != null && heroAnimator.gunMuzzlePoint != null && !heroMotor.IsDodging)
+                ? heroAnimator.gunMuzzlePoint.position
+                : (heroMotor.transform.position + Vector3.up * 1.15f + heroMotor.transform.right * 0.26f + heroMotor.transform.forward * 0.72f);
+            Vector3 aimPoint = GetHeroAimTargetPoint(muzzle);
+            Vector3 fireDir = (aimPoint - muzzle);
+            fireDir = fireDir.sqrMagnitude > 0.001f ? fireDir.normalized : heroMotor.transform.forward;
 
-            // 1. Primary Plasma Blaster (LMB / RT / R2)
-            if ((snap.ShootHeld || snap.ShootAnalog > 0.25f) && _blasterTimer <= 0f)
+            // 1. Primary Heavy Plasma Assault Cannon (LMB / RT / R2)
+            if ((snap.ShootPressed || snap.ShootHeld || snap.ShootAnalog > 0.25f) && _blasterTimer <= 0f)
             {
                 _blasterTimer = BlasterFireRate;
-                SpawnBolt(muzzle, fireDir * 58f, 44f, 0.42f, isPlayerSide: true, isExplosive: false, playerBoltMat, null);
+                if (heroAnimator != null) heroAnimator.TriggerMuzzleFlash(0.065f);
+                SpawnBolt(muzzle, fireDir * 64f, 48f, 0.36f, isPlayerSide: true, isExplosive: false, playerBoltMat, null);
             }
 
-            // 2. Rift Nova Special Launcher (Q / RB / R1)
+            // 2. Underbarrel Rift Nova Special Launcher (Q / RB / R1)
             if (snap.SpecialPressed && _novaCooldown <= 0f)
             {
                 _novaCooldown = NovaCooldownDuration;
                 heroMotor.TriggerNovaCast();
-                SpawnBolt(muzzle, fireDir * 44f, 265f, 0.85f, isPlayerSide: true, isExplosive: true, novaRocketMat, null);
+                if (heroAnimator != null) heroAnimator.TriggerMuzzleFlash(0.14f);
+                SpawnBolt(muzzle, fireDir * 46f, 265f, 0.82f, isPlayerSide: true, isExplosive: true, novaRocketMat, null);
             }
 
-            // 3. 3-Hit Omni-Wrench Combo Cleave (F / X / Square -> escalating Hit 1 / Hit 2 / Hit 3 Overhead Slam!)
+            // 3. Close-Quarters Plasma Rifle Shock-Bash (F / X / Square)
             if (snap.MeleePressed && _wrenchDamageCooldown <= 0f)
             {
                 int comboStep = Mathf.Clamp(heroMotor.MeleeComboIndex, 1, 3);
@@ -268,33 +299,52 @@ namespace TezosArena.RiftGate
                 {
                     DamageBoss(strikeDmg, _activeBossTransform.position + Vector3.up * 2.6f, null, isCrit: true);
                 }
+                else if (isHubSandboxMode && hubPracticeTarget != null && Vector3.Distance(strikeCenter, hubPracticeTarget.AimWorldPosition) <= 5.5f)
+                {
+                    SpawnFloatingPopup(hubPracticeTarget.AimWorldPosition, $"{Mathf.RoundToInt(strikeDmg)}!", new Color(1f, 0.82f, 0.18f));
+                }
                 CheckBarrelBlastAt(strikeCenter, comboStep == 3 ? 4.8f : 3.8f);
             }
         }
 
-        private Vector3 GetHeroAimTargetPoint()
+        private Vector3 GetHeroAimTargetPoint(Vector3 muzzlePos)
         {
+            if (heroMotor != null && heroMotor.LockedTarget != null && !heroMotor.IsAiming)
+            {
+                return heroMotor.LockedTarget.AimWorldPosition;
+            }
+
             if (_activeBossTransform != null && Vector3.Distance(heroMotor.transform.position, _activeBossTransform.position) < 62f)
             {
-                // Gentle magnetic assist toward active boss center when roughly facing boss or locked on
                 Vector3 bossAim = _activeBossTransform.position + Vector3.up * 2.5f;
                 if (mainCamera != null)
                 {
                     Vector3 camDir = mainCamera.transform.forward;
                     Vector3 toBoss = (bossAim - mainCamera.transform.position).normalized;
-                    if (Vector3.Dot(camDir, toBoss) > 0.88f)
+                    if (Vector3.Dot(camDir, toBoss) > 0.90f)
                     {
                         return bossAim;
                     }
-                    return mainCamera.transform.position + camDir * 60f;
                 }
-                return bossAim;
+                else
+                {
+                    return bossAim;
+                }
             }
+
             if (mainCamera != null)
             {
-                return mainCamera.transform.position + mainCamera.transform.forward * 60f;
+                Ray ray = mainCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+                if (Physics.Raycast(ray, out RaycastHit hit, 140f, ~(1 << 2), QueryTriggerInteraction.Ignore))
+                {
+                    if (Vector3.Dot(hit.point - muzzlePos, mainCamera.transform.forward) > 1.0f)
+                    {
+                        return hit.point;
+                    }
+                }
+                return ray.origin + ray.direction * 75f;
             }
-            return heroMotor.transform.position + heroMotor.transform.forward * 40f + Vector3.up * 1.2f;
+            return heroMotor.transform.position + heroMotor.transform.forward * 45f + Vector3.up * 1.2f;
         }
 
         private void UpdateCoopSquad(float dt)
@@ -350,11 +400,24 @@ namespace TezosArena.RiftGate
                 PooledBolt b = _bolts[i];
                 if (b.go.activeSelf) continue;
                 b.go.transform.position = pos;
-                b.go.transform.localScale = Vector3.one * radius;
+                if (vel.sqrMagnitude > 0.001f)
+                {
+                    b.go.transform.rotation = Quaternion.LookRotation(vel.normalized, Vector3.up);
+                }
+                b.go.transform.localScale = (isPlayerSide && !isExplosive)
+                    ? new Vector3(radius * 0.65f, radius * 0.65f, radius * 3.4f)
+                    : Vector3.one * radius;
                 Renderer r = b.go.GetComponent<Renderer>();
                 if (mat != null) r.sharedMaterial = mat;
+                if (b.trail != null)
+                {
+                    b.trail.emitting = isPlayerSide;
+                    if (mat != null) b.trail.sharedMaterial = mat;
+                    b.trail.startWidth = isExplosive ? 0.34f : 0.16f;
+                    b.trail.Clear();
+                }
                 b.velocity = vel;
-                b.life = 3.2f;
+                b.life = 2.6f;
                 b.damage = dmg;
                 b.radius = radius;
                 b.isPlayerSide = isPlayerSide;
@@ -398,7 +461,9 @@ namespace TezosArena.RiftGate
                     continue;
                 }
 
-                Vector3 pos = b.go.transform.position + b.velocity * dt;
+                Vector3 prevPos = b.go.transform.position;
+                Vector3 step = b.velocity * dt;
+                Vector3 pos = prevPos + step;
                 b.go.transform.position = pos;
 
                 if (b.isPlayerSide)
@@ -417,6 +482,35 @@ namespace TezosArena.RiftGate
                         SpawnBlast(pos, b.isExplosive ? 6.5f : 1.8f, b.isExplosive ? 0.36f : 0.16f);
                         b.go.SetActive(false);
                         continue;
+                    }
+
+                    // Check Hub Sandbox Practice Totem hit!
+                    if (isHubSandboxMode && hubPracticeTarget != null &&
+                        Vector3.Distance(pos, hubPracticeTarget.AimWorldPosition) <= (2.6f + b.radius))
+                    {
+                        PlayerDamageDealt += b.damage;
+                        ComboHits++;
+                        _comboDecayTimer = 3.5f;
+                        SpawnFloatingPopup(
+                            pos,
+                            b.isExplosive ? $"{Mathf.RoundToInt(b.damage)}!" : Mathf.RoundToInt(b.damage).ToString(),
+                            b.isExplosive ? new Color(1f, 0.82f, 0.18f) : new Color(0.20f, 0.96f, 1f));
+                        SpawnBlast(pos, b.isExplosive ? 5.8f : 1.75f, b.isExplosive ? 0.34f : 0.16f);
+                        b.go.SetActive(false);
+                        continue;
+                    }
+
+                    // Check solid level geometry (walls, floor, pillars, ramps) so every shot sparks on impact!
+                    float stepLen = step.magnitude;
+                    if (stepLen > 0.001f && Physics.SphereCast(prevPos, 0.14f, step / stepLen, out RaycastHit envHit, stepLen, ~(1 << 2), QueryTriggerInteraction.Ignore))
+                    {
+                        if (heroMotor == null || envHit.collider.transform.root != heroMotor.transform.root)
+                        {
+                            CheckBarrelBlastAt(envHit.point, b.isExplosive ? 4.5f : 1.8f);
+                            SpawnBlast(envHit.point, b.isExplosive ? 5.5f : 1.35f, b.isExplosive ? 0.32f : 0.14f);
+                            b.go.SetActive(false);
+                            continue;
+                        }
                     }
                 }
                 else
@@ -484,14 +578,10 @@ namespace TezosArena.RiftGate
 
             if (ActivePopups.Count < 24)
             {
-                ActivePopups.Add(new DamagePopup
-                {
-                    worldPos = hitPos + new Vector3(Random.Range(-0.8f, 0.8f), Random.Range(0.2f, 1.0f), Random.Range(-0.8f, 0.8f)),
-                    text = isCrit ? $"{Mathf.RoundToInt(dmg)}!" : Mathf.RoundToInt(dmg).ToString(),
-                    color = ownerBot != null ? ownerBot.accentColor : (isCrit ? new Color(1f, 0.82f, 0.18f) : new Color(0.20f, 0.96f, 1f)),
-                    timer = 0f,
-                    maxTime = 0.85f
-                });
+                SpawnFloatingPopup(
+                    hitPos,
+                    isCrit ? $"{Mathf.RoundToInt(dmg)}!" : Mathf.RoundToInt(dmg).ToString(),
+                    ownerBot != null ? ownerBot.accentColor : (isCrit ? new Color(1f, 0.82f, 0.18f) : new Color(0.20f, 0.96f, 1f)));
             }
 
             if (BossHp <= 0f)
@@ -548,6 +638,19 @@ namespace TezosArena.RiftGate
                     bl.go.transform.localScale = Vector3.one * s;
                 }
             }
+        }
+
+        private void SpawnFloatingPopup(Vector3 hitPos, string label, Color col)
+        {
+            if (ActivePopups.Count >= 24) return;
+            ActivePopups.Add(new DamagePopup
+            {
+                worldPos = hitPos + new Vector3(Random.Range(-0.7f, 0.7f), Random.Range(0.2f, 0.9f), Random.Range(-0.7f, 0.7f)),
+                text = label,
+                color = col,
+                timer = 0f,
+                maxTime = 0.85f
+            });
         }
 
         private void UpdatePopups(float dt)

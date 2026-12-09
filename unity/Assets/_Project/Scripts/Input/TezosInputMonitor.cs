@@ -22,6 +22,7 @@ namespace TezosArena.Input
         public bool MeleeHeld;
         public bool MeleePressed;
         public bool ShootHeld;
+        public bool ShootPressed;
         public float ShootAnalog;
         public bool AimHeld;
         public float AimAnalog;
@@ -199,7 +200,8 @@ namespace TezosArena.Input
                 snap.AimAnalog = pad.leftTrigger.ReadValue();
                 snap.AimHeld = snap.AimAnalog > 0.15f || pad.leftTrigger.isPressed;
                 snap.ShootAnalog = pad.rightTrigger.ReadValue();
-                snap.ShootHeld = snap.ShootAnalog > 0.15f || pad.rightTrigger.isPressed;
+                snap.ShootPressed = pad.rightTrigger.wasPressedThisFrame;
+                snap.ShootHeld = snap.ShootPressed || snap.ShootAnalog > 0.15f || pad.rightTrigger.isPressed;
                 snap.PausePressed = pad.startButton.wasPressedThisFrame;
                 snap.RiftPrevPressed = pad.dpad.left.wasPressedThisFrame || pad.leftShoulder.wasPressedThisFrame;
                 snap.RiftNextPressed = pad.dpad.right.wasPressedThisFrame;
@@ -255,7 +257,24 @@ namespace TezosArena.Input
 
             if (mouse != null)
             {
-                if (mouse.leftButton.isPressed)
+                bool clickingHudUi = false;
+                if (Cursor.lockState != CursorLockMode.Locked)
+                {
+                    Vector2 mPos = mouse.position.ReadValue();
+                    float guiY = Screen.height - mPos.y;
+                    bool topLeft = mPos.x < 420f && guiY < 150f;
+                    bool topRight = mPos.x > Screen.width - 410f && guiY < 345f;
+                    clickingHudUi = topLeft || topRight;
+                }
+
+                if (mouse.leftButton.wasPressedThisFrame && !clickingHudUi)
+                {
+                    snap.ShootPressed = true;
+                    snap.ShootHeld = true;
+                    snap.ShootAnalog = Mathf.Max(snap.ShootAnalog, 1f);
+                    kbmActiveThisFrame = true;
+                }
+                if (mouse.leftButton.isPressed && (Cursor.lockState == CursorLockMode.Locked || !clickingHudUi))
                 {
                     snap.ShootHeld = true;
                     snap.ShootAnalog = Mathf.Max(snap.ShootAnalog, 1f);

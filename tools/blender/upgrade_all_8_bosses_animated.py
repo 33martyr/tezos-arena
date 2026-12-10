@@ -431,13 +431,73 @@ def build_quadruped_actions(has_tail3=False, scale_bob=0.28, mode="lava"):
         set_pose_bone(a, "Leg_BL", rx=42.0*e); set_pose_bone(a, "Leg_BR", rx=-32.0*e)
         set_pose_bone(a, "Tail_1", rx=-28.0*e)
 
+    def q_dash(a, u):
+        # Explosive lateral predator flank-bound with banked spine & tucked paws!
+        p = math.sin(u * math.pi)
+        arc = math.sin(u * math.pi)
+        set_pose_bone(a, "Pelvis", rx=10.0*p, ry=22.0*p, rz=-18.0*p, loc=(0, 0.35*p, 0.92*arc - 0.14*(1.0-arc)))
+        set_pose_bone(a, "Spine",  rx=-12.0*p, rz=-16.0*p)
+        set_pose_bone(a, "Chest",  rx=-10.0*p, rz=14.0*p)
+        set_pose_bone(a, "Neck",   rx=14.0*p,  rz=22.0*p)
+        set_pose_bone(a, "Head",   rx=12.0*p,  rz=24.0*p)
+        set_pose_bone(a, "Leg_FL", rx=48.0*p, ry=-28.0*p); set_pose_bone(a, "Leg_FL_Lo", rx=-52.0*p)
+        set_pose_bone(a, "Leg_FR", rx=36.0*p, ry= 22.0*p); set_pose_bone(a, "Leg_FR_Lo", rx=-48.0*p)
+        set_pose_bone(a, "Leg_BL", rx=-46.0*p); set_pose_bone(a, "Leg_BL_Lo", rx=42.0*p)
+        set_pose_bone(a, "Leg_BR", rx=-38.0*p); set_pose_bone(a, "Leg_BR_Lo", rx=38.0*p)
+        set_pose_bone(a, "Tail_1", rx=26.0*p, rz=38.0*p)
+        set_pose_bone(a, "Tail_2", rx=18.0*p, rz=42.0*p)
+        if has_tail3: set_pose_bone(a, "Tail_3", rx=14.0*p, rz=44.0*p)
+
+    def q_ultimate(a, u):
+        p = math.sin(u * math.pi)
+        if mode == "hellfire":
+            # 2B EMBER HELLHOUND ULTIMATE: 360° Spinning Hellfire Cyclone & Brimstone Spiral!
+            set_pose_bone(a, "Pelvis", rx=-10.0*p, rz=u*360.0, loc=(0, 0, 1.05*p))
+            set_pose_bone(a, "Spine",  rx=16.0*p)
+            set_pose_bone(a, "Chest",  rx=18.0*p)
+            set_pose_bone(a, "Neck",   rx=-24.0*p)
+            set_pose_bone(a, "Head",   rx=-26.0*p)
+            set_pose_bone(a, "Leg_FL", rx=62.0*p, ry=-34.0*p); set_pose_bone(a, "Leg_FR", rx=62.0*p, ry=34.0*p)
+            set_pose_bone(a, "Leg_BL", rx=-52.0*p); set_pose_bone(a, "Leg_BR", rx=-52.0*p)
+            set_pose_bone(a, "Tail_1", rx=34.0*p, rz=-36.0*p)
+            return
+        if mode == "frostclaw":
+            # 3B GLACIER STALKER ULTIMATE: 360° Arctic Tail-Whip Cyclone & Dual-Claw Tempest!
+            set_pose_bone(a, "Pelvis", rx=8.0*p, rz=-u*360.0, loc=(0, 0, 0.95*p))
+            set_pose_bone(a, "Spine",  rx=14.0*p)
+            set_pose_bone(a, "Neck",   rx=-18.0*p)
+            set_pose_bone(a, "Head",   rx=-20.0*p)
+            set_pose_bone(a, "Leg_FL", rx=84.0*p, ry=-44.0*p); set_pose_bone(a, "Leg_FR", rx=84.0*p, ry=44.0*p)
+            set_pose_bone(a, "Tail_1", rx=12.0*p, rz=48.0*p); set_pose_bone(a, "Tail_2", rz=54.0*p)
+            if has_tail3: set_pose_bone(a, "Tail_3", rz=58.0*p)
+            return
+        # 2A CINDERFANG ULTIMATE: High Sky-Rear Howl -> Cataclysmic Tectonic Belly-Slam!
+        if u < 0.48:
+            t = u / 0.48; s = t*t*(3-2*t)
+            rear = 64.0*s; z = 1.85*s; nk = 42.0*s; fl = 96.0*s
+        elif u < 0.72:
+            t = (u - 0.48) / 0.24; s = t*t
+            rear = 64.0 - 94.0*s; z = 1.85*(1-s) - 0.55*s; nk = 42.0 - 78.0*s; fl = 96.0 - 82.0*s
+        else:
+            t = (u - 0.72) / 0.28; e = 1.0 - t
+            rear = -30.0*e; z = -0.55*e; nk = -36.0*e; fl = 14.0*e
+        set_pose_bone(a, "Pelvis", rx=rear*0.65, loc=(0, 0.35*p, z))
+        set_pose_bone(a, "Spine",  rx=rear*0.40)
+        set_pose_bone(a, "Chest",  rx=rear*0.40)
+        set_pose_bone(a, "Neck",   rx=nk, rz=math.sin(u*TAU*3)*24.0)
+        set_pose_bone(a, "Head",   rx=nk*0.9, rz=math.sin(u*TAU*3)*26.0)
+        set_pose_bone(a, "Leg_FL", rx=fl, ry=-32.0*p); set_pose_bone(a, "Leg_FR", rx=fl, ry=32.0*p)
+        set_pose_bone(a, "Leg_BL", rx=-rear*0.50); set_pose_bone(a, "Leg_BR", rx=-rear*0.50)
+
     return [
-        ("Boss_Idle",    48, q_idle,    2),
-        ("Boss_Stalk",   24, q_stalk,   1),
-        ("Boss_Attack",  26, q_attack,  1),
-        ("Boss_Special", 38, q_special, 1),
-        ("Boss_Hit",     16, q_hit,     1),
-        ("Boss_Defeat",  36, q_defeat,  2),
+        ("Boss_Idle",     48, q_idle,     2),
+        ("Boss_Stalk",    24, q_stalk,    1),
+        ("Boss_Attack",   26, q_attack,   1),
+        ("Boss_Special",  38, q_special,  1),
+        ("Boss_Dash",     20, q_dash,     1),
+        ("Boss_Ultimate", 42, q_ultimate, 1),
+        ("Boss_Hit",      16, q_hit,      1),
+        ("Boss_Defeat",   36, q_defeat,   2),
     ]
 
 # ==============================================================================
@@ -627,10 +687,31 @@ def sb_defeat(a, u):
     set_pose_bone(a, "Arm_L",  rx=58.0*e, ry=-42.0*e); set_pose_bone(a, "Arm_R", rx=64.0*e, ry=44.0*e)
     set_pose_bone(a, "Leg_L",  rx=45.0*e); set_pose_bone(a, "Shin_L", rx=-85.0*e)
     set_pose_bone(a, "Leg_R",  rx=42.0*e); set_pose_bone(a, "Shin_R", rx=-80.0*e)
+def sb_dash(a, u):
+    # Hydraulic Side-Thruster Evasion Dash with Anchor Guard & Tracking Cannon!
+    p = math.sin(u*math.pi)
+    set_pose_bone(a, "Pelvis",  rx=-12.0*p, ry=20.0*p, loc=(0, 0, 0.55*p - 0.12))
+    set_pose_bone(a, "Torso",   rx=-10.0*p, rz=-28.0*p)
+    set_pose_bone(a, "HeadHat", rz=28.0*p)
+    set_pose_bone(a, "Arm_L",   rx=68.0*p, ry=24.0*p)
+    set_pose_bone(a, "Arm_R",   rx=64.0*p, ry=18.0*p)
+    set_pose_bone(a, "Leg_L",   rx=38.0*p); set_pose_bone(a, "Shin_L", rx=-52.0*p)
+    set_pose_bone(a, "Leg_R",   rx=-26.0*p); set_pose_bone(a, "Shin_R", rx=-34.0*p)
+def sb_ultimate(a, u):
+    # 360° Dreadnought Broadside Cyclone: Both Cannon & Dread Anchor extended horizontally in a 720° spin!
+    p = math.sin(u*math.pi)
+    set_pose_bone(a, "Pelvis",  rx=-6.0*p, rz=u*720.0, loc=(0, 0, 0.65*p))
+    set_pose_bone(a, "Torso",   rx=-8.0*p)
+    set_pose_bone(a, "HeadHat", rx=10.0*p)
+    set_pose_bone(a, "Arm_R",   rx=88.0*p, ry=52.0*p)
+    set_pose_bone(a, "Arm_L",   rx=88.0*p, ry=-52.0*p)
+    set_pose_bone(a, "Leg_L",   rx=24.0*p); set_pose_bone(a, "Shin_L", rx=-36.0*p)
+    set_pose_bone(a, "Leg_R",   rx=24.0*p); set_pose_bone(a, "Shin_R", rx=-36.0*p)
 
 bake_boss_actions(arm1a, [
     ("Boss_Idle", 48, sb_idle, 2), ("Boss_Stalk", 26, sb_stalk, 1),
     ("Boss_Attack", 26, sb_attack, 1), ("Boss_Special", 38, sb_special, 1),
+    ("Boss_Dash", 20, sb_dash, 1), ("Boss_Ultimate", 44, sb_ultimate, 1),
     ("Boss_Hit", 16, sb_hit, 1), ("Boss_Defeat", 36, sb_defeat, 2),
 ])
 all_b1 = robot_parts + [hat] + [eo for eo, _ in extras_b1]
@@ -763,10 +844,31 @@ def sp_defeat(a, u):
     for idx in range(4):
         set_pose_bone(a, f"Leg_L{idx}_Up", ry=-42.0*e); set_pose_bone(a, f"Leg_L{idx}_Lo", ry=-76.0*e)
         set_pose_bone(a, f"Leg_R{idx}_Up", ry= 42.0*e); set_pose_bone(a, f"Leg_R{idx}_Lo", ry= 76.0*e)
+def sp_dash(a, u):
+    # Lightning-fast lateral 8-leg crab-scuttle burst!
+    p = math.sin(u*math.pi)
+    w = math.sin(u*TAU*2)
+    set_pose_bone(a, "Thorax", ry=24.0*p, rz=-14.0*p, loc=(0, 0, 0.72*p))
+    set_pose_bone(a, "Abdomen", ry=-18.0*p, rz=16.0*p)
+    for idx in range(4):
+        set_pose_bone(a, f"Leg_L{idx}_Up", ry=-38.0*p + w*16.0, rz=w*22.0)
+        set_pose_bone(a, f"Leg_R{idx}_Up", ry= 22.0*p - w*16.0, rz=-w*22.0)
+def sp_ultimate(a, u):
+    # Brood-Queen Skyward Abdomen Mortar Launch & Rapid 8-Leg Stomp!
+    p = math.sin(u*math.pi)
+    pulse = math.sin(u*TAU*3.0) * p
+    set_pose_bone(a, "Thorax", rx=-28.0*p + pulse*8.0, loc=(0, -0.25*p, 0.95*p))
+    set_pose_bone(a, "Abdomen", rx=62.0*p + pulse*14.0)
+    set_pose_bone(a, "HeadFangs", rx=28.0*p, rz=pulse*18.0)
+    for idx in range(4):
+        ph = math.sin(u*TAU*3.0 + idx*1.4) * p
+        set_pose_bone(a, f"Leg_L{idx}_Up", ry=-32.0*p + ph*24.0, rz=ph*18.0)
+        set_pose_bone(a, f"Leg_R{idx}_Up", ry= 32.0*p - ph*24.0, rz=-ph*18.0)
 
 bake_boss_actions(arm1b, [
     ("Boss_Idle", 46, sp_idle, 2), ("Boss_Stalk", 20, sp_stalk, 1),
     ("Boss_Attack", 26, sp_attack, 1), ("Boss_Special", 38, sp_special, 1),
+    ("Boss_Dash", 18, sp_dash, 1), ("Boss_Ultimate", 42, sp_ultimate, 1),
     ("Boss_Hit", 16, sp_hit, 1), ("Boss_Defeat", 36, sp_defeat, 2),
 ])
 export_animated_boss(arm1b, [spider], os.path.join(UNITY_BOSS, "JumpingSpider"), "JumpingSpiderBoss", os.path.join(ART_BOSS, "jumping_spider_monster", "JumpingSpiderBoss.blend"), "Boss_Attack", 12)
@@ -1034,10 +1136,33 @@ def ice_defeat(a, u):
     e = u*u*(3-2*u)
     set_pose_bone(a, "Pelvis", rx=-78.0*e, ry=-22.0*e, loc=(0, 0.9*e, -1.6*e))
     set_pose_bone(a, "Arm_L", rx=65.0*e, ry=-45.0*e); set_pose_bone(a, "Arm_R", rx=58.0*e, ry=45.0*e)
+def ice_dash(a, u):
+    # Glacial Ice-Skate Lateral Surge with Sweeping Frost Guard!
+    p = math.sin(u*math.pi)
+    set_pose_bone(a, "Pelvis", rx=-10.0*p, ry=24.0*p, loc=(0, 0, 0.48*p - 0.10))
+    set_pose_bone(a, "Torso", rx=-12.0*p, rz=-30.0*p)
+    set_pose_bone(a, "HeadCrown", rz=26.0*p)
+    set_pose_bone(a, "Arm_L", rx=72.0*p, ry=-34.0*p); set_pose_bone(a, "Forearm_L", rx=36.0*p)
+    set_pose_bone(a, "Arm_R", rx=44.0*p, ry=28.0*p)
+    set_pose_bone(a, "Leg_L", rx=34.0*p); set_pose_bone(a, "Leg_R", rx=-28.0*p)
+def ice_ultimate(a, u):
+    # Absolute-Zero Blizzard Sky-Summon -> Thunderous Two-Handed Glacial Clap!
+    if u < 0.46:
+        t = u/0.46; s = t*t*(3-2*t); z = 1.95*s; arm_rx = 135.0*s; arm_ry = 68.0*s; torso = 24.0*s
+    elif u < 0.72:
+        t = (u-0.46)/0.26; s = t*t*(3-2*t); z = 1.95*(1-s*0.4); arm_rx = 135.0 - 52.0*s; arm_ry = 68.0 - 98.0*s; torso = 24.0 - 46.0*s
+    else:
+        t = (u-0.72)/0.28; e = 1.0 - t; z = 1.17*e; arm_rx = 83.0*e; arm_ry = -30.0*e; torso = -22.0*e
+    set_pose_bone(a, "Pelvis", loc=(0, 0, z))
+    set_pose_bone(a, "Torso", rx=torso)
+    set_pose_bone(a, "HeadCrown", rx=-torso*0.6)
+    set_pose_bone(a, "Arm_L", rx=arm_rx, ry=-arm_ry); set_pose_bone(a, "Forearm_L", rx=28.0)
+    set_pose_bone(a, "Arm_R", rx=arm_rx, ry= arm_ry); set_pose_bone(a, "Forearm_R", rx=28.0)
 
 bake_boss_actions(arm3a, [
     ("Boss_Idle", 48, ice_idle, 2), ("Boss_Stalk", 28, ice_stalk, 1),
     ("Boss_Attack", 28, ice_attack, 1), ("Boss_Special", 40, ice_special, 1),
+    ("Boss_Dash", 20, ice_dash, 1), ("Boss_Ultimate", 44, ice_ultimate, 1),
     ("Boss_Hit", 16, ice_hit, 1), ("Boss_Defeat", 36, ice_defeat, 2),
 ])
 export_animated_boss(arm3a, [o3], os.path.join(UNITY_BOSS, "IceElemental"), "Boss3A_IceElemental", os.path.join(ART_BOSS, "ice_elemental", "Boss3A_IceElemental.blend"), "Boss_Special", 15)
@@ -1241,10 +1366,26 @@ def vg_defeat(a, u):
     set_pose_bone(a, "CoreBody", rx=-68.0*e, ry=42.0*e, loc=(0, 0, -2.1*e))
     for i, (pb, sgn) in enumerate(pod_bones):
         set_pose_bone(a, pb, rx=-48.0*e, ry=sgn*65.0*e)
+def vg_dash(a, u):
+    # High-Speed Phase-Banked Lateral Warp Glide!
+    p = math.sin(u*math.pi)
+    set_pose_bone(a, "CoreBody", rx=-14.0*p, ry=36.0*p, rz=-22.0*p, loc=(0, 0, 1.35 + 0.55*p))
+    set_pose_bone(a, "RocksRing", rz=u*720.0)
+    for i, (pb, sgn) in enumerate(pod_bones):
+        set_pose_bone(a, pb, rx=34.0*p, ry=sgn*44.0*p)
+def vg_ultimate(a, u):
+    # Cosmic Supernova Ascension: High Levitation + 720° Spin + 6-Wing Overload Flare!
+    p = math.sin(u*math.pi)
+    set_pose_bone(a, "CoreBody", rx=24.0*math.sin(u*TAU), rz=u*720.0, loc=(0, 0, 2.85*p + 0.65))
+    set_pose_bone(a, "RocksRing", rz=-u*1080.0)
+    for tb in tent_bones: set_pose_bone(a, tb, rx=-58.0*p)
+    for i, (pb, sgn) in enumerate(pod_bones):
+        set_pose_bone(a, pb, rx=74.0*p, ry=sgn*78.0*p)
 
 bake_boss_actions(arm4a, [
     ("Boss_Idle", 48, vg_idle, 2), ("Boss_Stalk", 26, vg_stalk, 1),
     ("Boss_Attack", 26, vg_attack, 1), ("Boss_Special", 38, vg_special, 1),
+    ("Boss_Dash", 18, vg_dash, 1), ("Boss_Ultimate", 44, vg_ultimate, 1),
     ("Boss_Hit", 16, vg_hit, 1), ("Boss_Defeat", 36, vg_defeat, 2),
 ])
 export_animated_boss(arm4a, b4a, os.path.join(UNITY_BOSS, "VoidGuardian"), "Boss4A_VoidGuardian", os.path.join(ART_BOSS, "void_guardian", "Boss4A_VoidGuardian.blend"), "Boss_Attack", 12)
@@ -1380,12 +1521,33 @@ def xn_defeat(a, u):
     set_pose_bone(a, "Arm_L", rx=60.0*e, ry=-48.0*e); set_pose_bone(a, "Arm_R", rx=54.0*e, ry=48.0*e)
     set_pose_bone(a, "Leg_L", rx=42.0*e); set_pose_bone(a, "Shin_L", rx=-85.0*e)
     set_pose_bone(a, "Leg_R", rx=38.0*e); set_pose_bone(a, "Shin_R", rx=-82.0*e)
+def xn_dash(a, u):
+    # Feral Acrobatic Lateral Predator Vault!
+    p = math.sin(u*math.pi)
+    set_pose_bone(a, "Hips", rx=-16.0*p, ry=32.0*p, rz=-24.0*p, loc=(0, 0.25*p, 1.35*p - 0.14))
+    set_pose_bone(a, "Chest", rx=-14.0*p, rz=22.0*p)
+    set_pose_bone(a, "Head", rx=18.0*p, rz=24.0*p)
+    set_pose_bone(a, "Arm_L", rx=66.0*p, ry=-54.0*p); set_pose_bone(a, "Arm_R", rx=66.0*p, ry=54.0*p)
+    set_pose_bone(a, "Leg_L", rx=52.0*p); set_pose_bone(a, "Shin_L", rx=-68.0*p)
+    set_pose_bone(a, "Leg_R", rx=34.0*p); set_pose_bone(a, "Shin_R", rx=-52.0*p)
+def xn_ultimate(a, u):
+    # Xeno Overlord Sky-Vault & 720° Hurricane Scythe Storm!
+    p = math.sin(u*math.pi)
+    slash = math.sin(u*TAU*3.0)*48.0*p
+    set_pose_bone(a, "Hips", rx=-12.0*p, rz=u*720.0, loc=(0, 0, 2.55*p))
+    set_pose_bone(a, "Chest", rx=20.0*p)
+    set_pose_bone(a, "Head", rx=-22.0*p)
+    set_pose_bone(a, "Arm_L", rx=88.0*p + slash, ry=-72.0*p); set_pose_bone(a, "Forearm_L", rx=36.0*p)
+    set_pose_bone(a, "Arm_R", rx=88.0*p - slash, ry= 72.0*p); set_pose_bone(a, "Forearm_R", rx=36.0*p)
+    set_pose_bone(a, "Leg_L", rx=46.0*p); set_pose_bone(a, "Shin_L", rx=-66.0*p)
+    set_pose_bone(a, "Leg_R", rx=46.0*p); set_pose_bone(a, "Shin_R", rx=-66.0*p)
 
 bake_boss_actions(arm4b, [
     ("Boss_Idle", 46, xn_idle, 2), ("Boss_Stalk", 22, xn_stalk, 1),
     ("Boss_Attack", 26, xn_attack, 1), ("Boss_Special", 36, xn_special, 1),
+    ("Boss_Dash", 18, xn_dash, 1), ("Boss_Ultimate", 42, xn_ultimate, 1),
     ("Boss_Hit", 16, xn_hit, 1), ("Boss_Defeat", 36, xn_defeat, 2),
 ])
 export_animated_boss(arm4b, [o4b], os.path.join(UNITY_BOSS, "MonsterAlien"), "Boss4B_MonsterAlien", os.path.join(ART_BOSS, "monster_alien", "Boss4B_MonsterAlien.blend"), "Boss_Attack", 12)
 
-print("\nALL 8 REAL 3D WORLD BOSSES RIGGED, ANIMATED (6 CLIPS EACH = 48 BOSS ANIMATIONS!), & EXPORTED!")
+print("\nALL 8 REAL 3D WORLD BOSSES RIGGED, ANIMATED (8 CLIPS EACH = 64 BOSS ANIMATIONS!), & EXPORTED!")

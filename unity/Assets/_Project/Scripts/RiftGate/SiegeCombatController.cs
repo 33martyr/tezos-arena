@@ -16,19 +16,11 @@ namespace TezosArena.RiftGate
     }
 
     /// <summary>
-    /// Full Siege-Worlds / Ratchet-inspired zero-GC Arena Combat Engine:
+    /// Full Siege-Worlds / Ratchet-inspired zero-GC Arena & 3P Co-Op Raid Combat Engine:
     /// - Hero Heavy Plasma Assault Cannon (LMB / R2), Rifle Shock-Bash (F / Square), Rift Nova Launcher (Q / R1)
-    /// - Real shootable Explosive Barrels with massive AoE boss blast damage
-    /// - Lore-Accurate 3D Signature Weapons, Lingering Ground Hazards & Physical Charge/Pounce Attacks for ALL 8 World Bosses:
-    ///   * 1A Captain Scrapbeard: Tumbling Flaming Pirate Powder-Kegs + Hurling 3D Iron/Brass Dread Pirate Anchors
-    ///   * 1B Arachno-Corsair: Venomous Silk Spiderweb Cocoons -> Sticky Floor Spiderweb Snares + Sky-Pounce Fang Bite
-    ///   * 2A Cinderfang Behemoth: Spat 3D Molten Lava Globs -> Bubbling Molten Lava Pools + Volcanic Lava Eruption
-    ///   * 2B Ember Hellhound: Searing Horned Brimstone Hellfire Breath + Blazing Horned Demon Bull-Charge Gore
-    ///   * 3A Cryo-Leviathan: Jagged 3D Glacial Cryo-Lances + Shattering Sub-Zero Chasing 3D Ice-Spire Fissures
-    ///   * 3B Glacier Stalker: Wide Curved 3D Razor Frost-Claw Slash Crescents + Apex Polar Frost-Claw Maul
-    ///   * 4A Astral Voidlord: 4.2m Orbital Void Laser Lances + Space-Warping 3D Black-Hole Gravity Singularities
-    ///   * 4B Xeno-Stalker: Spinning 3D Crossed Bioluminescent X-Scythes -> Corrosive Acid Pools + 360° Scythe Rend
-    /// - Player HP + regenerating Energy Shield + full Dodge i-Frame protection + Co-Op Squad Raid Mode
+    /// - True 3-Player Co-Op Raid Scaling (9,800 Raid Boss HP, +30% Raid Damage, 1.32x Attack Tempo, +18% Mobility,
+    ///   Dynamic Raid Threat/Aggro Switching, Multi-Target Raid Crossfire, Vulnerable Teammates w/ 360° Dodge-Rolls & Fast-Revive!)
+    /// - Expanded 4-Attack Signature Moveset (Primary + Tactical Flank/Lead + Special + Tier-3 Ultimate) for ALL 8 World Bosses!
     /// </summary>
     public sealed class SiegeCombatController : MonoBehaviour
     {
@@ -56,7 +48,7 @@ namespace TezosArena.RiftGate
         public ExplosiveBarrelTarget[] barrels;
         public CoopSquadBot[] coopBots;
 
-        // Public HUD state
+        // Public HUD & Raid state
         public float HeroMaxHp { get; private set; } = 100f;
         public float HeroHp { get; private set; } = 100f;
         public float HeroMaxShield { get; private set; } = 50f;
@@ -70,6 +62,11 @@ namespace TezosArena.RiftGate
         public bool IsVictory { get; private set; }
         public bool IsDefeat { get; private set; }
         public bool IsCoopActive { get; private set; }
+        public int ActivePlayerCount => IsCoopActive ? 3 : 1;
+        public float RaidDamageMultiplier => IsCoopActive ? 1.30f : 1.0f;
+        public float RaidTempoMultiplier => IsCoopActive ? 1.32f : 1.0f;
+        public float RaidHazardScale => IsCoopActive ? 1.16f : 1.0f;
+        public string ActiveAggroTargetLabel => _activeBoss != null ? _activeBoss.ActiveAggroCallsign : "YOU";
         public float RunElapsedSeconds { get; private set; }
         public float ScreenDamageFlash { get; private set; }
         public bool IsPaused { get; set; }
@@ -82,21 +79,24 @@ namespace TezosArena.RiftGate
         private const float BlasterFireRate = 0.155f;
         private const float NovaCooldownDuration = 4.2f;
         private const float ShieldRegenDelay = 3.2f;
-        private const int BossSignaturePoolCount = 28;
-        private const int TotalBoltPoolCount = 56;
-        private const int GroundHazardPoolCount = 18;
+        private const int BossSignaturePoolCount = 40;
+        private const int TotalBoltPoolCount = 68;
+        private const int GroundHazardPoolCount = 24;
 
         private float _blasterTimer;
         private float _novaCooldown;
         private float _wrenchDamageCooldown;
-        private float _bossAttackTimer = 2.0f;
+        private float _bossAttackTimer = 1.9f;
         private int _bossAttackCount;
         private float _pendingBossBurstDelay;
         private int _pendingBossStreamShots;
-        private bool _pendingBossIsSpecial;
+        private BossAttackTier _pendingBossTier;
         private float _bossMeleeHitCooldown;
         private float _groundHazardDamageCooldown;
+        private float _botHazardDamageCooldown;
         private float _chargeTrailDropTimer;
+        private float _raidAggroSwitchTimer = 4.5f;
+        private int _raidAggroSlot;
         private float _shieldDelayTimer;
         private float _comboDecayTimer;
 
@@ -149,22 +149,25 @@ namespace TezosArena.RiftGate
             public string sourceLabel;
         }
 
-        private struct PendingFissureSpire
+        private struct PendingGroundEruption
         {
+            public BossHazardKind kind;
             public Vector3 worldPos;
             public float delay;
             public float eruptDamage;
+            public string sourceLabel;
         }
 
         private readonly List<PooledBolt> _bolts = new List<PooledBolt>(TotalBoltPoolCount);
-        private readonly List<PooledBlast> _blasts = new List<PooledBlast>(24);
+        private readonly List<PooledBlast> _blasts = new List<PooledBlast>(28);
         private readonly List<PooledGroundHazard> _hazards = new List<PooledGroundHazard>(GroundHazardPoolCount);
-        private readonly List<PendingFissureSpire> _pendingFissures = new List<PendingFissureSpire>(16);
+        private readonly List<PendingGroundEruption> _pendingEruptions = new List<PendingGroundEruption>(24);
 
         private void Start()
         {
             IsCoopActive = !isHubSandboxMode && RiftRunContext.IsCoopSquadEnabled;
-            BossMaxHp = IsCoopActive ? 5400f : 3400f;
+            // True 3P Co-Op Raid Scaling (9,800 Raid HP vs 3,600 Solo HP — ready for real 3P multiplayer!)
+            BossMaxHp = IsCoopActive ? 9800f : 3600f;
             BossHp = BossMaxHp;
             HeroHp = HeroMaxHp;
             HeroShield = HeroMaxShield;
@@ -185,13 +188,14 @@ namespace TezosArena.RiftGate
                     if (coopBots[i] != null)
                     {
                         coopBots[i].gameObject.SetActive(IsCoopActive);
-                        coopBots[i].totalDamageDealt = 0f;
+                        coopBots[i].ResetBotState();
                     }
                 }
             }
 
             CreatePools();
             ResolveActiveBoss();
+            ApplyRaidScalingToBoss();
         }
 
         private void ResolveActiveBoss()
@@ -213,6 +217,13 @@ namespace TezosArena.RiftGate
                     break;
                 }
             }
+        }
+
+        private void ApplyRaidScalingToBoss()
+        {
+            if (_activeBoss == null) return;
+            _activeBoss.RaidMobilityMultiplier = IsCoopActive ? 1.18f : 1.0f;
+            if (heroMotor != null) _activeBoss.SetAggroTarget(heroMotor.transform, "YOU");
         }
 
         private BossSignatureMaterials BuildSignatureMaterialPack()
@@ -242,7 +253,7 @@ namespace TezosArena.RiftGate
             {
                 GameObject g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 g.name = $"Bolt_{i}";
-                g.layer = 2; // Ignore Raycast
+                g.layer = 2;
                 g.transform.SetParent(poolRoot.transform, false);
                 Destroy(g.GetComponent<Collider>());
                 Renderer coreRend = g.GetComponent<Renderer>();
@@ -279,7 +290,7 @@ namespace TezosArena.RiftGate
                 });
             }
 
-            for (int i = 0; i < 24; i++)
+            for (int i = 0; i < 28; i++)
             {
                 GameObject g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 g.name = $"Blast_{i}";
@@ -314,6 +325,7 @@ namespace TezosArena.RiftGate
         {
             IsVictory = false;
             IsDefeat = false;
+            BossMaxHp = IsCoopActive ? 9800f : 3600f;
             BossHp = BossMaxHp;
             BossPhase = 1;
             HeroHp = HeroMaxHp;
@@ -324,12 +336,16 @@ namespace TezosArena.RiftGate
             ActiveBossAttackCallout = "";
             BossAttackCalloutTimer = 0f;
             LastDamageSourceDescription = "";
-            _bossAttackTimer = 1.6f;
+            _bossAttackTimer = 1.45f;
+            _bossAttackCount = 0;
             _pendingBossStreamShots = 0;
             _pendingBossBurstDelay = 0f;
             _bossMeleeHitCooldown = 0f;
             _groundHazardDamageCooldown = 0f;
-            _pendingFissures.Clear();
+            _botHazardDamageCooldown = 0f;
+            _raidAggroSwitchTimer = 4.2f;
+            _raidAggroSlot = 0;
+            _pendingEruptions.Clear();
 
             for (int i = 0; i < _bolts.Count; i++)
                 if (_bolts[i].go != null) _bolts[i].go.SetActive(false);
@@ -340,17 +356,14 @@ namespace TezosArena.RiftGate
             {
                 _activeBoss.EnrageMultiplier = 1.0f;
                 _activeBoss.ResetBossState();
+                ApplyRaidScalingToBoss();
             }
             if (heroMotor != null) heroMotor.ResetToSpawn();
             if (coopBots != null)
             {
                 for (int i = 0; i < coopBots.Length; i++)
                 {
-                    if (coopBots[i] != null)
-                    {
-                        coopBots[i].totalDamageDealt = 0f;
-                        coopBots[i].SetVictory(false);
-                    }
+                    if (coopBots[i] != null) coopBots[i].ResetBotState();
                 }
             }
         }
@@ -361,7 +374,11 @@ namespace TezosArena.RiftGate
             if (IsPaused) return;
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
 
-            if (_activeBoss == null) ResolveActiveBoss();
+            if (_activeBoss == null)
+            {
+                ResolveActiveBoss();
+                ApplyRaidScalingToBoss();
+            }
 
             ScreenDamageFlash = Mathf.MoveTowards(ScreenDamageFlash, 0f, dt * 2.4f);
             if (BossAttackCalloutTimer > 0f) BossAttackCalloutTimer = Mathf.Max(0f, BossAttackCalloutTimer - dt);
@@ -380,19 +397,20 @@ namespace TezosArena.RiftGate
             _wrenchDamageCooldown = Mathf.Max(0f, _wrenchDamageCooldown - dt);
             _bossMeleeHitCooldown = Mathf.Max(0f, _bossMeleeHitCooldown - dt);
             _groundHazardDamageCooldown = Mathf.Max(0f, _groundHazardDamageCooldown - dt);
+            _botHazardDamageCooldown = Mathf.Max(0f, _botHazardDamageCooldown - dt);
             _chargeTrailDropTimer = Mathf.Max(0f, _chargeTrailDropTimer - dt);
             _comboDecayTimer = Mathf.Max(0f, _comboDecayTimer - dt);
             if (_comboDecayTimer <= 0f) ComboHits = 0;
 
-            // Regenerate energy shield out of combat damage
             if (_shieldDelayTimer > 0f) _shieldDelayTimer -= dt;
             else if (HeroShield < HeroMaxShield) HeroShield = Mathf.Min(HeroMaxShield, HeroShield + 14f * dt);
 
             HandleHeroWeapons();
             UpdateCoopSquad(dt);
+            UpdateRaidAggroTable(dt);
             UpdateBossAttacks(dt);
             UpdateBossMeleeHits(dt);
-            UpdatePendingFissures(dt);
+            UpdatePendingEruptions(dt);
             UpdateGroundHazards(dt);
             UpdateBolts(dt);
         }
@@ -400,7 +418,47 @@ namespace TezosArena.RiftGate
         private void AnnounceBossAttack(string callout)
         {
             ActiveBossAttackCallout = callout;
-            BossAttackCalloutTimer = 2.25f;
+            BossAttackCalloutTimer = 2.40f;
+        }
+
+        private void UpdateRaidAggroTable(float dt)
+        {
+            if (_activeBoss == null || heroMotor == null) return;
+            if (!IsCoopActive || coopBots == null || coopBots.Length == 0)
+            {
+                if (_activeBoss.ActiveCombatTarget != heroMotor.transform)
+                    _activeBoss.SetAggroTarget(heroMotor.transform, "YOU");
+                return;
+            }
+
+            // Immediately drop aggro off a downed teammate back onto a living raider!
+            bool currentTargetDowned = false;
+            for (int i = 0; i < coopBots.Length; i++)
+            {
+                if (coopBots[i] != null && _activeBoss.ActiveCombatTarget == coopBots[i].transform && coopBots[i].IsDowned)
+                {
+                    currentTargetDowned = true;
+                    break;
+                }
+            }
+
+            _raidAggroSwitchTimer -= dt;
+            if (!currentTargetDowned && _raidAggroSwitchTimer > 0f) return;
+
+            _raidAggroSwitchTimer = Random.Range(4.6f, 6.4f);
+            // Weighted raid threat cycle: YOU -> VEX -> YOU -> KORA (keeps player heavily engaged while pressuring squadmates!)
+            _raidAggroSlot = (_raidAggroSlot + 1) % 4;
+            if (_raidAggroSlot == 1 && coopBots.Length > 0 && coopBots[0] != null && coopBots[0].gameObject.activeInHierarchy && !coopBots[0].IsDowned)
+            {
+                _activeBoss.SetAggroTarget(coopBots[0].transform, coopBots[0].callsign);
+                return;
+            }
+            if (_raidAggroSlot == 3 && coopBots.Length > 1 && coopBots[1] != null && coopBots[1].gameObject.activeInHierarchy && !coopBots[1].IsDowned)
+            {
+                _activeBoss.SetAggroTarget(coopBots[1].transform, coopBots[1].callsign);
+                return;
+            }
+            _activeBoss.SetAggroTarget(heroMotor.transform, "YOU");
         }
 
         private void HandleHeroWeapons()
@@ -415,7 +473,6 @@ namespace TezosArena.RiftGate
             Vector3 fireDir = (aimPoint - muzzle);
             fireDir = fireDir.sqrMagnitude > 0.001f ? fireDir.normalized : heroMotor.transform.forward;
 
-            // 1. Primary Heavy Plasma Assault Cannon (LMB / RT / R2)
             if ((snap.ShootPressed || snap.ShootHeld || snap.ShootAnalog > 0.25f) && _blasterTimer <= 0f)
             {
                 _blasterTimer = BlasterFireRate;
@@ -423,7 +480,6 @@ namespace TezosArena.RiftGate
                 SpawnPlayerOrBotBolt(muzzle, fireDir * 64f, 48f, 0.36f, isExplosive: false, playerBoltMat, null);
             }
 
-            // 2. Underbarrel Rift Nova Special Launcher (Q / RB / R1)
             if (snap.SpecialPressed && _novaCooldown <= 0f)
             {
                 _novaCooldown = NovaCooldownDuration;
@@ -432,7 +488,6 @@ namespace TezosArena.RiftGate
                 SpawnPlayerOrBotBolt(muzzle, fireDir * 46f, 265f, 0.82f, isExplosive: true, novaRocketMat, null);
             }
 
-            // 3. Close-Quarters Plasma Rifle Shock-Bash (F / X / Square)
             if (snap.MeleePressed && _wrenchDamageCooldown <= 0f)
             {
                 int comboStep = Mathf.Clamp(heroMotor.MeleeComboIndex, 1, 3);
@@ -498,11 +553,12 @@ namespace TezosArena.RiftGate
         private void UpdateCoopSquad(float dt)
         {
             if (!IsCoopActive || coopBots == null || _activeBossTransform == null) return;
+            Vector3 heroPos = heroMotor != null ? heroMotor.transform.position : Vector3.zero;
             for (int i = 0; i < coopBots.Length; i++)
             {
                 CoopSquadBot bot = coopBots[i];
                 if (bot == null || !bot.gameObject.activeInHierarchy) continue;
-                if (bot.TickAndShouldFire(_activeBossTransform, dt, out Vector3 origin, out Vector3 dir))
+                if (bot.TickAndShouldFire(_activeBossTransform, heroPos, dt, out Vector3 origin, out Vector3 dir))
                 {
                     SpawnPlayerOrBotBolt(origin, dir * 52f, bot.boltDamage, 0.34f, isExplosive: false, playerBoltMat, bot);
                 }
@@ -515,73 +571,206 @@ namespace TezosArena.RiftGate
 
             float hpPct = BossHp / Mathf.Max(BossMaxHp, 1f);
             BossPhase = hpPct > 0.60f ? 1 : (hpPct > 0.25f ? 2 : 3);
-            _activeBoss.EnrageMultiplier = BossPhase == 1 ? 1.0f : (BossPhase == 2 ? 1.25f : 1.55f);
+            _activeBoss.EnrageMultiplier = BossPhase == 1 ? 1.0f : (BossPhase == 2 ? 1.26f : 1.56f);
+            _activeBoss.RaidMobilityMultiplier = IsCoopActive ? 1.18f : 1.0f;
 
-            // Emit queued elemental projectiles right at the jaw-snap / cannon-blast / anchor-hurl peak of the boss animation!
             if (_pendingBossStreamShots > 0)
             {
                 _pendingBossBurstDelay -= dt;
                 if (_pendingBossBurstDelay <= 0f)
                 {
-                    EmitBossSignatureAttack(_pendingBossIsSpecial, _pendingBossStreamShots);
+                    EmitBossSignatureAttack(_pendingBossTier, _pendingBossStreamShots);
                     _pendingBossStreamShots--;
-                    _pendingBossBurstDelay = 0.12f;
+                    _pendingBossBurstDelay = 0.11f;
                 }
             }
 
             _bossAttackTimer -= dt;
             if (_bossAttackTimer > 0f) return;
 
-            _bossAttackTimer = BossPhase == 1 ? 2.40f : (BossPhase == 2 ? 1.85f : 1.40f);
+            float baseInterval = BossPhase == 1 ? 2.40f : (BossPhase == 2 ? 1.85f : 1.42f);
+            _bossAttackTimer = baseInterval / RaidTempoMultiplier;
             _bossAttackCount++;
-            // Trigger Special Signature Attack on attack #2, #5, #8... so players experience BOTH signature attacks quickly!
-            bool isSpecialAttack = (_bossAttackCount % 3 == 2);
-            _activeBoss.TriggerAttackAnim(isSpecialAttack);
+
+            // 4-Attack Rotation across ALL 8 Bosses:
+            // Cycle: 1 = Primary, 2 = Tactical (preceded by Flank-Dash!), 3 = Special, 4 = ULTIMATE!
+            int slot = _bossAttackCount % 4;
+            BossAttackTier tier;
+            if (slot == 0)
+                tier = BossAttackTier.Ultimate;
+            else if (slot == 3)
+                tier = BossAttackTier.Special;
+            else if (slot == 2)
+                tier = BossAttackTier.Tactical;
+            else
+                tier = BossAttackTier.Primary;
+
+            // On Tactical attacks, chain an instant lateral Flank-Dash first if cooldown permits, otherwise fire immediately!
+            if (tier == BossAttackTier.Tactical && !_activeBoss.IsDashing && Random.value < 0.65f)
+            {
+                _activeBoss.TriggerTacticalDash(isBackstep: false);
+            }
+
+            _activeBoss.TriggerAttackAnim(tier);
+            _pendingBossTier = tier;
+            _pendingBossBurstDelay = tier == BossAttackTier.Ultimate ? 0.44f : (tier == BossAttackTier.Special ? 0.36f : (tier == BossAttackTier.Tactical ? 0.22f : 0.26f));
 
             BossAnimArchetype arch = _activeBoss.archetype;
-            _pendingBossIsSpecial = isSpecialAttack;
-            _pendingBossBurstDelay = isSpecialAttack ? 0.38f : 0.26f;
-
-            // Multi-shot breath streams for 2A Cinderfang Lava Spit & 2B Ember Hellhound Flamethrower Cone
-            if (!isSpecialAttack && arch == BossAnimArchetype.VolcanicBeast)
-                _pendingBossStreamShots = BossPhase + 2; // 3..5 spat Molten Lava Globs -> Lava Pools!
-            else if (!isSpecialAttack && arch == BossAnimArchetype.EmberDemonHound)
-                _pendingBossStreamShots = BossPhase + 3; // 4..6 sweeping Horned Brimstone Skulls!
+            int raidBonusShots = IsCoopActive ? 1 : 0;
+            if (tier == BossAttackTier.Primary && arch == BossAnimArchetype.VolcanicBeast)
+                _pendingBossStreamShots = BossPhase + 2 + raidBonusShots;
+            else if (tier == BossAttackTier.Primary && arch == BossAnimArchetype.EmberDemonHound)
+                _pendingBossStreamShots = BossPhase + 3 + raidBonusShots;
             else
                 _pendingBossStreamShots = 1;
         }
 
-        private void EmitBossSignatureAttack(bool isSpecial, int streamRemaining)
+        private Vector3 GetTargetAimPosition(bool leadVelocity)
+        {
+            Transform tgt = _activeBoss != null ? _activeBoss.ActiveCombatTarget : null;
+            if (tgt == null && heroMotor != null) tgt = heroMotor.transform;
+            if (tgt == null) return Vector3.zero;
+
+            Vector3 pos = tgt.position + Vector3.up * 1.02f;
+            if (leadVelocity && heroMotor != null && tgt == heroMotor.transform)
+            {
+                // Predictive target velocity leading so running in a straight line without rolling/weaving gets punished!
+                pos += heroMotor.PlanarVelocity * (IsCoopActive ? 0.38f : 0.28f);
+            }
+            return pos;
+        }
+
+        private int CollectRaidSecondaryTargets(Transform primaryTarget, Vector3[] outPositions)
+        {
+            int count = 0;
+            if (!IsCoopActive) return 0;
+
+            if (heroMotor != null && heroMotor.transform != primaryTarget)
+            {
+                outPositions[count++] = heroMotor.transform.position + Vector3.up * 1.0f;
+            }
+            if (coopBots != null)
+            {
+                for (int i = 0; i < coopBots.Length && count < outPositions.Length; i++)
+                {
+                    CoopSquadBot bot = coopBots[i];
+                    if (bot != null && bot.gameObject.activeInHierarchy && !bot.IsDowned && bot.transform != primaryTarget)
+                    {
+                        outPositions[count++] = bot.transform.position + Vector3.up * 1.0f;
+                    }
+                }
+            }
+            return count;
+        }
+
+        private readonly Vector3[] _raidExtraTargets = new Vector3[3];
+
+        private void EmitBossSignatureAttack(BossAttackTier tier, int streamRemaining)
         {
             if (_activeBoss == null || heroMotor == null) return;
 
             BossAnimArchetype arch = _activeBoss.archetype;
             Vector3 muzzle = _activeBoss.AttackMuzzlePosition;
-            Vector3 target = heroMotor.transform.position + Vector3.up * 1.02f;
+            Transform primaryTf = _activeBoss.ActiveCombatTarget;
+            bool leadAim = (tier == BossAttackTier.Tactical || (IsCoopActive && BossPhase >= 2));
+            Vector3 target = GetTargetAimPosition(leadAim);
             Vector3 toTarget = target - muzzle;
             float dist = Mathf.Max(toTarget.magnitude, 1.5f);
             Vector3 baseDir = toTarget / dist;
-            Vector3 horizToHero = new Vector3(toTarget.x, 0f, toTarget.z);
-            horizToHero = horizToHero.sqrMagnitude > 0.01f ? horizToHero.normalized : _activeBossTransform.forward;
+            Vector3 horizToTarget = new Vector3(toTarget.x, 0f, toTarget.z);
+            horizToTarget = horizToTarget.sqrMagnitude > 0.01f ? horizToTarget.normalized : _activeBossTransform.forward;
+
+            int raidBonusCount = IsCoopActive ? 2 : 0;
+            float dmgScale = RaidDamageMultiplier;
+            int extraTargetCount = (tier == BossAttackTier.Special || tier == BossAttackTier.Ultimate)
+                ? CollectRaidSecondaryTargets(primaryTf, _raidExtraTargets)
+                : 0;
 
             // =========================================================================
-            // 1A: CAPTAIN SCRAPBEARD — Flaming Pirate Powder-Keg Barrels & Spinning 3D Dread Pirate Anchors!
+            // 1A: CAPTAIN SCRAPBEARD (4 Attacks: Powder-Keg Barrage, Chain-Shot Sweep, Dread Anchors, 360° Broadside Cyclone + Armada Mortars!)
             // =========================================================================
             if (arch == BossAnimArchetype.HeavyPirateMech)
             {
                 Material cMat = cannonballMat != null ? cannonballMat : bossOrbMat;
                 Material fBlast = fireBlastMat != null ? fireBlastMat : blastVfxMat;
 
-                if (isSpecial)
+                if (tier == BossAttackTier.Ultimate)
+                {
+                    AnnounceBossAttack("CAPTAIN SCRAPBEARD: 360° BROADSIDE CYCLONE & ARMADA MORTARS!");
+                    SpawnBlast(_activeBossTransform.position + Vector3.up * 2.2f, 3.6f, 0.22f, fBlast);
+                    int ringCount = 10 + BossPhase * 2 + raidBonusCount;
+                    for (int i = 0; i < ringCount; i++)
+                    {
+                        float ang = (360f / ringCount) * i;
+                        Vector3 dir = Quaternion.Euler(0f, ang, 0f) * Vector3.forward;
+                        bool useKeg = (i % 2 == 0);
+                        SpawnBossSignatureProjectile(
+                            useKeg ? BossProjectileKind.PiratePowderKeg : BossProjectileKind.PirateChainCannonball,
+                            _activeBossTransform.position + Vector3.up * 2.2f + dir * 1.8f,
+                            dir * (24f + BossPhase * 2f) + Vector3.up * 2.4f,
+                            dmg: 21f * dmgScale,
+                            radius: 1.05f,
+                            isExplosive: true,
+                            trailMat: cMat,
+                            blastMat: fBlast,
+                            sourceLabel: "Captain Scrapbeard's 360° Dreadnought Broadside Cyclone",
+                            spinDegPerSec: useKeg ? new Vector3(460f, 180f, 95f) : new Vector3(0f, 760f, 0f),
+                            gravityAccel: -4.8f,
+                            trailWidth: 0.48f,
+                            trailTime: 0.22f,
+                            knockbackForce: 11.0f);
+                    }
+                    // Armada Warship Overhead Mortar Shells dropping onto primary target AND all Co-Op Raid teammates!
+                    DropOverheadMortar(target, BossProjectileKind.PiratePowderKeg, 22f * dmgScale, cMat, fBlast,
+                        "Captain Scrapbeard's Armada Warship Mortar", BossHazardKind.None);
+                    for (int t = 0; t < extraTargetCount; t++)
+                    {
+                        DropOverheadMortar(_raidExtraTargets[t], BossProjectileKind.PiratePowderKeg, 20f * dmgScale, cMat, fBlast,
+                            "Captain Scrapbeard's Armada Warship Mortar", BossHazardKind.None);
+                    }
+                    return;
+                }
+
+                if (tier == BossAttackTier.Tactical)
+                {
+                    AnnounceBossAttack("CAPTAIN SCRAPBEARD: GRAPPLING CHAIN-SHOT SWEEP!");
+                    SpawnBlast(muzzle, 2.0f, 0.14f, cMat);
+                    int count = 3 + raidBonusCount;
+                    float spread = 28f + raidBonusCount * 6f;
+                    float spd = 32f + BossPhase * 2.5f;
+                    for (int i = 0; i < count; i++)
+                    {
+                        float frac = count > 1 ? ((float)i / (count - 1) - 0.5f) : 0f;
+                        Vector3 dir = Quaternion.Euler(0f, frac * spread, 0f) * horizToTarget;
+                        SpawnBossSignatureProjectile(
+                            BossProjectileKind.PirateChainCannonball,
+                            new Vector3(muzzle.x, 1.15f, muzzle.z),
+                            dir * spd,
+                            dmg: 17f * dmgScale,
+                            radius: 1.16f,
+                            isExplosive: false,
+                            trailMat: cMat,
+                            blastMat: fBlast,
+                            sourceLabel: "Captain Scrapbeard's Grappling Chain-Shot",
+                            spinDegPerSec: new Vector3(0f, 820f, 0f),
+                            gravityAccel: 0f,
+                            trailWidth: 0.54f,
+                            trailTime: 0.20f,
+                            knockbackForce: 10.5f,
+                            slowDuration: 2.0f);
+                    }
+                    return;
+                }
+
+                if (tier == BossAttackTier.Special)
                 {
                     AnnounceBossAttack("CAPTAIN SCRAPBEARD: HURLING DREAD PIRATE ANCHORS!");
                     Vector3 anchorOrigin = _activeBoss.SecondaryMuzzlePosition;
                     SpawnBlast(anchorOrigin, 2.3f, 0.16f, cMat);
-
                     Vector3 toFromAnchor = (target - anchorOrigin);
                     float aDist = Mathf.Max(toFromAnchor.magnitude, 1.5f);
                     Vector3 aDir = toFromAnchor / aDist;
-                    int anchorCount = BossPhase == 1 ? 3 : (BossPhase == 2 ? 4 : 5);
+                    int anchorCount = BossPhase + 2 + (IsCoopActive ? 1 : 0);
                     float spread = 46f;
                     float spd = 26f + BossPhase * 2.5f;
                     for (int i = 0; i < anchorCount; i++)
@@ -591,97 +780,130 @@ namespace TezosArena.RiftGate
                         float flightT = aDist / spd;
                         Vector3 vel = dir * spd + Vector3.up * (0.5f * 4.5f * flightT);
                         SpawnBossSignatureProjectile(
-                            BossProjectileKind.PirateAnchor,
-                            anchorOrigin,
-                            vel,
-                            dmg: 24f,
-                            radius: 1.20f,
-                            isExplosive: true,
-                            trailMat: cMat,
-                            blastMat: fBlast,
+                            BossProjectileKind.PirateAnchor, anchorOrigin, vel,
+                            dmg: 24f * dmgScale, radius: 1.22f, isExplosive: true,
+                            trailMat: cMat, blastMat: fBlast,
                             sourceLabel: "Captain Scrapbeard's Hurling Dread Pirate Anchor",
-                            spinDegPerSec: new Vector3(560f, 0f, 35f),
-                            gravityAccel: -4.5f,
-                            trailWidth: 0.52f,
-                            trailTime: 0.24f,
-                            knockbackForce: 13.5f);
+                            spinDegPerSec: new Vector3(560f, 0f, 35f), gravityAccel: -4.5f,
+                            trailWidth: 0.52f, trailTime: 0.24f, knockbackForce: 13.5f);
                     }
-                }
-                else
-                {
-                    AnnounceBossAttack("CAPTAIN SCRAPBEARD: FLAMING POWDER-KEG BARRAGE!");
-                    SpawnBlast(muzzle, 2.2f, 0.15f, fBlast);
-                    int count = BossPhase + 2; // 3..5 tumbling Pirate Powder-Keg Barrels!
-                    float spread = 34f + BossPhase * 6f;
-                    float spd = 24f + BossPhase * 2.5f;
-                    for (int i = 0; i < count; i++)
+                    for (int t = 0; t < extraTargetCount; t++)
                     {
-                        float frac = count > 1 ? ((float)i / (count - 1) - 0.5f) : 0f;
-                        Vector3 dir = Quaternion.Euler(0f, frac * spread, 0f) * baseDir;
-                        float flightT = dist / spd;
-                        Vector3 vel = dir * spd + Vector3.up * (0.5f * 7.8f * flightT + 0.8f);
+                        Vector3 d = (_raidExtraTargets[t] - anchorOrigin).normalized;
                         SpawnBossSignatureProjectile(
-                            BossProjectileKind.PiratePowderKeg,
-                            muzzle,
-                            vel,
-                            dmg: 18f,
-                            radius: 0.98f,
-                            isExplosive: true,
-                            trailMat: fireballMat != null ? fireballMat : cMat,
-                            blastMat: fBlast,
-                            sourceLabel: "Captain Scrapbeard's Flaming Pirate Powder-Keg",
-                            spinDegPerSec: new Vector3(460f, 180f, 95f),
-                            gravityAccel: -7.8f,
-                            trailWidth: 0.46f,
-                            trailTime: 0.22f,
-                            knockbackForce: 8.5f);
+                            BossProjectileKind.PirateAnchor, anchorOrigin, d * spd + Vector3.up * 1.8f,
+                            dmg: 22f * dmgScale, radius: 1.18f, isExplosive: true,
+                            trailMat: cMat, blastMat: fBlast,
+                            sourceLabel: "Captain Scrapbeard's Hurling Dread Pirate Anchor",
+                            spinDegPerSec: new Vector3(560f, 0f, 35f), gravityAccel: -4.5f,
+                            trailWidth: 0.50f, trailTime: 0.22f, knockbackForce: 12.5f);
                     }
+                    return;
+                }
+
+                AnnounceBossAttack("CAPTAIN SCRAPBEARD: FLAMING POWDER-KEG BARRAGE!");
+                SpawnBlast(muzzle, 2.2f, 0.15f, fBlast);
+                int kegCount = BossPhase + 2 + raidBonusCount;
+                float kegSpread = 34f + BossPhase * 6f + raidBonusCount * 5f;
+                float kegSpd = 24f + BossPhase * 2.5f;
+                for (int i = 0; i < kegCount; i++)
+                {
+                    float frac = kegCount > 1 ? ((float)i / (kegCount - 1) - 0.5f) : 0f;
+                    Vector3 dir = Quaternion.Euler(0f, frac * kegSpread, 0f) * baseDir;
+                    float flightT = dist / kegSpd;
+                    Vector3 vel = dir * kegSpd + Vector3.up * (0.5f * 7.8f * flightT + 0.8f);
+                    SpawnBossSignatureProjectile(
+                        BossProjectileKind.PiratePowderKeg, muzzle, vel,
+                        dmg: 18f * dmgScale, radius: 0.98f, isExplosive: true,
+                        trailMat: fireballMat != null ? fireballMat : cMat, blastMat: fBlast,
+                        sourceLabel: "Captain Scrapbeard's Flaming Pirate Powder-Keg",
+                        spinDegPerSec: new Vector3(460f, 180f, 95f), gravityAccel: -7.8f,
+                        trailWidth: 0.46f, trailTime: 0.22f, knockbackForce: 8.5f);
                 }
                 return;
             }
 
             // =========================================================================
-            // 1B: ARACHNO-CORSAIR — Venomous Silk Spiderweb Cocoons -> Sticky Floor Snares & Sky-Pounce Bite!
+            // 1B: ARACHNO-CORSAIR (4 Attacks: Venom Web Snare, Twin Cross-Fang Needles, Sky-Pounce Bite, Brood-Queen Mortar Minefield!)
             // =========================================================================
             if (arch == BossAnimArchetype.JumpingSpider)
             {
                 Material vMat = venomOrbMat != null ? venomOrbMat : bossOrbMat;
-                SpawnBlast(muzzle, 1.7f, 0.13f, vMat);
-                AnnounceBossAttack(isSpecial
+                SpawnBlast(muzzle, 1.8f, 0.13f, vMat);
+
+                if (tier == BossAttackTier.Ultimate)
+                {
+                    AnnounceBossAttack("ARACHNO-CORSAIR: BROOD-QUEEN VENOM MORTAR MINEFIELD!");
+                    int sacCount = 7 + BossPhase + raidBonusCount;
+                    for (int i = 0; i < sacCount; i++)
+                    {
+                        float ang = ((float)i / sacCount) * 360f;
+                        Vector3 hDir = Quaternion.Euler(0f, ang, 0f) * Vector3.forward;
+                        Vector3 vel = (horizToTarget * 0.55f + hDir * 0.65f).normalized * Random.Range(14f, 24f) + Vector3.up * Random.Range(10.5f, 14.0f);
+                        SpawnBossSignatureProjectile(
+                            BossProjectileKind.BioAcidMortarSac, _activeBossTransform.position + Vector3.up * 2.6f, vel,
+                            dmg: 19f * dmgScale, radius: 1.05f, isExplosive: true,
+                            trailMat: vMat, blastMat: vMat,
+                            sourceLabel: "Arachno-Corsair's Brood-Queen Venom Mortar",
+                            spinDegPerSec: new Vector3(240f, 320f, 180f), gravityAccel: -19.5f,
+                            trailWidth: 0.52f, trailTime: 0.26f, slowDuration: 2.8f,
+                            floorHazard: (i % 2 == 0) ? BossHazardKind.StickySpiderWeb : BossHazardKind.CorrosiveAcidPool);
+                    }
+                    for (int t = 0; t < extraTargetCount; t++)
+                    {
+                        DropOverheadMortar(_raidExtraTargets[t], BossProjectileKind.BioAcidMortarSac, 18f * dmgScale, vMat, vMat,
+                            "Arachno-Corsair's Brood-Queen Venom Mortar", BossHazardKind.StickySpiderWeb);
+                    }
+                    return;
+                }
+
+                if (tier == BossAttackTier.Tactical)
+                {
+                    AnnounceBossAttack("ARACHNO-CORSAIR: CROSS-FANG VENOM SNIPER BURST!");
+                    int fangShots = 4 + raidBonusCount;
+                    float spd = 35f + BossPhase * 3f;
+                    for (int i = 0; i < fangShots; i++)
+                    {
+                        float yaw = ((float)i / (fangShots - 1) - 0.5f) * 18f;
+                        Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * baseDir;
+                        SpawnBossSignatureProjectile(
+                            BossProjectileKind.SpiderWebCocoon, muzzle, dir * spd,
+                            dmg: 15f * dmgScale, radius: 0.86f, isExplosive: false,
+                            trailMat: vMat, blastMat: vMat,
+                            sourceLabel: "Arachno-Corsair's Cross-Fang Venom Needle",
+                            spinDegPerSec: new Vector3(0f, 0f, 640f), gravityAccel: 0f,
+                            trailWidth: 0.34f, trailTime: 0.16f, slowDuration: 2.4f);
+                    }
+                    return;
+                }
+
+                AnnounceBossAttack(tier == BossAttackTier.Special
                     ? "ARACHNO-CORSAIR: ABYSSAL SKY-POUNCE & VENOM WEB RING!"
                     : "ARACHNO-CORSAIR: VENOMOUS SPIDERWEB SNARE!");
 
-                int count = isSpecial ? 7 : (BossPhase + 2);
-                float spread = isSpecial ? 92f : 36f;
-                float spd = 24f + BossPhase * 2.5f;
+                int count = (tier == BossAttackTier.Special ? 7 : (BossPhase + 2)) + raidBonusCount;
+                float spread = tier == BossAttackTier.Special ? 96f : 38f;
+                float webSpd = 24f + BossPhase * 2.5f;
                 for (int i = 0; i < count; i++)
                 {
                     float frac = count > 1 ? ((float)i / (count - 1) - 0.5f) : 0f;
                     Vector3 dir = Quaternion.Euler(0f, frac * spread, 0f) * baseDir;
-                    float flightT = dist / spd;
-                    Vector3 vel = dir * spd + Vector3.up * (0.5f * 6.5f * flightT);
+                    float flightT = dist / webSpd;
+                    Vector3 vel = dir * webSpd + Vector3.up * (0.5f * 6.5f * flightT);
                     SpawnBossSignatureProjectile(
-                        BossProjectileKind.SpiderWebCocoon,
-                        muzzle,
-                        vel,
-                        dmg: 14f,
-                        radius: 0.92f,
-                        isExplosive: false,
-                        trailMat: silkWebMat != null ? silkWebMat : vMat,
-                        blastMat: vMat,
+                        BossProjectileKind.SpiderWebCocoon, muzzle, vel,
+                        dmg: 14f * dmgScale, radius: 0.92f, isExplosive: false,
+                        trailMat: silkWebMat != null ? silkWebMat : vMat, blastMat: vMat,
                         sourceLabel: "Arachno-Corsair's Venomous Spiderweb Spit",
-                        spinDegPerSec: new Vector3(220f, 440f, 190f),
-                        gravityAccel: -6.5f,
-                        trailWidth: 0.36f,
-                        trailTime: 0.20f,
-                        slowDuration: 2.6f,
+                        spinDegPerSec: new Vector3(220f, 440f, 190f), gravityAccel: -6.5f,
+                        trailWidth: 0.36f, trailTime: 0.20f, slowDuration: 2.6f,
                         floorHazard: BossHazardKind.StickySpiderWeb);
                 }
                 return;
             }
 
             // =========================================================================
-            // 2A: CINDERFANG BEHEMOTH — Spitting Molten Lava Globs -> Bubbling Molten Lava Pools!
+            // 2A: CINDERFANG BEHEMOTH (4 Attacks: Spat Lava Globs, Molten Shotgun Belch, Volcanic Eruption, 3-Way Tectonic Lava Fissure!)
             // =========================================================================
             if (arch == BossAnimArchetype.VolcanicBeast)
             {
@@ -689,66 +911,110 @@ namespace TezosArena.RiftGate
                 Material fBlast = fireBlastMat != null ? fireBlastMat : blastVfxMat;
                 SpawnBlast(muzzle, 2.0f, 0.14f, fBlast);
 
-                if (isSpecial)
+                if (tier == BossAttackTier.Ultimate)
                 {
-                    AnnounceBossAttack("CINDERFANG BEHEMOTH: VOLCANIC MOLTEN LAVA ERUPTION!");
-                    int boulderCount = BossPhase == 1 ? 6 : (BossPhase == 2 ? 8 : 10);
-                    for (int i = 0; i < boulderCount; i++)
+                    AnnounceBossAttack("CINDERFANG BEHEMOTH: TECTONIC LAVA FISSURES & MAGMA RING!");
+                    Vector3 bossFloor = new Vector3(_activeBossTransform.position.x, 0.02f, _activeBossTransform.position.z);
+                    float[] branchAngles = IsCoopActive ? new[] { -36f, -12f, 12f, 36f } : new[] { -26f, 0f, 26f };
+                    for (int b = 0; b < branchAngles.Length; b++)
                     {
-                        float ang = ((float)i / boulderCount - 0.5f) * 105f;
-                        Vector3 hDir = Quaternion.Euler(0f, ang, 0f) * horizToHero;
-                        float spd = Random.Range(18f, 27f);
-                        Vector3 vel = hDir * spd + Vector3.up * Random.Range(7.5f, 11.2f);
+                        Vector3 branchDir = Quaternion.Euler(0f, branchAngles[b], 0f) * horizToTarget;
+                        for (int s = 1; s <= 4; s++)
+                        {
+                            QueueGroundEruption(
+                                BossHazardKind.MoltenLavaPool,
+                                bossFloor + branchDir * (s * 5.2f),
+                                s * 0.13f,
+                                20f * dmgScale,
+                                "Cinderfang Behemoth's Tectonic Magma Fissure");
+                        }
+                    }
+                    int ringCount = 8 + raidBonusCount;
+                    for (int i = 0; i < ringCount; i++)
+                    {
+                        Vector3 rDir = Quaternion.Euler(0f, (360f / ringCount) * i, 0f) * Vector3.forward;
                         SpawnBossSignatureProjectile(
-                            BossProjectileKind.MoltenLavaGlob,
-                            muzzle,
-                            vel,
-                            dmg: 19f,
-                            radius: 1.05f,
-                            isExplosive: true,
-                            trailMat: fMat,
-                            blastMat: fBlast,
-                            sourceLabel: "Cinderfang Behemoth's Volcanic Lava Eruption",
-                            spinDegPerSec: new Vector3(280f, 340f, 200f),
-                            gravityAccel: -17.5f,
-                            trailWidth: 0.64f,
-                            trailTime: 0.28f,
-                            knockbackForce: 7.0f,
+                            BossProjectileKind.MoltenLavaGlob, _activeBossTransform.position + Vector3.up * 1.6f,
+                            rDir * 23f + Vector3.up * 4.5f,
+                            dmg: 19f * dmgScale, radius: 1.02f, isExplosive: true,
+                            trailMat: fMat, blastMat: fBlast,
+                            sourceLabel: "Cinderfang Behemoth's Tectonic Magma Wave",
+                            spinDegPerSec: new Vector3(320f, 240f, 180f), gravityAccel: -12.0f,
+                            trailWidth: 0.58f, trailTime: 0.24f, knockbackForce: 9.0f,
                             floorHazard: BossHazardKind.MoltenLavaPool);
                     }
+                    return;
                 }
-                else
-                {
-                    if (streamRemaining >= BossPhase + 2)
-                        AnnounceBossAttack("CINDERFANG BEHEMOTH: SPITTING MOLTEN LAVA!");
 
-                    float sweepYaw = ((streamRemaining % 3) - 1) * 10.5f + Random.Range(-3.0f, 3.0f);
-                    float speed = 25f + BossPhase * 3.0f;
-                    float flightT = dist / speed;
-                    // Aim lava arc so direct hits strike the player AND dodged globs splatter into Molten Lava Pools around them!
-                    Vector3 arcVel = Quaternion.Euler(0f, sweepYaw, 0f) * (baseDir * speed) + Vector3.up * (0.5f * 9.8f * flightT);
-                    SpawnBossSignatureProjectile(
-                        BossProjectileKind.MoltenLavaGlob,
-                        muzzle,
-                        arcVel,
-                        dmg: 16f,
-                        radius: 0.96f,
-                        isExplosive: true,
-                        trailMat: fMat,
-                        blastMat: fBlast,
-                        sourceLabel: "Cinderfang Behemoth's Spat Molten Lava",
-                        spinDegPerSec: new Vector3(310f, 260f, 180f),
-                        gravityAccel: -9.8f,
-                        trailWidth: 0.56f,
-                        trailTime: 0.25f,
-                        knockbackForce: 5.5f,
-                        floorHazard: BossHazardKind.MoltenLavaPool);
+                if (tier == BossAttackTier.Tactical)
+                {
+                    AnnounceBossAttack("CINDERFANG BEHEMOTH: MOLTEN SHOTGUN BELCH!");
+                    int count = 5 + raidBonusCount;
+                    float spread = 52f;
+                    float spd = 31f + BossPhase * 2.5f;
+                    for (int i = 0; i < count; i++)
+                    {
+                        float frac = count > 1 ? ((float)i / (count - 1) - 0.5f) : 0f;
+                        Vector3 dir = Quaternion.Euler(0f, frac * spread, 0f) * baseDir;
+                        SpawnBossSignatureProjectile(
+                            BossProjectileKind.MoltenLavaGlob, muzzle, dir * spd,
+                            dmg: 16f * dmgScale, radius: 0.94f, isExplosive: true,
+                            trailMat: fMat, blastMat: fBlast,
+                            sourceLabel: "Cinderfang Behemoth's Molten Shotgun Belch",
+                            spinDegPerSec: new Vector3(360f, 260f, 180f), gravityAccel: -3.5f,
+                            trailWidth: 0.52f, trailTime: 0.20f, knockbackForce: 9.5f,
+                            floorHazard: (i % 2 == 0) ? BossHazardKind.MoltenLavaPool : BossHazardKind.None);
+                    }
+                    return;
                 }
+
+                if (tier == BossAttackTier.Special)
+                {
+                    AnnounceBossAttack("CINDERFANG BEHEMOTH: VOLCANIC MOLTEN LAVA ERUPTION!");
+                    int boulderCount = (BossPhase == 1 ? 6 : (BossPhase == 2 ? 8 : 10)) + raidBonusCount;
+                    for (int i = 0; i < boulderCount; i++)
+                    {
+                        float ang = ((float)i / boulderCount - 0.5f) * 112f;
+                        Vector3 hDir = Quaternion.Euler(0f, ang, 0f) * horizToTarget;
+                        float spd = Random.Range(18f, 28f);
+                        Vector3 vel = hDir * spd + Vector3.up * Random.Range(7.8f, 11.5f);
+                        SpawnBossSignatureProjectile(
+                            BossProjectileKind.MoltenLavaGlob, muzzle, vel,
+                            dmg: 19f * dmgScale, radius: 1.05f, isExplosive: true,
+                            trailMat: fMat, blastMat: fBlast,
+                            sourceLabel: "Cinderfang Behemoth's Volcanic Lava Eruption",
+                            spinDegPerSec: new Vector3(280f, 340f, 200f), gravityAccel: -17.5f,
+                            trailWidth: 0.64f, trailTime: 0.28f, knockbackForce: 7.5f,
+                            floorHazard: BossHazardKind.MoltenLavaPool);
+                    }
+                    for (int t = 0; t < extraTargetCount; t++)
+                    {
+                        DropOverheadMortar(_raidExtraTargets[t], BossProjectileKind.MoltenLavaGlob, 19f * dmgScale, fMat, fBlast,
+                            "Cinderfang Behemoth's Volcanic Lava Eruption", BossHazardKind.MoltenLavaPool);
+                    }
+                    return;
+                }
+
+                if (streamRemaining >= BossPhase + 2)
+                    AnnounceBossAttack("CINDERFANG BEHEMOTH: SPITTING MOLTEN LAVA!");
+
+                float sweepYaw = ((streamRemaining % 3) - 1) * 10.5f + Random.Range(-3.0f, 3.0f);
+                float lavaSpd = 25f + BossPhase * 3.0f;
+                float lavaT = dist / lavaSpd;
+                Vector3 arcVel = Quaternion.Euler(0f, sweepYaw, 0f) * (baseDir * lavaSpd) + Vector3.up * (0.5f * 9.8f * lavaT);
+                SpawnBossSignatureProjectile(
+                    BossProjectileKind.MoltenLavaGlob, muzzle, arcVel,
+                    dmg: 16f * dmgScale, radius: 0.96f, isExplosive: true,
+                    trailMat: fMat, blastMat: fBlast,
+                    sourceLabel: "Cinderfang Behemoth's Spat Molten Lava",
+                    spinDegPerSec: new Vector3(310f, 260f, 180f), gravityAccel: -9.8f,
+                    trailWidth: 0.56f, trailTime: 0.25f, knockbackForce: 5.5f,
+                    floorHazard: BossHazardKind.MoltenLavaPool);
                 return;
             }
 
             // =========================================================================
-            // 2B: EMBER HELLHOUND — Searing Horned Brimstone Hellfire Breath & Blazing Horned Gore Charge!
+            // 2B: EMBER HELLHOUND (4 Attacks: Searing Hellfire Breath, Flank Sniper Snaps, Horned Gore Charge, 360° Hellfire Cyclone!)
             // =========================================================================
             if (arch == BossAnimArchetype.EmberDemonHound)
             {
@@ -756,246 +1022,430 @@ namespace TezosArena.RiftGate
                 Material fBlast = fireBlastMat != null ? fireBlastMat : blastVfxMat;
                 SpawnBlast(muzzle, 1.9f, 0.14f, fBlast);
 
-                if (isSpecial)
+                if (tier == BossAttackTier.Ultimate)
+                {
+                    AnnounceBossAttack("EMBER HELLHOUND: 360° HELLFIRE CYCLONE NOVA!");
+                    Vector3 center = _activeBossTransform.position + Vector3.up * 1.6f;
+                    int skullCount = 12 + BossPhase * 2 + raidBonusCount;
+                    for (int i = 0; i < skullCount; i++)
+                    {
+                        float ang = (360f / skullCount) * i + (i % 2 == 0 ? 0f : 11f);
+                        Vector3 dir = Quaternion.Euler(0f, ang, 0f) * Vector3.forward;
+                        float spd = (i % 2 == 0 ? 29f : 21f) + BossPhase * 2f;
+                        SpawnBossSignatureProjectile(
+                            BossProjectileKind.HellfireBrimstoneHorn, center + dir * 1.4f, dir * spd,
+                            dmg: 19f * dmgScale, radius: 0.96f, isExplosive: true,
+                            trailMat: fMat, blastMat: fBlast,
+                            sourceLabel: "Ember Hellhound's 360° Hellfire Cyclone",
+                            spinDegPerSec: Vector3.zero, gravityAccel: 0f,
+                            trailWidth: 0.54f, trailTime: 0.24f, knockbackForce: 9.0f);
+                    }
+                    for (int k = 0; k < 4; k++)
+                    {
+                        Vector3 pDir = Quaternion.Euler(0f, k * 90f + 45f, 0f) * Vector3.forward;
+                        SpawnGroundHazard(BossHazardKind.MoltenLavaPool, _activeBossTransform.position + pDir * 4.2f,
+                            2.2f * RaidHazardScale, 4.5f, 11f * dmgScale, 0f, "Ember Hellhound's Hellfire Cyclone Lava Ring");
+                    }
+                    return;
+                }
+
+                if (tier == BossAttackTier.Tactical)
+                {
+                    AnnounceBossAttack("EMBER HELLHOUND: FLANK-LEAP BRIMSTONE SNIPER!");
+                    int shots = 3 + (IsCoopActive ? 1 : 0);
+                    float spd = 38f + BossPhase * 3f;
+                    for (int i = 0; i < shots; i++)
+                    {
+                        float yaw = ((float)i / (shots - 1) - 0.5f) * 14f;
+                        Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * baseDir;
+                        SpawnBossSignatureProjectile(
+                            BossProjectileKind.HellfireBrimstoneHorn, muzzle, dir * spd,
+                            dmg: 17f * dmgScale, radius: 0.92f, isExplosive: true,
+                            trailMat: fMat, blastMat: fBlast,
+                            sourceLabel: "Ember Hellhound's Brimstone Sniper Skull",
+                            spinDegPerSec: Vector3.zero, gravityAccel: 0f,
+                            trailWidth: 0.50f, trailTime: 0.20f, knockbackForce: 8.0f);
+                    }
+                    return;
+                }
+
+                if (tier == BossAttackTier.Special)
                 {
                     AnnounceBossAttack("EMBER HELLHOUND: BLAZING HORNED GORE CHARGE!");
-                    // Drop an initial scorching lava patch under its hooves as it launches its horned bull-charge!
                     SpawnGroundHazard(
                         BossHazardKind.MoltenLavaPool,
                         new Vector3(_activeBossTransform.position.x, 0.02f, _activeBossTransform.position.z),
-                        radius: 2.15f,
-                        duration: 4.2f,
-                        tickDamage: 10f,
-                        slowDuration: 0f,
+                        radius: 2.15f * RaidHazardScale, duration: 4.2f, tickDamage: 10f * dmgScale, slowDuration: 0f,
                         sourceLabel: "Ember Hellhound's Scorching Hoofprint Lava");
 
-                    int count = BossPhase + 4;
-                    float spread = 68f;
+                    int count = BossPhase + 4 + raidBonusCount;
+                    float spread = 72f;
                     float spd = 30f + BossPhase * 2.5f;
                     for (int i = 0; i < count; i++)
                     {
                         float frac = count > 1 ? ((float)i / (count - 1) - 0.5f) : 0f;
                         Vector3 dir = Quaternion.Euler(0f, frac * spread, 0f) * baseDir;
                         SpawnBossSignatureProjectile(
-                            BossProjectileKind.HellfireBrimstoneHorn,
-                            muzzle,
-                            dir * spd,
-                            dmg: 17f,
-                            radius: 0.92f,
-                            isExplosive: true,
-                            trailMat: fMat,
-                            blastMat: fBlast,
+                            BossProjectileKind.HellfireBrimstoneHorn, muzzle, dir * spd,
+                            dmg: 17f * dmgScale, radius: 0.92f, isExplosive: true,
+                            trailMat: fMat, blastMat: fBlast,
                             sourceLabel: "Ember Hellhound's Brimstone Hellfire Skull",
-                            spinDegPerSec: Vector3.zero,
-                            gravityAccel: 0f,
-                            trailWidth: 0.52f,
-                            trailTime: 0.22f,
-                            knockbackForce: 7.5f);
+                            spinDegPerSec: Vector3.zero, gravityAccel: 0f,
+                            trailWidth: 0.52f, trailTime: 0.22f, knockbackForce: 7.5f);
                     }
+                    return;
                 }
-                else
-                {
-                    if (streamRemaining >= BossPhase + 3)
-                        AnnounceBossAttack("EMBER HELLHOUND: SEARING HELLFIRE BREATH!");
 
-                    float sweepYaw = ((streamRemaining % 4) - 1.5f) * 9.5f;
-                    float speed = 29f + BossPhase * 3.2f;
-                    Vector3 dir = Quaternion.Euler(0f, sweepYaw, 0f) * baseDir;
-                    SpawnBossSignatureProjectile(
-                        BossProjectileKind.HellfireBrimstoneHorn,
-                        muzzle,
-                        dir * speed,
-                        dmg: 15f,
-                        radius: 0.88f,
-                        isExplosive: true,
-                        trailMat: fMat,
-                        blastMat: fBlast,
-                        sourceLabel: "Ember Hellhound's Searing Hellfire Breath",
-                        spinDegPerSec: Vector3.zero,
-                        gravityAccel: 0f,
-                        trailWidth: 0.48f,
-                        trailTime: 0.22f,
-                        knockbackForce: 5.0f);
-                }
+                if (streamRemaining >= BossPhase + 3)
+                    AnnounceBossAttack("EMBER HELLHOUND: SEARING HELLFIRE BREATH!");
+
+                float hYaw = ((streamRemaining % 4) - 1.5f) * 9.5f;
+                float hSpd = 29f + BossPhase * 3.2f;
+                SpawnBossSignatureProjectile(
+                    BossProjectileKind.HellfireBrimstoneHorn, muzzle,
+                    Quaternion.Euler(0f, hYaw, 0f) * baseDir * hSpd,
+                    dmg: 15f * dmgScale, radius: 0.88f, isExplosive: true,
+                    trailMat: fMat, blastMat: fBlast,
+                    sourceLabel: "Ember Hellhound's Searing Hellfire Breath",
+                    spinDegPerSec: Vector3.zero, gravityAccel: 0f,
+                    trailWidth: 0.48f, trailTime: 0.22f, knockbackForce: 5.0f);
                 return;
             }
 
             // =========================================================================
-            // 3A: CRYO-LEVIATHAN — Jagged 3D Glacial Cryo-Lances & Shattering Sub-Zero Ice-Spire Fissure!
+            // 3A: CRYO-LEVIATHAN (4 Attacks: Cryo-Lances, Sweeping Sub-Zero Wall, Chasing Ice-Spire Fissure, Absolute-Zero Ice-Cage + Hailstorm!)
             // =========================================================================
             if (arch == BossAnimArchetype.GlacialColossus)
             {
                 Material iMat = iceShardMat != null ? iceShardMat : bossOrbMat;
                 SpawnBlast(muzzle, 2.0f, 0.15f, iMat);
 
-                if (isSpecial)
+                if (tier == BossAttackTier.Ultimate)
+                {
+                    AnnounceBossAttack("CRYO-LEVIATHAN: ABSOLUTE-ZERO ICE CAGE & GLACIAL HAIL!");
+                    // Erupt an 8-spire Glacial Ice-Cage ring around the target zone!
+                    Vector3 cageCenter = new Vector3(target.x, 0.02f, target.z);
+                    int cageSpires = IsCoopActive ? 10 : 8;
+                    float cageRadius = IsCoopActive ? 6.2f : 5.4f;
+                    for (int s = 0; s < cageSpires; s++)
+                    {
+                        Vector3 offset = Quaternion.Euler(0f, (360f / cageSpires) * s, 0f) * Vector3.forward * cageRadius;
+                        QueueGroundEruption(BossHazardKind.ImpalingIceSpire, cageCenter + offset,
+                            0.18f + (s % 4) * 0.06f, 20f * dmgScale, "Cryo-Leviathan's Absolute-Zero Ice Cage");
+                    }
+                    // Rain Falling Glacial Comet Spears from overhead onto primary target & all Co-Op teammates!
+                    DropOverheadMortar(target, BossProjectileKind.GlacialIceSpear, 22f * dmgScale, iMat, iMat,
+                        "Cryo-Leviathan's Glacial Hailstorm Spear", BossHazardKind.ImpalingIceSpire);
+                    for (int t = 0; t < extraTargetCount; t++)
+                    {
+                        DropOverheadMortar(_raidExtraTargets[t], BossProjectileKind.GlacialIceSpear, 20f * dmgScale, iMat, iMat,
+                            "Cryo-Leviathan's Glacial Hailstorm Spear", BossHazardKind.ImpalingIceSpire);
+                    }
+                    return;
+                }
+
+                if (tier == BossAttackTier.Tactical)
+                {
+                    AnnounceBossAttack("CRYO-LEVIATHAN: SWEEPING SUB-ZERO CRYO-WALL!");
+                    int wallCount = 6 + raidBonusCount;
+                    float spread = 66f;
+                    float spd = 33f + BossPhase * 2.5f;
+                    for (int i = 0; i < wallCount; i++)
+                    {
+                        float frac = ((float)i / (wallCount - 1) - 0.5f);
+                        Vector3 dir = Quaternion.Euler(0f, frac * spread, 0f) * horizToTarget;
+                        SpawnBossSignatureProjectile(
+                            BossProjectileKind.GlacialIceSpear, new Vector3(muzzle.x, 1.10f, muzzle.z), dir * spd,
+                            dmg: 16f * dmgScale, radius: 0.90f, isExplosive: false,
+                            trailMat: iMat, blastMat: iMat,
+                            sourceLabel: "Cryo-Leviathan's Sweeping Sub-Zero Cryo-Wall",
+                            spinDegPerSec: new Vector3(0f, 0f, 420f), gravityAccel: 0f,
+                            trailWidth: 0.40f, trailTime: 0.18f, knockbackForce: 7.5f, slowDuration: 2.2f);
+                    }
+                    return;
+                }
+
+                if (tier == BossAttackTier.Special)
                 {
                     AnnounceBossAttack("CRYO-LEVIATHAN: SHATTERING SUB-ZERO ICE-SPIRE FISSURE!");
                     Vector3 bossFloor = new Vector3(_activeBossTransform.position.x, 0.02f, _activeBossTransform.position.z);
-                    int spireSteps = BossPhase == 1 ? 5 : (BossPhase == 2 ? 6 : 7);
+                    int spireSteps = BossPhase + 4 + (IsCoopActive ? 1 : 0);
                     float stepSpacing = Mathf.Clamp((dist + 3.5f) / spireSteps, 3.1f, 4.4f);
                     for (int s = 1; s <= spireSteps; s++)
                     {
-                        Vector3 spirePos = bossFloor + horizToHero * (s * stepSpacing);
-                        QueueIceSpireEruption(spirePos, s * 0.12f, 21f);
-                        if (BossPhase >= 2 && s >= 3 && s <= 5)
+                        Vector3 spirePos = bossFloor + horizToTarget * (s * stepSpacing);
+                        QueueGroundEruption(BossHazardKind.ImpalingIceSpire, spirePos, s * 0.11f, 21f * dmgScale,
+                            "Cryo-Leviathan's Shattering Glacial Ice Spire");
+                        if ((BossPhase >= 2 || IsCoopActive) && s >= 2 && s <= 5)
                         {
-                            Vector3 side = new Vector3(horizToHero.z, 0f, -horizToHero.x) * 3.4f;
-                            QueueIceSpireEruption(spirePos + (s % 2 == 0 ? side : -side), s * 0.12f + 0.05f, 18f);
+                            Vector3 side = new Vector3(horizToTarget.z, 0f, -horizToTarget.x) * 3.4f;
+                            QueueGroundEruption(BossHazardKind.ImpalingIceSpire, spirePos + (s % 2 == 0 ? side : -side),
+                                s * 0.11f + 0.05f, 18f * dmgScale, "Cryo-Leviathan's Shattering Glacial Ice Spire");
                         }
                     }
+                    return;
                 }
-                else
+
+                AnnounceBossAttack("CRYO-LEVIATHAN: GLACIAL CRYO-LANCE VOLLEY!");
+                int lanceCount = BossPhase + 2 + raidBonusCount;
+                float lanceSpread = 34f + BossPhase * 5f + raidBonusCount * 5f;
+                float lanceSpd = 29f + BossPhase * 3.0f;
+                for (int i = 0; i < lanceCount; i++)
                 {
-                    AnnounceBossAttack("CRYO-LEVIATHAN: GLACIAL CRYO-LANCE VOLLEY!");
-                    int count = BossPhase + 2;
-                    float spread = 34f + BossPhase * 5f;
-                    float spd = 29f + BossPhase * 3.0f;
-                    for (int i = 0; i < count; i++)
-                    {
-                        float frac = count > 1 ? ((float)i / (count - 1) - 0.5f) : 0f;
-                        Vector3 dir = Quaternion.Euler(0f, frac * spread, 0f) * baseDir;
-                        float flightT = dist / spd;
-                        Vector3 vel = dir * spd + Vector3.up * (0.5f * 4.2f * flightT);
-                        SpawnBossSignatureProjectile(
-                            BossProjectileKind.GlacialIceSpear,
-                            muzzle,
-                            vel,
-                            dmg: 16f,
-                            radius: 0.88f,
-                            isExplosive: false,
-                            trailMat: iMat,
-                            blastMat: iMat,
-                            sourceLabel: "Cryo-Leviathan's Glacial Cryo-Lance",
-                            spinDegPerSec: new Vector3(0f, 0f, 360f),
-                            gravityAccel: -4.2f,
-                            trailWidth: 0.38f,
-                            trailTime: 0.20f,
-                            knockbackForce: 7.0f,
-                            slowDuration: 2.0f,
-                            floorHazard: BossHazardKind.ImpalingIceSpire);
-                    }
+                    float frac = lanceCount > 1 ? ((float)i / (lanceCount - 1) - 0.5f) : 0f;
+                    Vector3 dir = Quaternion.Euler(0f, frac * lanceSpread, 0f) * baseDir;
+                    float flightT = dist / lanceSpd;
+                    Vector3 vel = dir * lanceSpd + Vector3.up * (0.5f * 4.2f * flightT);
+                    SpawnBossSignatureProjectile(
+                        BossProjectileKind.GlacialIceSpear, muzzle, vel,
+                        dmg: 16f * dmgScale, radius: 0.88f, isExplosive: false,
+                        trailMat: iMat, blastMat: iMat,
+                        sourceLabel: "Cryo-Leviathan's Glacial Cryo-Lance",
+                        spinDegPerSec: new Vector3(0f, 0f, 360f), gravityAccel: -4.2f,
+                        trailWidth: 0.38f, trailTime: 0.20f, knockbackForce: 7.0f, slowDuration: 2.0f,
+                        floorHazard: BossHazardKind.ImpalingIceSpire);
                 }
                 return;
             }
 
             // =========================================================================
-            // 3B: GLACIER STALKER — Wide 3D Razor Frost-Claw Slash Crescents & Apex Polar Throat-Pounce Maul!
+            // 3B: GLACIER STALKER (4 Attacks: Frost-Claw Slash, Predator Flank X-Combo, Polar Maul Pounce, 360° Arctic Tail-Whip Cyclone!)
             // =========================================================================
             if (arch == BossAnimArchetype.FrostApexPredator)
             {
                 Material iMat = iceShardMat != null ? iceShardMat : bossOrbMat;
                 SpawnBlast(muzzle, 1.8f, 0.14f, iMat);
-                AnnounceBossAttack(isSpecial
+                Vector3 slashOrigin = new Vector3(muzzle.x, 1.15f, muzzle.z);
+
+                if (tier == BossAttackTier.Ultimate)
+                {
+                    AnnounceBossAttack("GLACIER STALKER: 360° ARCTIC TAIL-WHIP CYCLONE!");
+                    Vector3 spinCenter = _activeBossTransform.position + Vector3.up * 1.15f;
+                    int ringBlades = 10 + BossPhase * 2 + raidBonusCount;
+                    for (int i = 0; i < ringBlades; i++)
+                    {
+                        Vector3 dir = Quaternion.Euler(0f, (360f / ringBlades) * i, 0f) * Vector3.forward;
+                        SpawnBossSignatureProjectile(
+                            BossProjectileKind.FrostClawCrescent, spinCenter + dir * 1.4f, dir * (29f + BossPhase * 2.5f),
+                            dmg: 18f * dmgScale, radius: 1.24f, isExplosive: false,
+                            trailMat: iMat, blastMat: iMat,
+                            sourceLabel: "Glacier Stalker's 360° Arctic Tail-Whip Cyclone",
+                            spinDegPerSec: new Vector3(0f, 0f, (i % 2 == 0 ? 35f : -35f)), gravityAccel: 0f,
+                            trailWidth: 0.58f, trailTime: 0.20f, knockbackForce: 9.5f, slowDuration: 2.2f);
+                    }
+                    for (int k = 0; k < 4; k++)
+                    {
+                        Vector3 sDir = Quaternion.Euler(0f, k * 90f, 0f) * horizToTarget;
+                        QueueGroundEruption(BossHazardKind.ImpalingIceSpire, _activeBossTransform.position + sDir * 5.2f,
+                            0.12f, 18f * dmgScale, "Glacier Stalker's Permafrost Fang Spire");
+                    }
+                    return;
+                }
+
+                if (tier == BossAttackTier.Tactical)
+                {
+                    AnnounceBossAttack("GLACIER STALKER: PREDATOR FLANK TRIPLE X-SLASH!");
+                    int xShots = 3 + (IsCoopActive ? 2 : 0);
+                    float spd = 38f + BossPhase * 3f;
+                    for (int i = 0; i < xShots; i++)
+                    {
+                        float yaw = ((float)i / (xShots - 1) - 0.5f) * 20f;
+                        float rollTilt = (i % 2 == 0) ? 38f : -38f;
+                        SpawnBossSignatureProjectile(
+                            BossProjectileKind.FrostClawCrescent, slashOrigin,
+                            Quaternion.Euler(0f, yaw, 0f) * horizToTarget * spd,
+                            dmg: 16f * dmgScale, radius: 1.15f, isExplosive: false,
+                            trailMat: iMat, blastMat: iMat,
+                            sourceLabel: "Glacier Stalker's Predator Flank X-Slash",
+                            spinDegPerSec: new Vector3(0f, 0f, rollTilt * 4f), gravityAccel: 0f,
+                            trailWidth: 0.52f, trailTime: 0.18f, knockbackForce: 7.5f, slowDuration: 2.0f);
+                    }
+                    return;
+                }
+
+                AnnounceBossAttack(tier == BossAttackTier.Special
                     ? "GLACIER STALKER: APEX POLAR FROST-CLAW MAUL!"
                     : "GLACIER STALKER: RAZOR FROST-CLAW SLASH!");
 
-                int count = isSpecial ? (BossPhase + 5) : (BossPhase + 2);
-                float spread = isSpecial ? 84f : 38f;
-                float spd = 32f + BossPhase * 3.0f;
-                Vector3 slashOrigin = new Vector3(muzzle.x, 1.15f, muzzle.z);
-                for (int i = 0; i < count; i++)
+                int clawCount = (tier == BossAttackTier.Special ? (BossPhase + 5) : (BossPhase + 2)) + raidBonusCount;
+                float clawSpread = tier == BossAttackTier.Special ? 88f : 40f;
+                float clawSpd = 32f + BossPhase * 3.0f;
+                for (int i = 0; i < clawCount; i++)
                 {
-                    float frac = count > 1 ? ((float)i / (count - 1) - 0.5f) : 0f;
-                    Vector3 dir = Quaternion.Euler(0f, frac * spread, 0f) * horizToHero;
+                    float frac = clawCount > 1 ? ((float)i / (clawCount - 1) - 0.5f) : 0f;
+                    Vector3 dir = Quaternion.Euler(0f, frac * clawSpread, 0f) * horizToTarget;
                     SpawnBossSignatureProjectile(
-                        BossProjectileKind.FrostClawCrescent,
-                        slashOrigin,
-                        dir * spd,
-                        dmg: 15f,
-                        radius: 1.18f,
-                        isExplosive: false,
-                        trailMat: iMat,
-                        blastMat: iMat,
+                        BossProjectileKind.FrostClawCrescent, slashOrigin, dir * clawSpd,
+                        dmg: 15f * dmgScale, radius: 1.18f, isExplosive: false,
+                        trailMat: iMat, blastMat: iMat,
                         sourceLabel: "Glacier Stalker's Razor Frost-Claw Slash",
-                        spinDegPerSec: new Vector3(0f, 0f, (i % 2 == 0 ? 18f : -18f)),
-                        gravityAccel: 0f,
-                        trailWidth: 0.56f,
-                        trailTime: 0.18f,
-                        knockbackForce: 6.5f,
-                        slowDuration: 1.9f);
+                        spinDegPerSec: new Vector3(0f, 0f, (i % 2 == 0 ? 18f : -18f)), gravityAccel: 0f,
+                        trailWidth: 0.56f, trailTime: 0.18f, knockbackForce: 6.5f, slowDuration: 1.9f);
                 }
                 return;
             }
 
             // =========================================================================
-            // 4A: ASTRAL VOIDLORD — 4.2m Orbital Void Laser Lances & Black-Hole Gravity Singularities!
+            // 4A: ASTRAL VOIDLORD (4 Attacks: Orbital Void Beams, Singularity Pinch Trap, Black-Hole Volley, 360° Supernova & Sky-Lances!)
             // =========================================================================
             if (arch == BossAnimArchetype.FloatingVoidMonolith)
             {
                 Material aMat = voidPlasmaMat != null ? voidPlasmaMat : bossOrbMat;
                 SpawnBlast(muzzle, 2.0f, 0.15f, aMat);
 
-                if (isSpecial)
+                if (tier == BossAttackTier.Ultimate)
+                {
+                    AnnounceBossAttack("ASTRAL VOIDLORD: COSMIC SUPERNOVA & ORBITAL SKY-LANCES!");
+                    Vector3 corePos = _activeBossTransform.position + Vector3.up * 2.8f;
+                    int novaBeams = 12 + BossPhase * 2 + raidBonusCount;
+                    for (int i = 0; i < novaBeams; i++)
+                    {
+                        Vector3 dir = Quaternion.Euler(0f, (360f / novaBeams) * i, 0f) * Vector3.forward;
+                        Vector3 aimDown = (dir * 26f + Vector3.down * 3.2f).normalized * (33f + BossPhase * 2f);
+                        SpawnBossSignatureProjectile(
+                            BossProjectileKind.VoidLaserLance, corePos + dir * 1.4f, aimDown,
+                            dmg: 18f * dmgScale, radius: 0.85f, isExplosive: false,
+                            trailMat: aMat, blastMat: aMat,
+                            sourceLabel: "Astral Voidlord's Cosmic Supernova Beam",
+                            spinDegPerSec: new Vector3(0f, 0f, 480f), gravityAccel: 0f,
+                            trailWidth: 0.42f, trailTime: 0.20f, knockbackForce: 6.5f);
+                    }
+                    // Plunging Vertical Orbital Sky-Lances directly over every active raider!
+                    DropVerticalSkyLance(target, 23f * dmgScale, aMat, "Astral Voidlord's Orbital Sky-Lance Strike");
+                    for (int t = 0; t < extraTargetCount; t++)
+                    {
+                        DropVerticalSkyLance(_raidExtraTargets[t], 21f * dmgScale, aMat, "Astral Voidlord's Orbital Sky-Lance Strike");
+                    }
+                    return;
+                }
+
+                if (tier == BossAttackTier.Tactical)
+                {
+                    AnnounceBossAttack("ASTRAL VOIDLORD: SINGULARITY PINCH & VOID SNIPER!");
+                    // 2 Flanking Gravity Wells pulling inward + 2 hyper-velocity Void Lances straight down the middle!
+                    float[] flankAngles = { -22f, 22f };
+                    for (int i = 0; i < 2; i++)
+                    {
+                        Vector3 fDir = Quaternion.Euler(0f, flankAngles[i], 0f) * baseDir;
+                        SpawnBossSignatureProjectile(
+                            BossProjectileKind.VoidBlackHole, muzzle, fDir * 16.5f,
+                            dmg: 20f * dmgScale, radius: 1.20f, isExplosive: true,
+                            trailMat: aMat, blastMat: aMat,
+                            sourceLabel: "Astral Voidlord's Singularity Pinch Trap",
+                            spinDegPerSec: new Vector3(95f, 420f, 65f), gravityAccel: 0f,
+                            trailWidth: 0.62f, trailTime: 0.28f, knockbackForce: -9.5f, lifeOverride: 3.6f);
+                    }
+                    SpawnBossSignatureProjectile(
+                        BossProjectileKind.VoidLaserLance, muzzle, baseDir * 44f,
+                        dmg: 19f * dmgScale, radius: 0.90f, isExplosive: false,
+                        trailMat: aMat, blastMat: aMat,
+                        sourceLabel: "Astral Voidlord's Hyper-Velocity Void Lance",
+                        spinDegPerSec: new Vector3(0f, 0f, 620f), gravityAccel: 0f,
+                        trailWidth: 0.44f, trailTime: 0.20f, knockbackForce: 8.5f);
+                    return;
+                }
+
+                if (tier == BossAttackTier.Special)
                 {
                     AnnounceBossAttack("ASTRAL VOIDLORD: BLACK-HOLE GRAVITY SINGULARITY!");
-                    int holeCount = BossPhase == 3 ? 4 : 3;
-                    float spread = 56f;
+                    int holeCount = (BossPhase == 3 ? 4 : 3) + (IsCoopActive ? 1 : 0);
+                    float spread = 58f;
                     float spd = 13.5f + BossPhase * 1.5f;
                     for (int i = 0; i < holeCount; i++)
                     {
                         float frac = holeCount > 1 ? ((float)i / (holeCount - 1) - 0.5f) : 0f;
                         Vector3 dir = Quaternion.Euler(0f, frac * spread, 0f) * baseDir;
                         SpawnBossSignatureProjectile(
-                            BossProjectileKind.VoidBlackHole,
-                            muzzle,
-                            dir * spd,
-                            dmg: 24f,
-                            radius: 1.28f,
-                            isExplosive: true,
-                            trailMat: aMat,
-                            blastMat: aMat,
+                            BossProjectileKind.VoidBlackHole, muzzle, dir * spd,
+                            dmg: 24f * dmgScale, radius: 1.28f, isExplosive: true,
+                            trailMat: aMat, blastMat: aMat,
                             sourceLabel: "Astral Voidlord's Black-Hole Gravity Anomaly",
-                            spinDegPerSec: new Vector3(95f, 380f, 65f),
-                            gravityAccel: 0f,
-                            trailWidth: 0.68f,
-                            trailTime: 0.30f,
-                            knockbackForce: -9.0f,
-                            lifeOverride: 4.1f);
+                            spinDegPerSec: new Vector3(95f, 380f, 65f), gravityAccel: 0f,
+                            trailWidth: 0.68f, trailTime: 0.30f, knockbackForce: -9.0f, lifeOverride: 4.1f);
                     }
+                    return;
                 }
-                else
+
+                AnnounceBossAttack("ASTRAL VOIDLORD: ORBITAL VOID LASER LANCES!");
+                int beamCount = BossPhase + 3 + raidBonusCount;
+                float beamSpread = 32f + BossPhase * 10f + raidBonusCount * 6f;
+                float beamSpd = 36f + BossPhase * 3.0f;
+                for (int i = 0; i < beamCount; i++)
                 {
-                    AnnounceBossAttack("ASTRAL VOIDLORD: ORBITAL VOID LASER LANCES!");
-                    int beamCount = BossPhase + 3; // 4..6 piercing orbital laser lances!
-                    float spread = 32f + BossPhase * 10f;
-                    float spd = 36f + BossPhase * 3.0f;
-                    for (int i = 0; i < beamCount; i++)
-                    {
-                        float frac = beamCount > 1 ? ((float)i / (beamCount - 1) - 0.5f) : 0f;
-                        Vector3 dir = Quaternion.Euler(0f, frac * spread, 0f) * baseDir;
-                        SpawnBossSignatureProjectile(
-                            BossProjectileKind.VoidLaserLance,
-                            muzzle,
-                            dir * spd,
-                            dmg: 15f,
-                            radius: 0.80f,
-                            isExplosive: false,
-                            trailMat: aMat,
-                            blastMat: aMat,
-                            sourceLabel: "Astral Voidlord's Orbital Void Laser Beam",
-                            spinDegPerSec: new Vector3(0f, 0f, 420f),
-                            gravityAccel: 0f,
-                            trailWidth: 0.36f,
-                            trailTime: 0.18f,
-                            knockbackForce: 5.0f);
-                    }
+                    float frac = beamCount > 1 ? ((float)i / (beamCount - 1) - 0.5f) : 0f;
+                    Vector3 dir = Quaternion.Euler(0f, frac * beamSpread, 0f) * baseDir;
+                    SpawnBossSignatureProjectile(
+                        BossProjectileKind.VoidLaserLance, muzzle, dir * beamSpd,
+                        dmg: 15f * dmgScale, radius: 0.80f, isExplosive: false,
+                        trailMat: aMat, blastMat: aMat,
+                        sourceLabel: "Astral Voidlord's Orbital Void Laser Beam",
+                        spinDegPerSec: new Vector3(0f, 0f, 420f), gravityAccel: 0f,
+                        trailWidth: 0.36f, trailTime: 0.18f, knockbackForce: 5.0f);
                 }
                 return;
             }
 
             // =========================================================================
-            // 4B: XENO-STALKER — Spinning 3D Crossed Bioluminescent X-Scythes -> Acid Pools & 360° Scythe Rend!
+            // 4B: XENO-STALKER (4 Attacks: Bioluminescent X-Scythes, Predator Vault Ambush, 360° Scythe Rend, Hurricane Storm & Acid Mortars!)
             // =========================================================================
             Material xMat = venomOrbMat != null ? venomOrbMat : (voidPlasmaMat != null ? voidPlasmaMat : bossOrbMat);
             Material xBlast = voidPlasmaMat != null ? voidPlasmaMat : xMat;
             SpawnBlast(muzzle, 1.9f, 0.14f, xMat);
-            AnnounceBossAttack(isSpecial
+
+            if (tier == BossAttackTier.Ultimate)
+            {
+                AnnounceBossAttack("XENO-STALKER: HURRICANE SCYTHE STORM & BIO-ACID RAIN!");
+                Vector3 vaultCenter = _activeBossTransform.position + Vector3.up * 2.2f;
+                int stormBlades = 10 + BossPhase * 2 + raidBonusCount;
+                for (int i = 0; i < stormBlades; i++)
+                {
+                    Vector3 dir = Quaternion.Euler(0f, (360f / stormBlades) * i, 0f) * Vector3.forward;
+                    SpawnBossSignatureProjectile(
+                        BossProjectileKind.XenoAcidScythe, vaultCenter + dir * 1.4f,
+                        dir * (27f + BossPhase * 2f) + Vector3.up * 1.5f,
+                        dmg: 18f * dmgScale, radius: 1.12f, isExplosive: false,
+                        trailMat: xMat, blastMat: xBlast,
+                        sourceLabel: "Xeno-Stalker's Hurricane Scythe Storm",
+                        spinDegPerSec: new Vector3(0f, 920f, 0f), gravityAccel: -4.2f,
+                        trailWidth: 0.48f, trailTime: 0.22f, knockbackForce: 8.5f,
+                        floorHazard: (i % 3 == 0) ? BossHazardKind.CorrosiveAcidPool : BossHazardKind.None);
+                }
+                DropOverheadMortar(target, BossProjectileKind.BioAcidMortarSac, 20f * dmgScale, xMat, xBlast,
+                    "Xeno-Stalker's Bio-Acid Mortar Rain", BossHazardKind.CorrosiveAcidPool);
+                for (int t = 0; t < extraTargetCount; t++)
+                {
+                    DropOverheadMortar(_raidExtraTargets[t], BossProjectileKind.BioAcidMortarSac, 19f * dmgScale, xMat, xBlast,
+                        "Xeno-Stalker's Bio-Acid Mortar Rain", BossHazardKind.CorrosiveAcidPool);
+                }
+                return;
+            }
+
+            if (tier == BossAttackTier.Tactical)
+            {
+                AnnounceBossAttack("XENO-STALKER: PREDATOR VAULT AMBUSH BURST!");
+                int ambushCount = 4 + raidBonusCount;
+                float spd = 37f + BossPhase * 3f;
+                for (int i = 0; i < ambushCount; i++)
+                {
+                    float yaw = ((float)i / (ambushCount - 1) - 0.5f) * 20f;
+                    SpawnBossSignatureProjectile(
+                        BossProjectileKind.XenoAcidScythe, muzzle,
+                        Quaternion.Euler(0f, yaw, 0f) * baseDir * spd,
+                        dmg: 16f * dmgScale, radius: 1.04f, isExplosive: false,
+                        trailMat: xMat, blastMat: xBlast,
+                        sourceLabel: "Xeno-Stalker's Predator Vault Ambush",
+                        spinDegPerSec: new Vector3(0f, 900f, 0f), gravityAccel: 0f,
+                        trailWidth: 0.44f, trailTime: 0.18f, knockbackForce: 7.5f);
+                }
+                return;
+            }
+
+            AnnounceBossAttack(tier == BossAttackTier.Special
                 ? "XENO-STALKER: 360° CORKSCREW SCYTHE-CLAW REND!"
                 : "XENO-STALKER: BIOLUMINESCENT X-SCYTHE SLASH!");
 
-            int scytheCount = isSpecial ? (BossPhase + 6) : (BossPhase + 2);
-            float scytheSpread = isSpecial ? 110f : 42f;
+            int scytheCount = (tier == BossAttackTier.Special ? (BossPhase + 6) : (BossPhase + 2)) + raidBonusCount;
+            float scytheSpread = tier == BossAttackTier.Special ? 114f : 44f;
             float scytheSpd = 28f + BossPhase * 3.0f;
             for (int i = 0; i < scytheCount; i++)
             {
@@ -1004,22 +1454,46 @@ namespace TezosArena.RiftGate
                 float flightT = dist / scytheSpd;
                 Vector3 vel = dir * scytheSpd + Vector3.up * (0.5f * 4.8f * flightT);
                 SpawnBossSignatureProjectile(
-                    BossProjectileKind.XenoAcidScythe,
-                    muzzle,
-                    vel,
-                    dmg: 15f,
-                    radius: 1.06f,
-                    isExplosive: false,
-                    trailMat: xMat,
-                    blastMat: xBlast,
+                    BossProjectileKind.XenoAcidScythe, muzzle, vel,
+                    dmg: 15f * dmgScale, radius: 1.06f, isExplosive: false,
+                    trailMat: xMat, blastMat: xBlast,
                     sourceLabel: "Xeno-Stalker's Bioluminescent X-Scythe Slash",
-                    spinDegPerSec: new Vector3(0f, 780f, 0f),
-                    gravityAccel: -4.8f,
-                    trailWidth: 0.44f,
-                    trailTime: 0.22f,
-                    knockbackForce: 6.5f,
+                    spinDegPerSec: new Vector3(0f, 780f, 0f), gravityAccel: -4.8f,
+                    trailWidth: 0.44f, trailTime: 0.22f, knockbackForce: 6.5f,
                     floorHazard: BossHazardKind.CorrosiveAcidPool);
             }
+        }
+
+        private void DropOverheadMortar(
+            Vector3 groundTarget,
+            BossProjectileKind kind,
+            float dmg,
+            Material trailMat,
+            Material blastMat,
+            string label,
+            BossHazardKind hazard)
+        {
+            Vector3 spawnPos = new Vector3(groundTarget.x + Random.Range(-1.8f, 1.8f), 17.5f, groundTarget.z + Random.Range(-1.8f, 1.8f));
+            Vector3 toGround = (new Vector3(groundTarget.x, 0.2f, groundTarget.z) - spawnPos).normalized;
+            SpawnBossSignatureProjectile(
+                kind, spawnPos, toGround * 21f,
+                dmg: dmg, radius: 1.15f, isExplosive: true,
+                trailMat: trailMat, blastMat: blastMat,
+                sourceLabel: label,
+                spinDegPerSec: new Vector3(360f, 220f, 140f), gravityAccel: -12.0f,
+                trailWidth: 0.56f, trailTime: 0.28f, knockbackForce: 9.0f, floorHazard: hazard);
+        }
+
+        private void DropVerticalSkyLance(Vector3 groundTarget, float dmg, Material voidMat, string label)
+        {
+            Vector3 spawnPos = new Vector3(groundTarget.x, 19.0f, groundTarget.z);
+            SpawnBossSignatureProjectile(
+                BossProjectileKind.VoidLaserLance, spawnPos, Vector3.down * 34f,
+                dmg: dmg, radius: 1.15f, isExplosive: true,
+                trailMat: voidMat, blastMat: voidMat,
+                sourceLabel: label,
+                spinDegPerSec: new Vector3(0f, 0f, 540f), gravityAccel: 0f,
+                trailWidth: 0.62f, trailTime: 0.26f, knockbackForce: 8.5f);
         }
 
         private void UpdateBossMeleeHits(float dt)
@@ -1027,23 +1501,40 @@ namespace TezosArena.RiftGate
             if (_activeBoss == null || _activeBossTransform == null || heroMotor == null) return;
             if (!_activeBoss.IsLungingMeleeActive) return;
 
-            // Ember Hellhound leaves scorching lava patches along its blazing Horned Bull-Charge!
             if (_activeBoss.IsSpecialActionActive && _activeBoss.archetype == BossAnimArchetype.EmberDemonHound && _chargeTrailDropTimer <= 0f)
             {
                 _chargeTrailDropTimer = 0.28f;
                 SpawnGroundHazard(
                     BossHazardKind.MoltenLavaPool,
                     new Vector3(_activeBossTransform.position.x, 0.02f, _activeBossTransform.position.z),
-                    radius: 2.0f,
-                    duration: 3.8f,
-                    tickDamage: 10f,
-                    slowDuration: 0f,
+                    radius: 2.0f * RaidHazardScale, duration: 3.8f, tickDamage: 10f * RaidDamageMultiplier, slowDuration: 0f,
                     sourceLabel: "Ember Hellhound's Scorching Charge Lava Trail");
+            }
+
+            Vector3 bossPos = _activeBossTransform.position;
+
+            // Also check melee lunge / gore charge against Co-Op Squad Rangers!
+            if (IsCoopActive && coopBots != null)
+            {
+                for (int i = 0; i < coopBots.Length; i++)
+                {
+                    CoopSquadBot bot = coopBots[i];
+                    if (bot == null || !bot.gameObject.activeInHierarchy || bot.IsDowned) continue;
+                    float bd = Vector2.Distance(new Vector2(bossPos.x, bossPos.z), new Vector2(bot.transform.position.x, bot.transform.position.z));
+                    if (bd <= 5.8f) bot.TryReactiveDodge(bossPos);
+                    if (bd <= 4.1f && !bot.IsInvulnerable && _botHazardDamageCooldown <= 0f)
+                    {
+                        _botHazardDamageCooldown = 0.55f;
+                        if (bot.ApplyRaidDamage(24f * RaidDamageMultiplier))
+                        {
+                            SpawnFloatingPopup(bot.transform.position + Vector3.up * 2.1f, $"{bot.callsign} DOWNED!", new Color(1f, 0.28f, 0.22f));
+                        }
+                    }
+                }
             }
 
             if (_bossMeleeHitCooldown > 0f || heroMotor.IsInvulnerable) return;
 
-            Vector3 bossPos = _activeBossTransform.position;
             Vector3 heroPos = heroMotor.transform.position;
             Vector3 diffPlanar = new Vector3(heroPos.x - bossPos.x, 0f, heroPos.z - bossPos.z);
             float planarDist = diffPlanar.magnitude;
@@ -1060,67 +1551,33 @@ namespace TezosArena.RiftGate
             switch (_activeBoss.archetype)
             {
                 case BossAnimArchetype.HeavyPirateMech:
-                    meleeDmg = 22f;
-                    pushStrength = 14.0f;
-                    meleeLabel = "Captain Scrapbeard's Dread Anchor Cleave";
-                    hitMat = cannonballMat;
-                    break;
+                    meleeDmg = 22f; pushStrength = 14.0f; meleeLabel = "Captain Scrapbeard's Dread Anchor Cleave"; hitMat = cannonballMat; break;
                 case BossAnimArchetype.JumpingSpider:
-                    meleeDmg = 22f;
-                    pushStrength = 11.5f;
-                    meleeLabel = "Arachno-Corsair's Abyssal Sky-Pounce Fang Bite";
-                    heroMotor.ApplySlowEffect(2.2f);
-                    hitMat = venomOrbMat;
-                    break;
+                    meleeDmg = 22f; pushStrength = 11.5f; meleeLabel = "Arachno-Corsair's Abyssal Sky-Pounce Fang Bite"; heroMotor.ApplySlowEffect(2.2f); hitMat = venomOrbMat; break;
                 case BossAnimArchetype.VolcanicBeast:
-                    meleeDmg = 21f;
-                    pushStrength = 13.0f;
-                    meleeLabel = "Cinderfang Behemoth's Molten Jaw Crush";
-                    hitMat = fireBlastMat;
-                    break;
+                    meleeDmg = 21f; pushStrength = 13.0f; meleeLabel = "Cinderfang Behemoth's Molten Jaw Crush"; hitMat = fireBlastMat; break;
                 case BossAnimArchetype.EmberDemonHound:
-                    meleeDmg = 25f;
-                    pushStrength = 16.5f;
-                    meleeLabel = "Ember Hellhound's Blazing Horned Gore Charge";
-                    hitMat = fireBlastMat;
-                    break;
+                    meleeDmg = 25f; pushStrength = 16.5f; meleeLabel = "Ember Hellhound's Blazing Horned Gore Charge"; hitMat = fireBlastMat; break;
                 case BossAnimArchetype.GlacialColossus:
-                    meleeDmg = 22f;
-                    pushStrength = 14.0f;
-                    meleeLabel = "Cryo-Leviathan's Sub-Zero Glacial Fist Slam";
-                    heroMotor.ApplySlowEffect(2.0f);
-                    hitMat = iceShardMat;
-                    break;
+                    meleeDmg = 22f; pushStrength = 14.0f; meleeLabel = "Cryo-Leviathan's Sub-Zero Glacial Fist Slam"; heroMotor.ApplySlowEffect(2.0f); hitMat = iceShardMat; break;
                 case BossAnimArchetype.FrostApexPredator:
-                    meleeDmg = 23f;
-                    pushStrength = 13.5f;
-                    meleeLabel = "Glacier Stalker's Apex Frost-Claw Maul";
-                    heroMotor.ApplySlowEffect(2.2f);
-                    hitMat = iceShardMat;
-                    break;
+                    meleeDmg = 23f; pushStrength = 13.5f; meleeLabel = "Glacier Stalker's Apex Frost-Claw Maul"; heroMotor.ApplySlowEffect(2.2f); hitMat = iceShardMat; break;
                 case BossAnimArchetype.FloatingVoidMonolith:
-                    meleeDmg = 20f;
-                    pushStrength = 12.0f;
-                    meleeLabel = "Astral Voidlord's Cosmic Wing Repulsion";
-                    hitMat = voidPlasmaMat;
-                    break;
+                    meleeDmg = 20f; pushStrength = 12.0f; meleeLabel = "Astral Voidlord's Cosmic Wing Repulsion"; hitMat = voidPlasmaMat; break;
                 case BossAnimArchetype.XenoStalker:
-                    meleeDmg = 23f;
-                    pushStrength = 13.5f;
-                    meleeLabel = "Xeno-Stalker's 360° Scythe-Claw Rend";
-                    hitMat = venomOrbMat;
-                    break;
+                    meleeDmg = 23f; pushStrength = 13.5f; meleeLabel = "Xeno-Stalker's 360° Scythe-Claw Rend"; hitMat = venomOrbMat; break;
             }
 
+            meleeDmg *= RaidDamageMultiplier;
             heroMotor.ApplyExternalPush(pushDir * pushStrength + Vector3.up * 2.8f);
             DamageHero(meleeDmg, meleeLabel);
             SpawnBlast(heroPos + Vector3.up * 1.1f, 3.8f, 0.26f, hitMat);
             SpawnFloatingPopup(heroPos + Vector3.up * 1.8f, $"-{Mathf.RoundToInt(meleeDmg)}!", new Color(1f, 0.30f, 0.22f));
         }
 
-        private void QueueIceSpireEruption(Vector3 pos, float delay, float eruptDamage)
+        private void QueueGroundEruption(BossHazardKind kind, Vector3 pos, float delay, float eruptDamage, string label)
         {
-            if (_pendingFissures.Count >= 16) return;
+            if (_pendingEruptions.Count >= 24) return;
             Vector2 p = new Vector2(pos.x, pos.z);
             if (p.magnitude > 44f)
             {
@@ -1129,50 +1586,53 @@ namespace TezosArena.RiftGate
                 pos.z = p.y;
             }
             pos.y = 0.02f;
-            _pendingFissures.Add(new PendingFissureSpire
+            _pendingEruptions.Add(new PendingGroundEruption
             {
+                kind = kind,
                 worldPos = pos,
                 delay = delay,
-                eruptDamage = eruptDamage
+                eruptDamage = eruptDamage,
+                sourceLabel = label
             });
         }
 
-        private void UpdatePendingFissures(float dt)
+        private void UpdatePendingEruptions(float dt)
         {
-            for (int i = _pendingFissures.Count - 1; i >= 0; i--)
+            for (int i = _pendingEruptions.Count - 1; i >= 0; i--)
             {
-                PendingFissureSpire f = _pendingFissures[i];
+                PendingGroundEruption f = _pendingEruptions[i];
                 f.delay -= dt;
                 if (f.delay <= 0f)
                 {
-                    _pendingFissures.RemoveAt(i);
+                    _pendingEruptions.RemoveAt(i);
+                    bool isIce = f.kind == BossHazardKind.ImpalingIceSpire;
                     SpawnGroundHazard(
-                        BossHazardKind.ImpalingIceSpire,
+                        f.kind,
                         f.worldPos,
-                        radius: 1.75f,
-                        duration: 4.6f,
-                        tickDamage: 10f,
-                        slowDuration: 1.8f,
-                        sourceLabel: "Cryo-Leviathan's Shattering Glacial Ice Spire");
-                    SpawnBlast(f.worldPos + Vector3.up * 0.8f, 3.0f, 0.22f, iceShardMat);
+                        radius: (isIce ? 1.75f : 2.25f) * RaidHazardScale,
+                        duration: 4.7f,
+                        tickDamage: (isIce ? 10f : 11f) * RaidDamageMultiplier,
+                        slowDuration: isIce ? 1.8f : 0f,
+                        sourceLabel: f.sourceLabel);
+                    SpawnBlast(f.worldPos + Vector3.up * 0.8f, 3.0f, 0.22f, isIce ? iceShardMat : fireBlastMat);
 
-                    // Immediate eruption impale hit if player is standing right over the shattering ice fissure!
                     if (heroMotor != null && !heroMotor.IsInvulnerable)
                     {
                         Vector3 hPos = heroMotor.transform.position;
                         float dPlanar = Vector2.Distance(new Vector2(hPos.x, hPos.z), new Vector2(f.worldPos.x, f.worldPos.z));
-                        if (dPlanar <= 2.15f && hPos.y <= 2.6f)
+                        if (dPlanar <= 2.25f * RaidHazardScale && hPos.y <= 2.6f)
                         {
-                            heroMotor.ApplySlowEffect(2.2f);
+                            if (isIce) heroMotor.ApplySlowEffect(2.2f);
                             heroMotor.ApplyExternalLaunch(7.5f);
-                            DamageHero(f.eruptDamage, "Cryo-Leviathan's Shattering Glacial Ice Spire");
-                            SpawnFloatingPopup(hPos + Vector3.up * 1.9f, "ICE SPIRE!", new Color(0.38f, 0.96f, 1f));
+                            DamageHero(f.eruptDamage, f.sourceLabel);
+                            SpawnFloatingPopup(hPos + Vector3.up * 1.9f, isIce ? "ICE SPIRE!" : "MAGMA GEYSER!",
+                                isIce ? new Color(0.38f, 0.96f, 1f) : new Color(1f, 0.44f, 0.08f));
                         }
                     }
                 }
                 else
                 {
-                    _pendingFissures[i] = f;
+                    _pendingEruptions[i] = f;
                 }
             }
         }
@@ -1188,7 +1648,6 @@ namespace TezosArena.RiftGate
         {
             if (kind == BossHazardKind.None || _hazards.Count == 0) return;
 
-            // Clamp within the 104m Grand Coliseum deck
             Vector2 planar = new Vector2(floorPos.x, floorPos.z);
             if (planar.magnitude > 46f)
             {
@@ -1198,7 +1657,6 @@ namespace TezosArena.RiftGate
             }
             floorPos.y = 0.02f;
 
-            // Avoid stacking identical hazards right on top of each other (< 1.8m)
             for (int i = 0; i < _hazards.Count; i++)
             {
                 PooledGroundHazard existing = _hazards[i];
@@ -1266,9 +1724,8 @@ namespace TezosArena.RiftGate
                     continue;
                 }
 
-                // Smooth pop-in / vertical spire eruption + bubbling pulse + end fade-out
                 float growT = Mathf.Clamp01(hz.age / 0.16f);
-                float shrinkT = Mathf.Clamp01((hz.duration - hz.age) / 0.35f);
+                float shrinkT = Mathf.Clamp01((hz.duration - hz.age) / 0.35f) * RaidHazardScale;
                 if (hz.kind == BossHazardKind.ImpalingIceSpire)
                 {
                     hz.go.transform.localScale = new Vector3(shrinkT, growT * shrinkT, shrinkT);
@@ -1279,10 +1736,31 @@ namespace TezosArena.RiftGate
                     hz.go.transform.localScale = Vector3.one * (growT * shrinkT * pulse);
                 }
 
+                // Co-Op Teammates also take hazard damage if standing in Lava / Ice Spires / Acid / Spiderwebs!
+                if (IsCoopActive && coopBots != null && _botHazardDamageCooldown <= 0f)
+                {
+                    for (int bIdx = 0; bIdx < coopBots.Length; bIdx++)
+                    {
+                        CoopSquadBot bot = coopBots[bIdx];
+                        if (bot == null || !bot.gameObject.activeInHierarchy || bot.IsDowned || bot.IsInvulnerable) continue;
+                        float bd = Vector2.Distance(
+                            new Vector2(bot.transform.position.x, bot.transform.position.z),
+                            new Vector2(hz.go.transform.position.x, hz.go.transform.position.z));
+                        if (bd <= hz.radius && bot.transform.position.y <= 0.9f)
+                        {
+                            _botHazardDamageCooldown = 0.55f;
+                            if (!bot.TryReactiveDodge(hz.go.transform.position) && bot.ApplyRaidDamage(hz.tickDamage * 0.85f))
+                            {
+                                SpawnFloatingPopup(bot.transform.position + Vector3.up * 2.1f, $"{bot.callsign} DOWNED!", new Color(1f, 0.28f, 0.22f));
+                            }
+                        }
+                    }
+                }
+
                 if (heroMotor == null || heroMotor.IsInvulnerable) continue;
 
                 float maxHitY = hz.kind == BossHazardKind.ImpalingIceSpire ? 2.65f : 0.85f;
-                if (heroPos.y > maxHitY) continue; // Jumping cleanly clears floor Lava Pools, Spiderwebs & Acid Pools!
+                if (heroPos.y > maxHitY) continue;
 
                 float planarDist = Vector2.Distance(
                     new Vector2(heroPos.x, heroPos.z),
@@ -1318,7 +1796,6 @@ namespace TezosArena.RiftGate
             Material mat,
             CoopSquadBot owner)
         {
-            // Search dedicated player/bot slots (BossSignaturePoolCount..TotalBoltPoolCount-1) first so boss volleys never starve gunfire!
             int startIdx = isHubSandboxMode ? 0 : BossSignaturePoolCount;
             for (int pass = 0; pass < 2; pass++)
             {
@@ -1354,7 +1831,7 @@ namespace TezosArena.RiftGate
             float knockbackForce = 0f,
             float slowDuration = 0f,
             BossHazardKind floorHazard = BossHazardKind.None,
-            float lifeOverride = 3.4f)
+            float lifeOverride = 3.5f)
         {
             int limit = Mathf.Min(BossSignaturePoolCount, _bolts.Count);
             for (int i = 0; i < limit; i++)
@@ -1413,7 +1890,6 @@ namespace TezosArena.RiftGate
 
             if (has3DSignatureMesh)
             {
-                // Keep root scale uniform (1,1,1) so rotating 3D Pirate Anchors, Barrels & Skulls never shear!
                 b.go.transform.localScale = Vector3.one;
                 if (b.coreRenderer != null) b.coreRenderer.enabled = false;
             }
@@ -1479,47 +1955,25 @@ namespace TezosArena.RiftGate
 
         private void SpawnHazardFromImpact(BossHazardKind hazardKind, Vector3 floorPos)
         {
+            float hs = RaidHazardScale;
+            float ds = RaidDamageMultiplier;
             switch (hazardKind)
             {
                 case BossHazardKind.MoltenLavaPool:
-                    SpawnGroundHazard(
-                        BossHazardKind.MoltenLavaPool,
-                        floorPos,
-                        radius: 2.25f,
-                        duration: 4.8f,
-                        tickDamage: 11f,
-                        slowDuration: 0f,
-                        sourceLabel: "Cinderfang Behemoth's Bubbling Molten Lava Pool");
+                    SpawnGroundHazard(BossHazardKind.MoltenLavaPool, floorPos, 2.25f * hs, 4.8f, 11f * ds, 0f,
+                        "Cinderfang Behemoth's Bubbling Molten Lava Pool");
                     break;
                 case BossHazardKind.StickySpiderWeb:
-                    SpawnGroundHazard(
-                        BossHazardKind.StickySpiderWeb,
-                        floorPos,
-                        radius: 2.15f,
-                        duration: 5.2f,
-                        tickDamage: 7f,
-                        slowDuration: 1.6f,
-                        sourceLabel: "Arachno-Corsair's Sticky Venom Spiderweb");
+                    SpawnGroundHazard(BossHazardKind.StickySpiderWeb, floorPos, 2.15f * hs, 5.2f, 7f * ds, 1.6f,
+                        "Arachno-Corsair's Sticky Venom Spiderweb");
                     break;
                 case BossHazardKind.ImpalingIceSpire:
-                    SpawnGroundHazard(
-                        BossHazardKind.ImpalingIceSpire,
-                        floorPos,
-                        radius: 1.65f,
-                        duration: 4.4f,
-                        tickDamage: 10f,
-                        slowDuration: 1.7f,
-                        sourceLabel: "Cryo-Leviathan's Frozen Glacial Ice Spire");
+                    SpawnGroundHazard(BossHazardKind.ImpalingIceSpire, floorPos, 1.65f * hs, 4.4f, 10f * ds, 1.7f,
+                        "Cryo-Leviathan's Frozen Glacial Ice Spire");
                     break;
                 case BossHazardKind.CorrosiveAcidPool:
-                    SpawnGroundHazard(
-                        BossHazardKind.CorrosiveAcidPool,
-                        floorPos,
-                        radius: 2.05f,
-                        duration: 4.5f,
-                        tickDamage: 10f,
-                        slowDuration: 0f,
-                        sourceLabel: "Xeno-Stalker's Corrosive Bio-Acid Pool");
+                    SpawnGroundHazard(BossHazardKind.CorrosiveAcidPool, floorPos, 2.05f * hs, 4.5f, 10f * ds, 0f,
+                        "Xeno-Stalker's Corrosive Bio-Acid Pool");
                     break;
             }
         }
@@ -1561,14 +2015,12 @@ namespace TezosArena.RiftGate
 
                 if (b.isPlayerSide)
                 {
-                    // Check explosive barrels first for satisfying chain blasts!
                     if (CheckBarrelBlastAt(pos, b.radius + 1.35f))
                     {
                         b.go.SetActive(false);
                         continue;
                     }
 
-                    // Check Boss hit
                     if (_activeBossTransform != null && !IsVictory && Vector3.Distance(pos, bossCenter) <= (3.6f + b.radius))
                     {
                         DamageBoss(b.damage, pos, b.ownerBot, isCrit: b.isExplosive);
@@ -1577,7 +2029,6 @@ namespace TezosArena.RiftGate
                         continue;
                     }
 
-                    // Check Hub Sandbox Practice Totem hit!
                     if (isHubSandboxMode && hubPracticeTarget != null &&
                         Vector3.Distance(pos, hubPracticeTarget.AimWorldPosition) <= (2.6f + b.radius))
                     {
@@ -1593,7 +2044,6 @@ namespace TezosArena.RiftGate
                         continue;
                     }
 
-                    // Check solid level geometry (walls, floor, pillars, ramps) so every shot sparks on impact!
                     float stepLen = step.magnitude;
                     if (stepLen > 0.001f && Physics.SphereCast(prevPos, 0.14f, step / stepLen, out RaycastHit envHit, stepLen, ~(1 << 2), QueryTriggerInteraction.Ignore))
                     {
@@ -1608,30 +2058,56 @@ namespace TezosArena.RiftGate
                 }
                 else
                 {
-                    // 4A Astral Voidlord Black-Hole Singularity warps gravity and tugs Hero inward!
                     if (b.bossKind == BossProjectileKind.VoidBlackHole && heroMotor != null && !heroMotor.IsInvulnerable && !IsVictory && !IsDefeat)
                     {
                         Vector3 toHole = pos - heroCenter;
                         toHole.y = 0f;
                         float holeDist = toHole.magnitude;
-                        if (holeDist > 0.6f && holeDist < 11.2f)
+                        if (holeDist > 0.6f && holeDist < 11.5f)
                         {
-                            float pullStrength = Mathf.Lerp(145f, 35f, holeDist / 11.2f);
+                            float pullStrength = Mathf.Lerp(150f, 38f, holeDist / 11.5f);
                             heroMotor.ApplyExternalPush((toHole / holeDist) * (pullStrength * dt));
                         }
                     }
 
-                    // Boss signature projectile vs Hero (Dodge i-Frames completely evade!)
                     float hitRad = b.isExplosive ? (1.35f + b.radius * 0.55f) : (1.15f + b.radius * 0.50f);
+
+                    // Check Boss Projectile vs Co-Op Raid Squadmates (reactive dodge-roll or real HP damage / DOWNED!)
+                    if (IsCoopActive && coopBots != null)
+                    {
+                        bool hitSquadBot = false;
+                        for (int cIdx = 0; cIdx < coopBots.Length; cIdx++)
+                        {
+                            CoopSquadBot bot = coopBots[cIdx];
+                            if (bot == null || !bot.gameObject.activeInHierarchy || bot.IsDowned) continue;
+                            Vector3 botCenter = bot.transform.position + Vector3.up * 1.0f;
+                            float dBot = Vector3.Distance(pos, botCenter);
+                            if (dBot <= 4.4f) bot.TryReactiveDodge(pos);
+                            if (dBot <= hitRad && !bot.IsInvulnerable)
+                            {
+                                if (bot.ApplyRaidDamage(b.damage * 0.78f))
+                                {
+                                    SpawnFloatingPopup(botCenter + Vector3.up * 1.1f, $"{bot.callsign} DOWNED!", new Color(1f, 0.28f, 0.22f));
+                                }
+                                if (b.spawnHazardOnFloor != BossHazardKind.None)
+                                {
+                                    SpawnHazardFromImpact(b.spawnHazardOnFloor, new Vector3(pos.x, 0.02f, pos.z));
+                                }
+                                SpawnBlast(pos, b.isExplosive ? 4.0f : 2.3f, 0.24f, b.impactBlastMat);
+                                b.go.SetActive(false);
+                                hitSquadBot = true;
+                                break;
+                            }
+                        }
+                        if (hitSquadBot) continue;
+                    }
+
                     if (heroMotor != null && Vector3.Distance(pos, heroCenter) <= hitRad)
                     {
                         if (!heroMotor.IsInvulnerable)
                         {
                             DamageHero(b.damage, b.attackSourceLabel);
-                            if (b.slowDuration > 0f)
-                            {
-                                heroMotor.ApplySlowEffect(b.slowDuration);
-                            }
+                            if (b.slowDuration > 0f) heroMotor.ApplySlowEffect(b.slowDuration);
                             if (Mathf.Abs(b.knockbackForce) > 0.1f)
                             {
                                 Vector3 pushDir = new Vector3(b.velocity.x, 0f, b.velocity.z);
@@ -1648,7 +2124,6 @@ namespace TezosArena.RiftGate
                         }
                     }
 
-                    // Floor impact: detonate Pirate Kegs/Anchors & splatter Molten Lava Pools, Sticky Spiderwebs, Ice Spires & Acid Pools!
                     if (pos.y <= 0.28f)
                     {
                         Vector3 floorHit = new Vector3(pos.x, 0.12f, pos.z);
@@ -1658,7 +2133,7 @@ namespace TezosArena.RiftGate
                             SpawnHazardFromImpact(b.spawnHazardOnFloor, floorHit);
                         }
                         if (b.isExplosive && heroMotor != null && !heroMotor.IsInvulnerable &&
-                            Vector3.Distance(floorHit, heroMotor.transform.position) <= 2.8f)
+                            Vector3.Distance(floorHit, heroMotor.transform.position) <= 2.9f)
                         {
                             DamageHero(b.damage * 0.65f, b.attackSourceLabel);
                         }
@@ -1726,7 +2201,7 @@ namespace TezosArena.RiftGate
             if (BossHp <= 0f)
             {
                 IsVictory = true;
-                _pendingFissures.Clear();
+                _pendingEruptions.Clear();
                 for (int i = 0; i < _hazards.Count; i++)
                     if (_hazards[i].go != null) _hazards[i].go.SetActive(false);
 

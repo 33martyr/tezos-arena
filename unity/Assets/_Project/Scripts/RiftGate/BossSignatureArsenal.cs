@@ -15,7 +15,9 @@ namespace TezosArena.RiftGate
         FrostClawCrescent = 7,     // 3B Glacier Stalker: Wide Curved 3-Blade Razor Frost-Claw Slash Arc
         VoidLaserLance = 8,        // 4A Astral Voidlord: 4.2m Piercing Orbital Void Laser Lance
         VoidBlackHole = 9,         // 4A Astral Voidlord: Black-Hole Singularity w/ Twin Accretion Rings
-        XenoAcidScythe = 10        // 4B Xeno-Stalker: Spinning Crossed Bioluminescent X-Scythe Blades
+        XenoAcidScythe = 10,       // 4B Xeno-Stalker: Spinning Crossed Bioluminescent X-Scythe Blades
+        PirateChainCannonball = 11,// 1A Captain Scrapbeard: Heavy Iron Broadside Chain-Shot & Armada Mortar Shell
+        BioAcidMortarSac = 12      // 1B / 4B: High-Arc Brood Venom / Corrosive Bio-Acid Mortar Glob
     }
 
     public enum BossHazardKind
@@ -50,7 +52,7 @@ namespace TezosArena.RiftGate
     {
         private const int IgnoreRaycastLayer = 2;
 
-        public const int ProjectileKindCount = 11;
+        public const int ProjectileKindCount = 13;
         public const int HazardKindCount = 5;
 
         public static GameObject[] BuildAllProjectileVisuals(Transform spinPivot, BossSignatureMaterials m)
@@ -66,6 +68,8 @@ namespace TezosArena.RiftGate
             visuals[(int)BossProjectileKind.VoidLaserLance]        = BuildVoidLaserLance(spinPivot, m);
             visuals[(int)BossProjectileKind.VoidBlackHole]         = BuildVoidBlackHole(spinPivot, m);
             visuals[(int)BossProjectileKind.XenoAcidScythe]        = BuildXenoAcidScythe(spinPivot, m);
+            visuals[(int)BossProjectileKind.PirateChainCannonball] = BuildPirateChainCannonball(spinPivot, m);
+            visuals[(int)BossProjectileKind.BioAcidMortarSac]      = BuildBioAcidMortarSac(spinPivot, m);
 
             for (int i = 1; i < ProjectileKindCount; i++)
             {
@@ -277,6 +281,37 @@ namespace TezosArena.RiftGate
             Part(root.transform, "ScytheBladeA", PrimitiveType.Cube, Vector3.zero, new Vector3(2.15f, 0.10f, 0.34f), m.venomGreen, new Vector3(0f, 45f, 0f));
             Part(root.transform, "ScytheBladeB", PrimitiveType.Cube, Vector3.zero, new Vector3(2.15f, 0.10f, 0.34f), m.venomGreen, new Vector3(0f, -45f, 0f));
             Part(root.transform, "BioCoreNode", PrimitiveType.Sphere, Vector3.zero, Vector3.one * 0.56f, m.voidViolet);
+            return root;
+        }
+
+        // 1A ULTIMATE / TACTICAL: Twin Forged Iron Pirate Chain-Shot Broadside Cannonballs
+        private static GameObject BuildPirateChainCannonball(Transform parent, BossSignatureMaterials m)
+        {
+            GameObject root = new GameObject("Proj_PirateChainCannonball");
+            root.layer = IgnoreRaycastLayer;
+            root.transform.SetParent(parent, false);
+
+            Material iron = m.ironDark != null ? m.ironDark : m.cannonGlow;
+            Material brass = m.brassGold != null ? m.brassGold : m.cannonGlow;
+
+            Part(root.transform, "BallLeft", PrimitiveType.Sphere, new Vector3(-0.72f, 0f, 0f), Vector3.one * 0.76f, iron);
+            Part(root.transform, "BallRight", PrimitiveType.Sphere, new Vector3(0.72f, 0f, 0f), Vector3.one * 0.76f, iron);
+            Part(root.transform, "GlowCoreL", PrimitiveType.Cylinder, new Vector3(-0.72f, 0f, 0f), new Vector3(0.80f, 0.08f, 0.80f), m.cannonGlow);
+            Part(root.transform, "GlowCoreR", PrimitiveType.Cylinder, new Vector3(0.72f, 0f, 0f), new Vector3(0.80f, 0.08f, 0.80f), m.cannonGlow);
+            Part(root.transform, "ChainBar", PrimitiveType.Cube, Vector3.zero, new Vector3(1.35f, 0.14f, 0.18f), brass);
+            return root;
+        }
+
+        // 1B / 4B ULTIMATE: Pulsing Bioluminescent Brood Venom / Corrosive Acid Mortar Sac
+        private static GameObject BuildBioAcidMortarSac(Transform parent, BossSignatureMaterials m)
+        {
+            GameObject root = new GameObject("Proj_BioAcidMortarSac");
+            root.layer = IgnoreRaycastLayer;
+            root.transform.SetParent(parent, false);
+
+            Part(root.transform, "MortarBioSac", PrimitiveType.Sphere, Vector3.zero, new Vector3(1.08f, 1.28f, 1.08f), m.venomGreen);
+            Part(root.transform, "ChitinBandA", PrimitiveType.Cylinder, Vector3.zero, new Vector3(1.16f, 0.07f, 1.16f), m.voidViolet, new Vector3(32f, 0f, 18f));
+            Part(root.transform, "ChitinBandB", PrimitiveType.Cylinder, Vector3.zero, new Vector3(1.16f, 0.07f, 1.16f), m.voidViolet, new Vector3(-32f, 45f, -18f));
             return root;
         }
 

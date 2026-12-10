@@ -343,21 +343,35 @@ namespace TezosArena.UI
 
         private void DrawCoopSquadPanel()
         {
-            float w = 320f;
-            float h = 128f;
+            float w = 348f;
+            float h = 152f;
             // Anchor cleanly to bottom-right above Fullscreen button so it NEVER touches the top-center Boss HP bar (HUD-004 fix)!
             float y = Mathf.Max(140f, Screen.height - h - 56f);
             GUILayout.BeginArea(new Rect(Screen.width - w - 14f, y, w, h), _panelStyle);
-            GUILayout.Label("CO-OP SQUAD RAID — DAMAGE RACE", _titleStyle);
+            string aggroTag = combat != null ? $"  |  AGGRO: {combat.ActiveAggroTargetLabel}" : "";
+            GUILayout.Label($"3P CO-OP RAID (+30% DMG){aggroTag}", _titleStyle);
             GUILayout.Space(2f);
-            GUILayout.Label($"YOU (Fox Mechanic):  {Mathf.RoundToInt(combat.PlayerDamageDealt)} DMG  (x{combat.ComboHits})", _okStyle);
+            GUILayout.Label($"YOU (Space-Raider):  {Mathf.RoundToInt(combat.PlayerDamageDealt)} DMG  (x{combat.ComboHits})", _okStyle);
             if (combat.coopBots != null)
             {
                 for (int i = 0; i < combat.coopBots.Length; i++)
                 {
                     CoopSquadBot bot = combat.coopBots[i];
                     if (bot == null || !bot.gameObject.activeInHierarchy) continue;
-                    GUILayout.Label($"[BOT] {bot.callsign} ({bot.roleTitle}):  {Mathf.RoundToInt(bot.totalDamageDealt)} DMG", _labelStyle);
+                    if (bot.IsDowned)
+                    {
+                        string revTxt = bot.IsBeingFastRevived
+                            ? $"[BOT] {bot.callsign}: REVIVING FAST ({bot.DownedSecondsRemaining:F1}s)!"
+                            : $"[BOT] {bot.callsign}: DOWNED ({bot.DownedSecondsRemaining:F1}s) - STAND NEAR!";
+                        GUILayout.Label(revTxt, bot.IsBeingFastRevived ? _okStyle : _warnStyle);
+                    }
+                    else
+                    {
+                        string stateBadge = bot.IsDodging ? " [ROLL]" : "";
+                        GUILayout.Label(
+                            $"[BOT] {bot.callsign}: {Mathf.CeilToInt(bot.currentHp)}/{Mathf.RoundToInt(bot.maxHp)} HP | {Mathf.RoundToInt(bot.totalDamageDealt)} DMG{stateBadge}",
+                            _labelStyle);
+                    }
                 }
             }
             GUILayout.EndArea();
@@ -444,19 +458,20 @@ namespace TezosArena.UI
 
         private void DrawBossArenaBanner()
         {
-            float bw = Mathf.Min(480f, Screen.width - 800f);
-            if (bw < 300f) bw = 350f;
+            float bw = Mathf.Min(540f, Screen.width - 760f);
+            if (bw < 380f) bw = 390f;
             bool hasMod = !string.IsNullOrEmpty(RiftRunContext.ChaosModifierLabel);
             bool hasAttackCallout = combat != null && combat.BossAttackCalloutTimer > 0f && !string.IsNullOrEmpty(combat.ActiveBossAttackCallout);
-            float bh = 74f + (hasMod ? 18f : 0f) + (hasAttackCallout ? 20f : 0f);
+            float bh = 74f + (hasMod ? 18f : 0f) + (hasAttackCallout ? 22f : 0f);
             float bx = (Screen.width - bw) * 0.5f;
-            float by = Screen.width < 1180f ? 150f : 14f;
+            float by = Screen.width < 1220f ? 150f : 14f;
 
             GUILayout.BeginArea(new Rect(bx, by, bw, bh), _panelStyle);
             string bossCode = RiftRunContext.HasActiveRun ? RiftRunContext.ActiveBossVariantCode : "1A";
             string bossName = RiftRunContext.HasActiveRun ? RiftRunContext.BossDisplayName : "CAPTAIN SCRAPBEARD";
             string bossSub = RiftRunContext.HasActiveRun ? RiftRunContext.BossSubtitle : "Dread Steampunk Pirate Captain";
-            string phaseTag = combat != null ? $"  —  PHASE {combat.BossPhase}" : "";
+            string raidBadge = (combat != null && combat.IsCoopActive) ? " [3P RAID]" : "";
+            string phaseTag = combat != null ? $"  —  PHASE {combat.BossPhase}{raidBadge}" : "";
 
             GUIStyle bossTitle = new GUIStyle(_titleStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 15 };
             bossTitle.normal.textColor = RiftRunContext.HasActiveRun

@@ -88,7 +88,7 @@ namespace TezosArena.Core
             SetWorldCursor(world, cursor + 1);
 
             GravityMultiplier = world.patternStyle == RiftPatternStyle.AlienDistortion ? 0.80f : 1.0f;
-            ChaosModifierLabel = IsCoopSquadEnabled ? "CO-OP SQUAD RAID (3 PLAYERS)" : string.Empty;
+            ChaosModifierLabel = IsCoopSquadEnabled ? "3P CO-OP RAID (2.7x BOSS HP  |  +30% DMG  |  +32% TEMPO)" : string.Empty;
             ApplyPaletteFromWorld(world);
         }
 

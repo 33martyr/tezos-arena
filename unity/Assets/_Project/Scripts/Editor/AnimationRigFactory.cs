@@ -43,7 +43,8 @@ namespace TezosArena.Editor
 
         private static readonly string[] BossClipNames =
         {
-            "Boss_Idle", "Boss_Stalk", "Boss_Attack", "Boss_Special", "Boss_Hit", "Boss_Defeat"
+            "Boss_Idle", "Boss_Stalk", "Boss_Attack", "Boss_Special",
+            "Boss_Dash", "Boss_Ultimate", "Boss_Hit", "Boss_Defeat"
         };
 
         public static RuntimeAnimatorController EnsureHeroAnimatorController(string heroFbxPath)

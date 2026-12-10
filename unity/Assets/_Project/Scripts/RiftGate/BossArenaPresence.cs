@@ -14,11 +14,19 @@ namespace TezosArena.RiftGate
         FrostApexPredator = 7
     }
 
+    public enum BossAttackTier
+    {
+        Primary = 0,
+        Special = 1,
+        Tactical = 2,
+        Ultimate = 3
+    }
+
     /// <summary>
-    /// Drives full skeletal Animator animations (Boss_Idle, Boss_Stalk, Boss_Attack, Boss_Special,
-    /// Boss_Hit, Boss_Defeat) across ALL 8 real 3D World Bosses inside the Grand Siege Coliseum!
-    /// Synchronizes prowling stage movement, attack telegraphs, shockwave rings, HDR hit flashes,
-    /// and dramatic skeletal defeat collapses with SiegeCombatController.
+    /// Drives all 8 skeletal Animator clips (Boss_Idle, Boss_Stalk, Boss_Attack, Boss_Special,
+    /// Boss_Dash, Boss_Ultimate, Boss_Hit, Boss_Defeat) and tactical arena maneuvers
+    /// (Lateral Flank-Dashes, Backstep Retreat Leaps, Predator Zig-Zag Sprint Rushes, Bull-Charges,
+    /// and 3P Co-Op Raid Aggro Target Switching) across ALL 8 real 3D World Bosses!
     /// </summary>
     public sealed class BossArenaPresence : MonoBehaviour
     {
@@ -47,6 +55,10 @@ namespace TezosArena.RiftGate
         public bool IsDefeated { get; private set; }
         public bool IsPaused { get; set; }
         public float EnrageMultiplier { get; set; } = 1.0f;
+        public float RaidMobilityMultiplier { get; set; } = 1.0f;
+        public Transform ActiveCombatTarget => _aggroTarget != null ? _aggroTarget : heroTarget;
+        public string ActiveAggroCallsign { get; private set; } = "YOU";
+
         public Vector3 AttackMuzzlePosition =>
             attackMuzzleBone != null
                 ? attackMuzzleBone.position
@@ -57,16 +69,21 @@ namespace TezosArena.RiftGate
                 ? secondaryAttackBone.position
                 : AttackMuzzlePosition;
 
-        public bool IsSpecialActionActive => _isCurrentActionSpecial && _actionLockTimer > 0f;
-        public bool IsLungingMeleeActive => !IsDefeated && _pounceLungeTimer > 0.04f && _pounceLungeTimer < 0.64f;
+        public BossAttackTier CurrentAttackTier => _currentAttackTier;
+        public bool IsSpecialActionActive => (_currentAttackTier == BossAttackTier.Special || _currentAttackTier == BossAttackTier.Ultimate) && _actionLockTimer > 0f;
+        public bool IsLungingMeleeActive => !IsDefeated && _pounceLungeTimer > 0.04f && _pounceLungeTimer < 0.72f;
+        public bool IsDashing => !IsDefeated && _dashTimer > 0f;
 
-        private static readonly int HashIdle    = Animator.StringToHash("Boss_Idle");
-        private static readonly int HashStalk   = Animator.StringToHash("Boss_Stalk");
-        private static readonly int HashAttack  = Animator.StringToHash("Boss_Attack");
-        private static readonly int HashSpecial = Animator.StringToHash("Boss_Special");
-        private static readonly int HashHit     = Animator.StringToHash("Boss_Hit");
-        private static readonly int HashDefeat  = Animator.StringToHash("Boss_Defeat");
+        private static readonly int HashIdle     = Animator.StringToHash("Boss_Idle");
+        private static readonly int HashStalk    = Animator.StringToHash("Boss_Stalk");
+        private static readonly int HashAttack   = Animator.StringToHash("Boss_Attack");
+        private static readonly int HashSpecial  = Animator.StringToHash("Boss_Special");
+        private static readonly int HashDash     = Animator.StringToHash("Boss_Dash");
+        private static readonly int HashUltimate = Animator.StringToHash("Boss_Ultimate");
+        private static readonly int HashHit      = Animator.StringToHash("Boss_Hit");
+        private static readonly int HashDefeat   = Animator.StringToHash("Boss_Defeat");
 
+        private Transform _aggroTarget;
         private Vector3 _basePos;
         private Vector3 _basePivotScale = Vector3.one;
         private Quaternion _basePivotRot = Quaternion.identity;
@@ -74,10 +91,20 @@ namespace TezosArena.RiftGate
         private float _actionLockTimer;
         private float _chargeGlowTimer;
         private float _chargeGlowDuration = 0.30f;
+        private float _chargeGlowPeakScale = 1.35f;
         private float _pounceLungeTimer;
-        private bool _isCurrentActionSpecial;
-        private float _shockwaveTimer;
+        private BossAttackTier _currentAttackTier;
+
+        // Tactical movement state machine (Flank-Dash, Backstep Leap, Zig-Zag Rush, Orbit Prowl)
+        private float _dashTimer;
+        private float _dashCooldown = 2.4f;
+        private Vector3 _dashVelocity;
+        private float _zigZagRushTimer;
+        private float _zigZagCooldown = 4.2f;
+        private float _strafeSign = 1f;
         private float _stalkPhase;
+        private int _accumulatedHitsSinceDash;
+
         private int _currentAnimHash;
         private MaterialPropertyBlock _mpb;
         private static readonly int PropEmissionColor = Shader.PropertyToID("_EmissionColor");
@@ -90,6 +117,7 @@ namespace TezosArena.RiftGate
         private void Awake()
         {
             _basePos = transform.position;
+            _aggroTarget = heroTarget;
             if (modelPivot == null) modelPivot = spiderModelPivot != null ? spiderModelPivot : upperBodyPivot;
             if (modelPivot != null)
             {
@@ -121,6 +149,12 @@ namespace TezosArena.RiftGate
             }
         }
 
+        public void SetAggroTarget(Transform target, string callsign)
+        {
+            _aggroTarget = target != null ? target : heroTarget;
+            ActiveAggroCallsign = string.IsNullOrEmpty(callsign) ? "YOU" : callsign;
+        }
+
         public void TriggerHitFlash()
         {
             _hitFlashTimer = 0.14f;
@@ -129,35 +163,115 @@ namespace TezosArena.RiftGate
         public void TriggerHitReact(bool heavyHit)
         {
             _hitFlashTimer = heavyHit ? 0.22f : 0.14f;
-            if (IsDefeated || !heavyHit || _actionLockTimer > 0.25f) return;
+            if (IsDefeated) return;
+
+            _accumulatedHitsSinceDash++;
+            // Reactive Evasive Flank-Dash when taking concentrated gunfire (especially in 3P Co-Op Raid!)
+            int evadeThreshold = RaidMobilityMultiplier > 1.05f ? 7 : 10;
+            if (_accumulatedHitsSinceDash >= evadeThreshold && _actionLockTimer <= 0.10f && _dashTimer <= 0f && _dashCooldown <= 0f)
+            {
+                _accumulatedHitsSinceDash = 0;
+                TriggerTacticalDash(isBackstep: false, forceSideSign: Random.value < 0.5f ? -1f : 1f);
+                return;
+            }
+
+            if (!heavyHit || _actionLockTimer > 0.25f || _dashTimer > 0f) return;
             if (HasSkeletalAnimator)
             {
-                _actionLockTimer = 0.45f;
+                _actionLockTimer = 0.42f;
                 PlayBossClip(HashHit, 0.05f, forceRestart: true);
             }
         }
 
         public void TriggerAttackAnim(bool isSpecial)
         {
+            TriggerAttackAnim(isSpecial ? BossAttackTier.Special : BossAttackTier.Primary);
+        }
+
+        public void TriggerAttackAnim(BossAttackTier tier)
+        {
             if (IsDefeated) return;
-            _isCurrentActionSpecial = isSpecial;
-            if (isSpecial)
+            _currentAttackTier = tier;
+            _dashTimer = 0f;
+            _zigZagRushTimer = 0f;
+
+            switch (tier)
             {
-                _actionLockTimer = 1.28f;
-                _chargeGlowDuration = 0.42f;
-                _chargeGlowTimer = 0.42f;
-                _pounceLungeTimer = 0.86f;
-                _shockwaveTimer = 0f;
-                if (HasSkeletalAnimator) PlayBossClip(HashSpecial, 0.07f, forceRestart: true);
+                case BossAttackTier.Ultimate:
+                    _actionLockTimer = 1.52f;
+                    _chargeGlowDuration = 0.54f;
+                    _chargeGlowTimer = 0.54f;
+                    _chargeGlowPeakScale = 1.92f;
+                    _pounceLungeTimer = 0.92f;
+                    if (HasSkeletalAnimator) PlayBossClip(HashUltimate, 0.08f, forceRestart: true);
+                    break;
+
+                case BossAttackTier.Special:
+                    _actionLockTimer = 1.26f;
+                    _chargeGlowDuration = 0.42f;
+                    _chargeGlowTimer = 0.42f;
+                    _chargeGlowPeakScale = 1.50f;
+                    _pounceLungeTimer = 0.86f;
+                    if (HasSkeletalAnimator) PlayBossClip(HashSpecial, 0.07f, forceRestart: true);
+                    break;
+
+                case BossAttackTier.Tactical:
+                    _actionLockTimer = 0.78f;
+                    _chargeGlowDuration = 0.24f;
+                    _chargeGlowTimer = 0.24f;
+                    _chargeGlowPeakScale = 1.25f;
+                    _pounceLungeTimer = 0.38f;
+                    if (HasSkeletalAnimator) PlayBossClip(HashAttack, 0.06f, forceRestart: true);
+                    break;
+
+                default:
+                    _actionLockTimer = 0.92f;
+                    _chargeGlowDuration = 0.30f;
+                    _chargeGlowTimer = 0.30f;
+                    _chargeGlowPeakScale = 1.35f;
+                    _pounceLungeTimer = 0.44f;
+                    if (HasSkeletalAnimator) PlayBossClip(HashAttack, 0.07f, forceRestart: true);
+                    break;
+            }
+        }
+
+        public bool TriggerTacticalDash(bool isBackstep = false, float forceSideSign = 0f)
+        {
+            if (IsDefeated || _actionLockTimer > 0.15f || _dashTimer > 0f) return false;
+
+            Transform tgt = ActiveCombatTarget;
+            Vector3 toTarget = tgt != null ? (tgt.position - transform.position) : transform.forward;
+            toTarget.y = 0f;
+            Vector3 fwd = toTarget.sqrMagnitude > 0.05f ? toTarget.normalized : transform.forward;
+            Vector3 right = new Vector3(fwd.z, 0f, -fwd.x);
+
+            float side = Mathf.Abs(forceSideSign) > 0.1f ? Mathf.Sign(forceSideSign) : (_strafeSign >= 0f ? 1f : -1f);
+            _strafeSign = -side; // Flip orbit direction after every tactical dash for unpredictable footwork!
+
+            float baseDashSpeed = (archetype == BossAnimArchetype.JumpingSpider ||
+                                   archetype == BossAnimArchetype.EmberDemonHound ||
+                                   archetype == BossAnimArchetype.FrostApexPredator ||
+                                   archetype == BossAnimArchetype.XenoStalker) ? 20.5f : 16.5f;
+            float speed = baseDashSpeed * Mathf.Lerp(1.0f, 1.32f, EnrageMultiplier - 1.0f) * RaidMobilityMultiplier;
+
+            if (isBackstep)
+            {
+                _dashVelocity = (-fwd * 0.82f + right * (side * 0.56f)).normalized * (speed * 0.92f);
+                _dashTimer = 0.48f;
             }
             else
             {
-                _actionLockTimer = 0.92f;
-                _chargeGlowDuration = 0.30f;
-                _chargeGlowTimer = 0.30f;
-                _pounceLungeTimer = 0.42f;
-                if (HasSkeletalAnimator) PlayBossClip(HashAttack, 0.07f, forceRestart: true);
+                // Flanking diagonal arc dash around the target!
+                _dashVelocity = (right * (side * 0.88f) + fwd * 0.38f).normalized * speed;
+                _dashTimer = 0.54f;
             }
+
+            _dashCooldown = (RaidMobilityMultiplier > 1.05f ? 2.5f : 3.4f) / Mathf.Max(EnrageMultiplier, 1f);
+            if (HasSkeletalAnimator)
+            {
+                PlayBossClip(HashDash, 0.06f, forceRestart: true);
+            }
+            return true;
         }
 
         public void TriggerDefeat()
@@ -165,7 +279,8 @@ namespace TezosArena.RiftGate
             if (IsDefeated) return;
             IsDefeated = true;
             _actionLockTimer = 99f;
-            _shockwaveTimer = 0f;
+            _dashTimer = 0f;
+            _zigZagRushTimer = 0f;
             if (shockwaveRing != null) shockwaveRing.gameObject.SetActive(false);
             if (HasSkeletalAnimator)
             {
@@ -177,12 +292,18 @@ namespace TezosArena.RiftGate
         public void ResetBossState()
         {
             IsDefeated = false;
+            _aggroTarget = heroTarget;
+            ActiveAggroCallsign = "YOU";
             _hitFlashTimer = 0f;
             _actionLockTimer = 0f;
             _chargeGlowTimer = 0f;
             _pounceLungeTimer = 0f;
-            _isCurrentActionSpecial = false;
-            _shockwaveTimer = 0f;
+            _dashTimer = 0f;
+            _dashCooldown = 2.0f;
+            _zigZagRushTimer = 0f;
+            _zigZagCooldown = 3.8f;
+            _accumulatedHitsSinceDash = 0;
+            _currentAttackTier = BossAttackTier.Primary;
             transform.position = _basePos;
             if (attackChargeGlow != null) attackChargeGlow.localScale = Vector3.zero;
             if (modelPivot != null)
@@ -208,6 +329,20 @@ namespace TezosArena.RiftGate
             }
         }
 
+        private Vector3 ClampArenaPosition(Vector3 pos)
+        {
+            pos.y = _basePos.y;
+            Vector2 planar = new Vector2(pos.x, pos.z);
+            if (planar.magnitude > 36f)
+            {
+                planar = planar.normalized * 36f;
+                pos.x = planar.x;
+                pos.z = planar.y;
+            }
+            pos.z = Mathf.Max(pos.z, -26f);
+            return pos;
+        }
+
         private void Update()
         {
             if (IsPaused)
@@ -218,21 +353,19 @@ namespace TezosArena.RiftGate
 
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
 
-            // Hit flash HDR overlay decay
             if (_hitFlashTimer > 0f)
             {
                 _hitFlashTimer = Mathf.Max(0f, _hitFlashTimer - dt);
                 ApplyFlashOverlay(_hitFlashTimer > 0f);
             }
 
-            // Glowing elemental mouth / cannon charge orb right before fireball spit / attack release!
             if (_chargeGlowTimer > 0f)
             {
                 _chargeGlowTimer = Mathf.Max(0f, _chargeGlowTimer - dt);
                 if (attackChargeGlow != null)
                 {
                     float u = 1f - (_chargeGlowTimer / Mathf.Max(_chargeGlowDuration, 0.05f));
-                    float s = _chargeGlowTimer > 0.01f ? Mathf.Sin(u * Mathf.PI) * 1.35f : 0f;
+                    float s = _chargeGlowTimer > 0.01f ? Mathf.Sin(u * Mathf.PI) * _chargeGlowPeakScale : 0f;
                     attackChargeGlow.localScale = Vector3.one * s;
                 }
             }
@@ -247,73 +380,109 @@ namespace TezosArena.RiftGate
                 return;
             }
 
-            // Smoothly track hero across the 104m Grand Siege Coliseum
-            Vector3 toHeroPlanar = Vector3.forward;
-            float distToHero = 18f;
-            if (heroTarget != null)
+            if (_dashCooldown > 0f) _dashCooldown = Mathf.Max(0f, _dashCooldown - dt);
+            if (_zigZagCooldown > 0f) _zigZagCooldown = Mathf.Max(0f, _zigZagCooldown - dt);
+
+            // Track active raid aggro target across the 104m Grand Siege Coliseum
+            Transform targetTf = ActiveCombatTarget;
+            Vector3 toTargetPlanar = Vector3.forward;
+            float distToTarget = 18f;
+            if (targetTf != null)
             {
-                Vector3 rawToHero = heroTarget.position - transform.position;
-                rawToHero.y = 0f;
-                distToHero = rawToHero.magnitude;
-                if (distToHero > 0.35f)
+                Vector3 rawToTarget = targetTf.position - transform.position;
+                rawToTarget.y = 0f;
+                distToTarget = rawToTarget.magnitude;
+                if (distToTarget > 0.35f)
                 {
-                    toHeroPlanar = rawToHero / distToHero;
-                    Quaternion look = Quaternion.LookRotation(toHeroPlanar, Vector3.up);
-                    transform.rotation = Quaternion.Slerp(transform.rotation, look, 5.2f * dt);
+                    toTargetPlanar = rawToTarget / distToTarget;
+                    float turnSpeed = (_dashTimer > 0f ? 9.5f : 6.4f) * RaidMobilityMultiplier;
+                    Quaternion look = Quaternion.LookRotation(toTargetPlanar, Vector3.up);
+                    transform.rotation = Quaternion.Slerp(transform.rotation, look, turnSpeed * dt);
                 }
             }
 
-            // Active combat pursuit, flanking strafe & pounce lunges across the arena floor!
-            _stalkPhase += dt * (0.95f * EnrageMultiplier);
+            _stalkPhase += dt * (1.15f * EnrageMultiplier * RaidMobilityMultiplier);
             float movedDist = 0f;
+            Vector3 rightVec = new Vector3(toTargetPlanar.z, 0f, -toTargetPlanar.x);
 
-            if (_actionLockTimer <= 0f)
+            // 1. ACTIVE EVASIVE FLANK-DASH OR BACKSTEP RETREAT LEAP!
+            if (_dashTimer > 0f)
             {
-                Vector3 rightVec = new Vector3(toHeroPlanar.z, 0f, -toHeroPlanar.x);
-                float strafeSign = Mathf.Sin(_stalkPhase * 0.78f);
-                float idealDist = (archetype == BossAnimArchetype.FloatingVoidMonolith || archetype == BossAnimArchetype.HeavyPirateMech) ? 18.5f : 13.5f;
-                float radialPull = Mathf.Clamp((distToHero - idealDist) * 0.45f, -3.5f, 6.5f);
-                Vector3 moveVel = (toHeroPlanar * radialPull + rightVec * (strafeSign * 6.4f)) * EnrageMultiplier;
-
-                Vector3 nextPos = transform.position + moveVel * dt;
-                nextPos.y = _basePos.y;
-                // Keep boss safely inside the open central combat ring (radius <= 34m, away from South Gate)
-                Vector2 planar = new Vector2(nextPos.x, nextPos.z);
-                if (planar.magnitude > 34f)
-                {
-                    planar = planar.normalized * 34f;
-                    nextPos.x = planar.x;
-                    nextPos.z = planar.y;
-                }
-                nextPos.z = Mathf.Max(nextPos.z, -24f);
-
+                _dashTimer = Mathf.Max(0f, _dashTimer - dt);
+                float ease = Mathf.Clamp01(_dashTimer / 0.54f);
+                Vector3 nextPos = ClampArenaPosition(transform.position + _dashVelocity * (Mathf.Lerp(0.45f, 1.15f, ease) * dt));
                 movedDist = Vector3.Distance(transform.position, nextPos);
                 transform.position = nextPos;
             }
+            // 2. FREE TACTICAL MANEUVERING (Zig-Zag Predator Rush, Backstep Leaps, Flank Dashes, Orbit Prowl)
+            else if (_actionLockTimer <= 0f)
+            {
+                bool isRangedArchetype = (archetype == BossAnimArchetype.HeavyPirateMech ||
+                                          archetype == BossAnimArchetype.GlacialColossus ||
+                                          archetype == BossAnimArchetype.FloatingVoidMonolith);
+
+                // Autonomous tactical maneuvers!
+                if (_dashCooldown <= 0f && isRangedArchetype && distToTarget < 8.4f)
+                {
+                    // Ranged warlord/monolith leaps backward out of close-quarters pressure!
+                    TriggerTacticalDash(isBackstep: true);
+                }
+                else if (_dashCooldown <= 0f && distToTarget < 24f && Random.value < (0.55f * dt * EnrageMultiplier * RaidMobilityMultiplier))
+                {
+                    // Spontaneous lateral flank-dash to break player reticle!
+                    TriggerTacticalDash(isBackstep: false);
+                }
+                else if (_zigZagRushTimer <= 0f && _zigZagCooldown <= 0f && (!isRangedArchetype && distToTarget > 17.5f || distToTarget > 26f))
+                {
+                    // Initiate high-speed Zig-Zag Predator Gap-Closer Rush!
+                    _zigZagRushTimer = 1.65f;
+                    _zigZagCooldown = (RaidMobilityMultiplier > 1.05f ? 4.2f : 5.6f) / Mathf.Max(EnrageMultiplier, 1f);
+                }
+
+                Vector3 moveVel;
+                if (_zigZagRushTimer > 0f)
+                {
+                    _zigZagRushTimer = Mathf.Max(0f, _zigZagRushTimer - dt);
+                    float weave = Mathf.Sin(Time.time * 8.2f) * 11.5f;
+                    float rushInward = distToTarget > 7.5f ? 12.0f : 2.0f;
+                    moveVel = (toTargetPlanar * rushInward + rightVec * weave) * (EnrageMultiplier * RaidMobilityMultiplier);
+                }
+                else
+                {
+                    float idealDist = isRangedArchetype ? 18.0f : 12.2f;
+                    float radialPull = Mathf.Clamp((distToTarget - idealDist) * 0.62f, -5.2f, 8.4f);
+                    float orbitSpeed = (7.6f + Mathf.Sin(_stalkPhase * 1.4f) * 2.4f) * _strafeSign;
+                    moveVel = (toTargetPlanar * radialPull + rightVec * orbitSpeed) * (EnrageMultiplier * RaidMobilityMultiplier);
+                }
+
+                Vector3 nextPos = ClampArenaPosition(transform.position + moveVel * dt);
+                movedDist = Vector3.Distance(transform.position, nextPos);
+                transform.position = nextPos;
+            }
+            // 3. ATTACK LUNGE / BULL-CHARGE / SKY-POUNCE / CYCLONE ADVANCE!
             else if (_pounceLungeTimer > 0f)
             {
                 _pounceLungeTimer = Mathf.Max(0f, _pounceLungeTimer - dt);
-                // Physical forward lunge / bull-charge / sky-pounce during boss melee & special attacks!
-                float minStopDist = _isCurrentActionSpecial ? 2.4f : 4.8f;
-                if (_pounceLungeTimer < 0.64f && distToHero > minStopDist)
+                bool isHeavyCharge = (_currentAttackTier == BossAttackTier.Special || _currentAttackTier == BossAttackTier.Ultimate);
+                float minStopDist = isHeavyCharge ? 2.2f : 4.6f;
+                if (_pounceLungeTimer < 0.70f && distToTarget > minStopDist)
                 {
-                    float lungeSpeed = 7.0f;
-                    if (_isCurrentActionSpecial && archetype == BossAnimArchetype.EmberDemonHound)
-                        lungeSpeed = 18.8f; // Horned Demon Bull-Charge Gore!
-                    else if (_isCurrentActionSpecial && (archetype == BossAnimArchetype.FrostApexPredator || archetype == BossAnimArchetype.XenoStalker || archetype == BossAnimArchetype.JumpingSpider))
-                        lungeSpeed = 16.8f; // Apex Pounce / Corkscrew Scythe Rend!
+                    float lungeSpeed = 7.8f;
+                    if (_currentAttackTier == BossAttackTier.Special && archetype == BossAnimArchetype.EmberDemonHound)
+                        lungeSpeed = 19.5f; // Horned Demon Bull-Charge Gore!
+                    else if (_currentAttackTier == BossAttackTier.Ultimate &&
+                             (archetype == BossAnimArchetype.HeavyPirateMech || archetype == BossAnimArchetype.EmberDemonHound ||
+                              archetype == BossAnimArchetype.FrostApexPredator || archetype == BossAnimArchetype.XenoStalker))
+                        lungeSpeed = 14.5f; // Advancing 360° Cyclone Spin!
+                    else if (isHeavyCharge && (archetype == BossAnimArchetype.FrostApexPredator || archetype == BossAnimArchetype.XenoStalker || archetype == BossAnimArchetype.JumpingSpider))
+                        lungeSpeed = 17.5f; // Apex Pounce / Corkscrew Scythe Rend!
                     else if (archetype == BossAnimArchetype.JumpingSpider || archetype == BossAnimArchetype.VolcanicBeast ||
                              archetype == BossAnimArchetype.EmberDemonHound || archetype == BossAnimArchetype.FrostApexPredator ||
                              archetype == BossAnimArchetype.XenoStalker)
-                        lungeSpeed = 13.0f;
+                        lungeSpeed = 13.5f;
 
-                    Vector3 nextPos = transform.position + toHeroPlanar * (lungeSpeed * EnrageMultiplier * dt);
-                    nextPos.y = _basePos.y;
-                    Vector2 planar = new Vector2(nextPos.x, nextPos.z);
-                    if (planar.magnitude <= 36f && nextPos.z >= -26f)
-                    {
-                        transform.position = nextPos;
-                    }
+                    Vector3 nextPos = ClampArenaPosition(transform.position + toTargetPlanar * (lungeSpeed * EnrageMultiplier * RaidMobilityMultiplier * dt));
+                    transform.position = nextPos;
                 }
             }
 
@@ -324,17 +493,24 @@ namespace TezosArena.RiftGate
 
             if (HasSkeletalAnimator)
             {
-                bool isMoving = movedDist > (1.4f * dt);
-                if (_actionLockTimer <= 0f)
+                if (_dashTimer > 0f)
                 {
-                    bossAnimator.speed = isMoving
-                        ? Mathf.Lerp(1.18f, 1.52f, EnrageMultiplier - 1.0f)
-                        : Mathf.Lerp(1.05f, 1.28f, EnrageMultiplier - 1.0f);
-                    PlayBossClip(isMoving ? HashStalk : HashIdle, 0.16f);
+                    bossAnimator.speed = 1.25f * RaidMobilityMultiplier;
+                    PlayBossClip(HashDash, 0.06f);
+                }
+                else if (_actionLockTimer <= 0f)
+                {
+                    bool isMoving = movedDist > (1.3f * dt);
+                    float sprintBoost = _zigZagRushTimer > 0f ? 1.25f : 1.0f;
+                    bossAnimator.speed = (isMoving
+                        ? Mathf.Lerp(1.20f, 1.56f, EnrageMultiplier - 1.0f)
+                        : Mathf.Lerp(1.06f, 1.30f, EnrageMultiplier - 1.0f)) * sprintBoost * Mathf.Lerp(1f, RaidMobilityMultiplier, 0.6f);
+                    PlayBossClip(isMoving ? HashStalk : HashIdle, 0.14f);
                 }
                 else
                 {
-                    bossAnimator.speed = Mathf.Lerp(1.08f, 1.35f, EnrageMultiplier - 1.0f);
+                    float tierBoost = _currentAttackTier == BossAttackTier.Tactical ? 1.22f : 1.0f;
+                    bossAnimator.speed = Mathf.Lerp(1.08f, 1.36f, EnrageMultiplier - 1.0f) * tierBoost;
                 }
             }
         }

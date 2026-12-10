@@ -73,6 +73,9 @@ namespace TezosArena.RiftGate
         public string ActiveBossAttackCallout { get; private set; } = "";
         public float BossAttackCalloutTimer { get; private set; }
         public string LastDamageSourceDescription { get; private set; } = "";
+        public string ActiveElementalRelationTag => _activeElementRelationTag;
+        public bool IsBossBurning => _bossBurnTimer > 0f;
+        public bool IsBossChilled => _activeBoss != null && _activeBoss.IsChilled;
 
         public readonly List<DamagePopup> ActivePopups = new List<DamagePopup>(24);
 
@@ -86,10 +89,26 @@ namespace TezosArena.RiftGate
         private float _blasterTimer;
         private float _novaCooldown;
         private float _wrenchDamageCooldown;
-        private float _bossAttackTimer = 1.9f;
+        private float _bossAttackTimer = 1.8f;
         private int _bossAttackCount;
+        private int _lastRewardedPhase = 1;
+        private int _bestComboThisRun;
+        private float _bossBurnTimer;
+        private float _bossBurnTickTimer;
+        private float _bossBurnDps;
+        private int _cachedEquippedWeaponIdx = -1;
+        private Material[] _weaponElementMats;
+        private string _activeElementRelationTag = string.Empty;
+
+        // Zero-GC Fisher-Yates Shuffled Boss Attack Deck + Unpredictable Combo Chain State!
+        private readonly BossAttackTier[] _attackSequenceDeck = new BossAttackTier[6];
+        private int _attackDeckCursor = 6;
+        private BossAttackTier _lastBossAttackTier = BossAttackTier.Ultimate;
+        private bool _nextAttackIsComboChain;
+
         private float _pendingBossBurstDelay;
         private int _pendingBossStreamShots;
+        private float _pendingStreamSweepSign = 1f;
         private BossAttackTier _pendingBossTier;
         private float _bossMeleeHitCooldown;
         private float _groundHazardDamageCooldown;
@@ -165,12 +184,16 @@ namespace TezosArena.RiftGate
 
         private void Start()
         {
+            HeroProgressionAndArmory.EnsureLoaded();
             IsCoopActive = !isHubSandboxMode && RiftRunContext.IsCoopSquadEnabled;
-            // True 3P Co-Op Raid Scaling (9,800 Raid HP vs 3,600 Solo HP — ready for real 3P multiplayer!)
             BossMaxHp = IsCoopActive ? 9800f : 3600f;
             BossHp = BossMaxHp;
+            HeroMaxHp = HeroProgressionAndArmory.ScaledMaxHp;
+            HeroMaxShield = HeroProgressionAndArmory.ScaledMaxShield;
             HeroHp = HeroMaxHp;
             HeroShield = HeroMaxShield;
+            _lastRewardedPhase = 1;
+            _bestComboThisRun = 0;
 
             if (heroAnimator == null && heroMotor != null)
             {
@@ -193,9 +216,84 @@ namespace TezosArena.RiftGate
                 }
             }
 
+            BuildWeaponElementMaterials();
             CreatePools();
             ResolveActiveBoss();
             ApplyRaidScalingToBoss();
+            ReshuffleBossAttackDeck(1);
+            SyncEquippedWeaponVisuals();
+        }
+
+        private void BuildWeaponElementMaterials()
+        {
+            Material baseTemplate = playerBoltMat != null ? playerBoltMat : bossOrbMat;
+            Shader sh = baseTemplate != null ? baseTemplate.shader : (Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
+            int count = HeroProgressionAndArmory.Catalog.Length;
+            _weaponElementMats = new Material[count];
+            for (int i = 0; i < count; i++)
+            {
+                HeroWeaponDefinition def = HeroProgressionAndArmory.Catalog[i];
+                Material m = baseTemplate != null ? new Material(baseTemplate) : new Material(sh);
+                m.name = $"Mat_RuntimeHeroWep_{def.weaponId}";
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", def.primaryColor);
+                if (m.HasProperty("_Color")) m.SetColor("_Color", def.primaryColor);
+                if (m.HasProperty("_EmissionColor"))
+                {
+                    m.EnableKeyword("_EMISSION");
+                    m.SetColor("_EmissionColor", def.hdrEmission);
+                }
+                _weaponElementMats[i] = m;
+            }
+        }
+
+        public void SyncEquippedWeaponVisuals()
+        {
+            int idx = HeroProgressionAndArmory.EquippedWeaponIndex;
+            _cachedEquippedWeaponIdx = idx;
+            HeroWeaponDefinition wep = HeroProgressionAndArmory.EquippedWeapon;
+            string bossCode = RiftRunContext.HasActiveRun ? RiftRunContext.ActiveBossVariantCode : "1A";
+            HeroProgressionAndArmory.EvaluateElementalMultiplier(wep.element, bossCode, out _activeElementRelationTag);
+
+            if (heroAnimator != null && _weaponElementMats != null && idx >= 0 && idx < _weaponElementMats.Length)
+            {
+                heroAnimator.ApplyWeaponElementVisuals(_weaponElementMats[idx], wep.primaryColor);
+            }
+        }
+
+        private void ReshuffleBossAttackDeck(int phase)
+        {
+            // Every 6-attack deck contains all 4 attack tiers + 2 phase-weighted wildcards,
+            // Fisher-Yates shuffled into a completely unpredictable sequence every cycle!
+            _attackSequenceDeck[0] = BossAttackTier.Primary;
+            _attackSequenceDeck[1] = BossAttackTier.Tactical;
+            _attackSequenceDeck[2] = BossAttackTier.Special;
+            _attackSequenceDeck[3] = BossAttackTier.Ultimate;
+            _attackSequenceDeck[4] = phase >= 3 ? BossAttackTier.Ultimate : BossAttackTier.Primary;
+            _attackSequenceDeck[5] = phase >= 2 ? BossAttackTier.Special  : BossAttackTier.Tactical;
+
+            for (int i = _attackSequenceDeck.Length - 1; i > 0; i--)
+            {
+                int j = Random.Range(0, i + 1);
+                BossAttackTier tmp = _attackSequenceDeck[i];
+                _attackSequenceDeck[i] = _attackSequenceDeck[j];
+                _attackSequenceDeck[j] = tmp;
+            }
+
+            // Prevent unfair back-to-back Ultimates right across a deck reshuffle boundary (except Phase 3 Enrage!)
+            if (phase < 3 && _attackSequenceDeck[0] == _lastBossAttackTier)
+            {
+                for (int s = 1; s < _attackSequenceDeck.Length; s++)
+                {
+                    if (_attackSequenceDeck[s] != _lastBossAttackTier)
+                    {
+                        BossAttackTier tmp = _attackSequenceDeck[0];
+                        _attackSequenceDeck[0] = _attackSequenceDeck[s];
+                        _attackSequenceDeck[s] = tmp;
+                        break;
+                    }
+                }
+            }
+            _attackDeckCursor = 0;
         }
 
         private void ResolveActiveBoss()
@@ -328,6 +426,11 @@ namespace TezosArena.RiftGate
             BossMaxHp = IsCoopActive ? 9800f : 3600f;
             BossHp = BossMaxHp;
             BossPhase = 1;
+            _lastRewardedPhase = 1;
+            _bestComboThisRun = 0;
+            _bossBurnTimer = 0f;
+            HeroMaxHp = HeroProgressionAndArmory.ScaledMaxHp;
+            HeroMaxShield = HeroProgressionAndArmory.ScaledMaxShield;
             HeroHp = HeroMaxHp;
             HeroShield = HeroMaxShield;
             PlayerDamageDealt = 0f;
@@ -336,8 +439,11 @@ namespace TezosArena.RiftGate
             ActiveBossAttackCallout = "";
             BossAttackCalloutTimer = 0f;
             LastDamageSourceDescription = "";
-            _bossAttackTimer = 1.45f;
+            _bossAttackTimer = Random.Range(1.25f, 1.85f);
             _bossAttackCount = 0;
+            _nextAttackIsComboChain = false;
+            ReshuffleBossAttackDeck(1);
+            SyncEquippedWeaponVisuals();
             _pendingBossStreamShots = 0;
             _pendingBossBurstDelay = 0f;
             _bossMeleeHitCooldown = 0f;
@@ -382,6 +488,10 @@ namespace TezosArena.RiftGate
 
             ScreenDamageFlash = Mathf.MoveTowards(ScreenDamageFlash, 0f, dt * 2.4f);
             if (BossAttackCalloutTimer > 0f) BossAttackCalloutTimer = Mathf.Max(0f, BossAttackCalloutTimer - dt);
+            if (HeroProgressionAndArmory.LevelUpBannerTimer > 0f)
+                HeroProgressionAndArmory.LevelUpBannerTimer = Mathf.Max(0f, HeroProgressionAndArmory.LevelUpBannerTimer - dt);
+            if (_cachedEquippedWeaponIdx != HeroProgressionAndArmory.EquippedWeaponIndex)
+                SyncEquippedWeaponVisuals();
             UpdatePopups(dt);
             UpdateBlasts(dt);
 
@@ -405,6 +515,19 @@ namespace TezosArena.RiftGate
             if (_shieldDelayTimer > 0f) _shieldDelayTimer -= dt;
             else if (HeroShield < HeroMaxShield) HeroShield = Mathf.Min(HeroMaxShield, HeroShield + 14f * dt);
 
+            // Tick Solar / Void Ignite Burn DoT on the Boss!
+            if (_bossBurnTimer > 0f && _activeBossTransform != null && !IsVictory)
+            {
+                _bossBurnTimer = Mathf.Max(0f, _bossBurnTimer - dt);
+                _bossBurnTickTimer -= dt;
+                if (_bossBurnTickTimer <= 0f)
+                {
+                    _bossBurnTickTimer = 0.48f;
+                    DamageBoss(_bossBurnDps * 0.48f, _activeBossTransform.position + Vector3.up * 3.1f, null, isCrit: false, customTag: "BURN", customCol: new Color(1f, 0.48f, 0.12f));
+                }
+            }
+
+            HandleWeaponHotkeys();
             HandleHeroWeapons();
             UpdateCoopSquad(dt);
             UpdateRaidAggroTable(dt);
@@ -445,15 +568,15 @@ namespace TezosArena.RiftGate
             _raidAggroSwitchTimer -= dt;
             if (!currentTargetDowned && _raidAggroSwitchTimer > 0f) return;
 
-            _raidAggroSwitchTimer = Random.Range(4.6f, 6.4f);
-            // Weighted raid threat cycle: YOU -> VEX -> YOU -> KORA (keeps player heavily engaged while pressuring squadmates!)
-            _raidAggroSlot = (_raidAggroSlot + 1) % 4;
-            if (_raidAggroSlot == 1 && coopBots.Length > 0 && coopBots[0] != null && coopBots[0].gameObject.activeInHierarchy && !coopBots[0].IsDowned)
+            // Unpredictable weighted-random Raid Threat switching (never fixed 0->1->2->3!)
+            _raidAggroSwitchTimer = Random.Range(3.4f, 6.6f);
+            float roll = Random.value;
+            if (roll < 0.26f && coopBots.Length > 0 && coopBots[0] != null && coopBots[0].gameObject.activeInHierarchy && !coopBots[0].IsDowned)
             {
                 _activeBoss.SetAggroTarget(coopBots[0].transform, coopBots[0].callsign);
                 return;
             }
-            if (_raidAggroSlot == 3 && coopBots.Length > 1 && coopBots[1] != null && coopBots[1].gameObject.activeInHierarchy && !coopBots[1].IsDowned)
+            if (roll >= 0.26f && roll < 0.52f && coopBots.Length > 1 && coopBots[1] != null && coopBots[1].gameObject.activeInHierarchy && !coopBots[1].IsDowned)
             {
                 _activeBoss.SetAggroTarget(coopBots[1].transform, coopBots[1].callsign);
                 return;
@@ -461,10 +584,42 @@ namespace TezosArena.RiftGate
             _activeBoss.SetAggroTarget(heroMotor.transform, "YOU");
         }
 
+        private void HandleWeaponHotkeys()
+        {
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb == null) return;
+
+            // Press C anywhere (Hub or Boss Arena) to cycle through owned Elemental Weapons!
+            if (kb.cKey.wasPressedThisFrame)
+            {
+                HeroProgressionAndArmory.CycleNextOwnedWeapon();
+                SyncEquippedWeaponVisuals();
+                return;
+            }
+
+            // Inside Boss Arenas, keys 1-6 directly equip owned Weapons 1-6 mid-fight!
+            if (!isHubSandboxMode)
+            {
+                if (kb.digit1Key.wasPressedThisFrame && HeroProgressionAndArmory.EquipWeapon(0)) SyncEquippedWeaponVisuals();
+                else if (kb.digit2Key.wasPressedThisFrame && HeroProgressionAndArmory.EquipWeapon(1)) SyncEquippedWeaponVisuals();
+                else if (kb.digit3Key.wasPressedThisFrame && HeroProgressionAndArmory.EquipWeapon(2)) SyncEquippedWeaponVisuals();
+                else if (kb.digit4Key.wasPressedThisFrame && HeroProgressionAndArmory.EquipWeapon(3)) SyncEquippedWeaponVisuals();
+                else if (kb.digit5Key.wasPressedThisFrame && HeroProgressionAndArmory.EquipWeapon(4)) SyncEquippedWeaponVisuals();
+                else if (kb.digit6Key.wasPressedThisFrame && HeroProgressionAndArmory.EquipWeapon(5)) SyncEquippedWeaponVisuals();
+            }
+        }
+
         private void HandleHeroWeapons()
         {
             if (inputMonitor == null || heroMotor == null || !inputMonitor.HasUserInteracted) return;
             InputSnapshot snap = inputMonitor.Current;
+
+            HeroWeaponDefinition wep = HeroProgressionAndArmory.EquippedWeapon;
+            int wepIdx = HeroProgressionAndArmory.EquippedWeaponIndex;
+            Material activeWepMat = (_weaponElementMats != null && wepIdx >= 0 && wepIdx < _weaponElementMats.Length)
+                ? _weaponElementMats[wepIdx]
+                : playerBoltMat;
+            float lvlMult = HeroProgressionAndArmory.LevelDamageMultiplier;
 
             Vector3 muzzle = (heroAnimator != null && heroAnimator.gunMuzzlePoint != null && !heroMotor.IsDodging)
                 ? heroAnimator.gunMuzzlePoint.position
@@ -473,41 +628,100 @@ namespace TezosArena.RiftGate
             Vector3 fireDir = (aimPoint - muzzle);
             fireDir = fireDir.sqrMagnitude > 0.001f ? fireDir.normalized : heroMotor.transform.forward;
 
+            // 1. Equipped Elemental Primary Weapon (LMB / RT / R2)
             if ((snap.ShootPressed || snap.ShootHeld || snap.ShootAnalog > 0.25f) && _blasterTimer <= 0f)
             {
-                _blasterTimer = BlasterFireRate;
-                if (heroAnimator != null) heroAnimator.TriggerMuzzleFlash(0.065f);
-                SpawnPlayerOrBotBolt(muzzle, fireDir * 64f, 48f, 0.36f, isExplosive: false, playerBoltMat, null);
+                _blasterTimer = wep.fireInterval;
+                if (heroAnimator != null) heroAnimator.TriggerMuzzleFlash(0.07f);
+                int pellets = Mathf.Max(1, wep.pelletCount);
+                for (int p = 0; p < pellets; p++)
+                {
+                    float frac = pellets > 1 ? ((float)p / (pellets - 1) - 0.5f) : 0f;
+                    Vector3 pDir = pellets > 1 ? (Quaternion.Euler(0f, frac * wep.spreadDegrees, 0f) * fireDir) : fireDir;
+                    SpawnPlayerOrBotBolt(
+                        muzzle,
+                        pDir * wep.projectileSpeed,
+                        wep.pelletDamage * lvlMult,
+                        wep.projectileRadius,
+                        isExplosive: wep.splashOnEveryShot,
+                        activeWepMat,
+                        null);
+                }
             }
 
+            // 2. Elemental Rift Nova Special Launcher (Q / RB / R1) — inherits equipped weapon's elemental counter!
             if (snap.SpecialPressed && _novaCooldown <= 0f)
             {
                 _novaCooldown = NovaCooldownDuration;
                 heroMotor.TriggerNovaCast();
                 if (heroAnimator != null) heroAnimator.TriggerMuzzleFlash(0.14f);
-                SpawnPlayerOrBotBolt(muzzle, fireDir * 46f, 265f, 0.82f, isExplosive: true, novaRocketMat, null);
+                SpawnPlayerOrBotBolt(
+                    muzzle,
+                    fireDir * 48f,
+                    wep.novaDamage * lvlMult,
+                    0.85f,
+                    isExplosive: true,
+                    wepIdx == 0 && novaRocketMat != null ? novaRocketMat : activeWepMat,
+                    null);
             }
 
+            // 3. Close-Quarters Elemental Rifle Shock-Bash (F / X / Square)
             if (snap.MeleePressed && _wrenchDamageCooldown <= 0f)
             {
                 int comboStep = Mathf.Clamp(heroMotor.MeleeComboIndex, 1, 3);
                 _wrenchDamageCooldown = comboStep == 3 ? 0.44f : 0.30f;
-                float strikeDmg = comboStep == 3 ? 225f : (comboStep == 2 ? 150f : 125f);
+                float strikeDmg = (comboStep == 3 ? 225f : (comboStep == 2 ? 150f : 125f)) * lvlMult;
                 float blastScale = comboStep == 3 ? 4.8f : 2.8f;
 
                 Vector3 strikeCenter = heroMotor.transform.position + heroMotor.transform.forward * 2.2f + Vector3.up * 1.1f;
-                SpawnBlast(strikeCenter, blastScale, comboStep == 3 ? 0.30f : 0.20f);
+                SpawnBlast(strikeCenter, blastScale, comboStep == 3 ? 0.30f : 0.20f, activeWepMat);
 
                 if (_activeBossTransform != null && Vector3.Distance(strikeCenter, _activeBossTransform.position + Vector3.up * 2.2f) <= (comboStep == 3 ? 8.2f : 7.2f))
                 {
-                    DamageBoss(strikeDmg, _activeBossTransform.position + Vector3.up * 2.6f, null, isCrit: true);
+                    ApplyPlayerElementalHitToBoss(strikeDmg, _activeBossTransform.position + Vector3.up * 2.6f, isHeavyHit: true);
                 }
                 else if (isHubSandboxMode && hubPracticeTarget != null && Vector3.Distance(strikeCenter, hubPracticeTarget.AimWorldPosition) <= 5.5f)
                 {
-                    SpawnFloatingPopup(hubPracticeTarget.AimWorldPosition, $"{Mathf.RoundToInt(strikeDmg)}!", new Color(1f, 0.82f, 0.18f));
+                    SpawnFloatingPopup(hubPracticeTarget.AimWorldPosition, $"{Mathf.RoundToInt(strikeDmg)}!", wep.primaryColor);
                 }
                 CheckBarrelBlastAt(strikeCenter, comboStep == 3 ? 4.8f : 3.8f);
             }
+        }
+
+        private void ApplyPlayerElementalHitToBoss(float rawScaledDmg, Vector3 hitPos, bool isHeavyHit)
+        {
+            HeroWeaponDefinition wep = HeroProgressionAndArmory.EquippedWeapon;
+            string bossCode = RiftRunContext.HasActiveRun ? RiftRunContext.ActiveBossVariantCode : "1A";
+            float elemMult = HeroProgressionAndArmory.EvaluateElementalMultiplier(wep.element, bossCode, out string relTag);
+            _activeElementRelationTag = relTag;
+
+            float finalDmg = rawScaledDmg * elemMult;
+
+            if (wep.appliesCryoChill && _activeBoss != null)
+            {
+                _activeBoss.ApplyCryoChill(2.4f);
+            }
+            if (wep.appliesBurnDot)
+            {
+                _bossBurnTimer = 2.8f;
+                _bossBurnDps = 54f * HeroProgressionAndArmory.LevelDamageMultiplier * elemMult;
+                if (_bossBurnTickTimer <= 0f) _bossBurnTickTimer = 0.45f;
+            }
+
+            string customTag = null;
+            Color? customColor = null;
+            if (elemMult >= 1.50f)
+            {
+                customTag = $"{Mathf.RoundToInt(finalDmg)}! SUPER";
+                customColor = new Color(0.24f, 1.00f, 0.54f);
+            }
+            else if (elemMult <= 0.82f)
+            {
+                customTag = $"{Mathf.RoundToInt(finalDmg)} RESIST";
+                customColor = new Color(0.70f, 0.74f, 0.84f);
+            }
+
+            DamageBoss(finalDmg, hitPos, null, isCrit: isHeavyHit || elemMult >= 1.50f, customTag: customTag, customCol: customColor);
         }
 
         private Vector3 GetHeroAimTargetPoint(Vector3 muzzlePos)
@@ -570,7 +784,25 @@ namespace TezosArena.RiftGate
             if (_activeBoss == null || _activeBossTransform == null || heroMotor == null) return;
 
             float hpPct = BossHp / Mathf.Max(BossMaxHp, 1f);
-            BossPhase = hpPct > 0.60f ? 1 : (hpPct > 0.25f ? 2 : 3);
+            int nextPhase = hpPct > 0.60f ? 1 : (hpPct > 0.25f ? 2 : 3);
+            if (nextPhase > BossPhase)
+            {
+                BossPhase = nextPhase;
+                // Re-shuffle movement & attack decks on Phase Break + award Phase Break XP/Shards!
+                _activeBoss.ReshuffleManeuverDeck();
+                ReshuffleBossAttackDeck(BossPhase);
+                if (BossPhase > _lastRewardedPhase)
+                {
+                    _lastRewardedPhase = BossPhase;
+                    HeroProgressionAndArmory.AwardPhaseBreakBonus(shards: 35, xp: 45);
+                    RefreshHeroMaxStatsOnLevelUp();
+                }
+            }
+            else
+            {
+                BossPhase = nextPhase;
+            }
+
             _activeBoss.EnrageMultiplier = BossPhase == 1 ? 1.0f : (BossPhase == 2 ? 1.26f : 1.56f);
             _activeBoss.RaidMobilityMultiplier = IsCoopActive ? 1.18f : 1.0f;
 
@@ -581,38 +813,52 @@ namespace TezosArena.RiftGate
                 {
                     EmitBossSignatureAttack(_pendingBossTier, _pendingBossStreamShots);
                     _pendingBossStreamShots--;
-                    _pendingBossBurstDelay = 0.11f;
+                    _pendingBossBurstDelay = Random.Range(0.09f, 0.14f);
                 }
             }
 
             _bossAttackTimer -= dt;
             if (_bossAttackTimer > 0f) return;
 
-            float baseInterval = BossPhase == 1 ? 2.40f : (BossPhase == 2 ? 1.85f : 1.42f);
-            _bossAttackTimer = baseInterval / RaidTempoMultiplier;
             _bossAttackCount++;
-
-            // 4-Attack Rotation across ALL 8 Bosses:
-            // Cycle: 1 = Primary, 2 = Tactical (preceded by Flank-Dash!), 3 = Special, 4 = ULTIMATE!
-            int slot = _bossAttackCount % 4;
-            BossAttackTier tier;
-            if (slot == 0)
-                tier = BossAttackTier.Ultimate;
-            else if (slot == 3)
-                tier = BossAttackTier.Special;
-            else if (slot == 2)
-                tier = BossAttackTier.Tactical;
-            else
-                tier = BossAttackTier.Primary;
-
-            // On Tactical attacks, chain an instant lateral Flank-Dash first if cooldown permits, otherwise fire immediately!
-            if (tier == BossAttackTier.Tactical && !_activeBoss.IsDashing && Random.value < 0.65f)
+            if (_attackDeckCursor >= _attackSequenceDeck.Length)
             {
-                _activeBoss.TriggerTacticalDash(isBackstep: false);
+                ReshuffleBossAttackDeck(BossPhase);
+            }
+
+            BossAttackTier tier = _attackSequenceDeck[_attackDeckCursor++];
+            bool isSurpriseCombo = _nextAttackIsComboChain;
+            _nextAttackIsComboChain = false;
+
+            // Unpredictable Rhythm: randomized timing jitter + chance to chain an instant 2-Hit Combo Attack!
+            float chillSlow = _activeBoss.IsChilled ? 1.22f : 1.0f;
+            float baseInterval = (BossPhase == 1 ? 2.35f : (BossPhase == 2 ? 1.82f : 1.40f)) * chillSlow;
+            float comboChance = (IsCoopActive || BossPhase >= 2) ? 0.34f : 0.24f;
+            if (!isSurpriseCombo && (tier == BossAttackTier.Primary || tier == BossAttackTier.Tactical) && Random.value < comboChance)
+            {
+                _nextAttackIsComboChain = true;
+                _bossAttackTimer = Random.Range(0.76f, 0.94f) * chillSlow / RaidTempoMultiplier;
+            }
+            else
+            {
+                float postComboBreath = isSurpriseCombo ? 1.22f : 1.0f;
+                _bossAttackTimer = (baseInterval * Random.Range(0.78f, 1.24f) * postComboBreath) / RaidTempoMultiplier;
+            }
+
+            _lastBossAttackTier = tier;
+
+            // Randomized Pre-Attack Footwork Mix-Up (Left Flank-Dash, Right Flank-Dash, Backstep, or Snap-Fire!)
+            if (!_activeBoss.IsDashing && tier != BossAttackTier.Ultimate)
+            {
+                float mixRoll = Random.value;
+                if (mixRoll < 0.28f) _activeBoss.TriggerTacticalDash(isBackstep: false, forceSideSign: -1f);
+                else if (mixRoll < 0.56f) _activeBoss.TriggerTacticalDash(isBackstep: false, forceSideSign: 1f);
+                else if (mixRoll < 0.70f) _activeBoss.TriggerTacticalDash(isBackstep: true);
             }
 
             _activeBoss.TriggerAttackAnim(tier);
             _pendingBossTier = tier;
+            _pendingStreamSweepSign = Random.value < 0.5f ? -1f : 1f;
             _pendingBossBurstDelay = tier == BossAttackTier.Ultimate ? 0.44f : (tier == BossAttackTier.Special ? 0.36f : (tier == BossAttackTier.Tactical ? 0.22f : 0.26f));
 
             BossAnimArchetype arch = _activeBoss.archetype;
@@ -623,6 +869,22 @@ namespace TezosArena.RiftGate
                 _pendingBossStreamShots = BossPhase + 3 + raidBonusShots;
             else
                 _pendingBossStreamShots = 1;
+        }
+
+        private void RefreshHeroMaxStatsOnLevelUp()
+        {
+            float newMaxHp = HeroProgressionAndArmory.ScaledMaxHp;
+            float newMaxShd = HeroProgressionAndArmory.ScaledMaxShield;
+            if (newMaxHp > HeroMaxHp)
+            {
+                HeroHp = Mathf.Min(newMaxHp, HeroHp + (newMaxHp - HeroMaxHp));
+                HeroMaxHp = newMaxHp;
+            }
+            if (newMaxShd > HeroMaxShield)
+            {
+                HeroShield = Mathf.Min(newMaxShd, HeroShield + (newMaxShd - HeroMaxShield));
+                HeroMaxShield = newMaxShd;
+            }
         }
 
         private Vector3 GetTargetAimPosition(bool leadVelocity)
@@ -699,9 +961,10 @@ namespace TezosArena.RiftGate
                     AnnounceBossAttack("CAPTAIN SCRAPBEARD: 360° BROADSIDE CYCLONE & ARMADA MORTARS!");
                     SpawnBlast(_activeBossTransform.position + Vector3.up * 2.2f, 3.6f, 0.22f, fBlast);
                     int ringCount = 10 + BossPhase * 2 + raidBonusCount;
+                    float randSpinOffset = Random.Range(0f, 360f);
                     for (int i = 0; i < ringCount; i++)
                     {
-                        float ang = (360f / ringCount) * i;
+                        float ang = randSpinOffset + (360f / ringCount) * i;
                         Vector3 dir = Quaternion.Euler(0f, ang, 0f) * Vector3.forward;
                         bool useKeg = (i % 2 == 0);
                         SpawnBossSignatureProjectile(
@@ -998,7 +1261,7 @@ namespace TezosArena.RiftGate
                 if (streamRemaining >= BossPhase + 2)
                     AnnounceBossAttack("CINDERFANG BEHEMOTH: SPITTING MOLTEN LAVA!");
 
-                float sweepYaw = ((streamRemaining % 3) - 1) * 10.5f + Random.Range(-3.0f, 3.0f);
+                float sweepYaw = _pendingStreamSweepSign * ((streamRemaining % 3) - 1) * 11.5f + Random.Range(-5.0f, 5.0f);
                 float lavaSpd = 25f + BossPhase * 3.0f;
                 float lavaT = dist / lavaSpd;
                 Vector3 arcVel = Quaternion.Euler(0f, sweepYaw, 0f) * (baseDir * lavaSpd) + Vector3.up * (0.5f * 9.8f * lavaT);
@@ -1099,7 +1362,7 @@ namespace TezosArena.RiftGate
                 if (streamRemaining >= BossPhase + 3)
                     AnnounceBossAttack("EMBER HELLHOUND: SEARING HELLFIRE BREATH!");
 
-                float hYaw = ((streamRemaining % 4) - 1.5f) * 9.5f;
+                float hYaw = _pendingStreamSweepSign * ((streamRemaining % 4) - 1.5f) * 10.5f + Random.Range(-4.5f, 4.5f);
                 float hSpd = 29f + BossPhase * 3.2f;
                 SpawnBossSignatureProjectile(
                     BossProjectileKind.HellfireBrimstoneHorn, muzzle,
@@ -1808,7 +2071,7 @@ namespace TezosArena.RiftGate
 
                     ActivateBoltCore(b, pos, vel, dmg, radius, isPlayerSide: true, isExplosive, mat, owner,
                         BossProjectileKind.None, BossHazardKind.None, "", Vector3.zero, 0f, 0f, 0f,
-                        isExplosive ? 0.34f : 0.16f, isExplosive ? 0.16f : 0.09f, blastVfxMat, 3.0f);
+                        isExplosive ? 0.34f : 0.16f, isExplosive ? 0.16f : 0.09f, mat != null ? mat : blastVfxMat, 3.0f);
                     return;
                 }
             }
@@ -2023,8 +2286,15 @@ namespace TezosArena.RiftGate
 
                     if (_activeBossTransform != null && !IsVictory && Vector3.Distance(pos, bossCenter) <= (3.6f + b.radius))
                     {
-                        DamageBoss(b.damage, pos, b.ownerBot, isCrit: b.isExplosive);
-                        SpawnBlast(pos, b.isExplosive ? 6.5f : 1.8f, b.isExplosive ? 0.36f : 0.16f);
+                        if (b.ownerBot == null)
+                        {
+                            ApplyPlayerElementalHitToBoss(b.damage, pos, isHeavyHit: b.isExplosive);
+                        }
+                        else
+                        {
+                            DamageBoss(b.damage, pos, b.ownerBot, isCrit: b.isExplosive);
+                        }
+                        SpawnBlast(pos, b.isExplosive ? 5.8f : 1.9f, b.isExplosive ? 0.34f : 0.16f, b.impactBlastMat);
                         b.go.SetActive(false);
                         continue;
                     }
@@ -2173,7 +2443,7 @@ namespace TezosArena.RiftGate
             return false;
         }
 
-        private void DamageBoss(float dmg, Vector3 hitPos, CoopSquadBot ownerBot, bool isCrit)
+        private void DamageBoss(float dmg, Vector3 hitPos, CoopSquadBot ownerBot, bool isCrit, string customTag = null, Color? customCol = null)
         {
             if (IsVictory || _activeBoss == null) return;
             BossHp = Mathf.Max(0f, BossHp - dmg);
@@ -2187,23 +2457,32 @@ namespace TezosArena.RiftGate
             {
                 PlayerDamageDealt += dmg;
                 ComboHits++;
+                if (ComboHits > _bestComboThisRun) _bestComboThisRun = ComboHits;
                 _comboDecayTimer = 3.5f;
             }
 
             if (ActivePopups.Count < 24)
             {
-                SpawnFloatingPopup(
-                    hitPos,
-                    isCrit ? $"{Mathf.RoundToInt(dmg)}!" : Mathf.RoundToInt(dmg).ToString(),
-                    ownerBot != null ? ownerBot.accentColor : (isCrit ? new Color(1f, 0.82f, 0.18f) : new Color(0.20f, 0.96f, 1f)));
+                string lbl = !string.IsNullOrEmpty(customTag)
+                    ? customTag
+                    : (isCrit ? $"{Mathf.RoundToInt(dmg)}!" : Mathf.RoundToInt(dmg).ToString());
+                Color col = customCol.HasValue
+                    ? customCol.Value
+                    : (ownerBot != null ? ownerBot.accentColor : (isCrit ? new Color(1f, 0.82f, 0.18f) : new Color(0.20f, 0.96f, 1f)));
+                SpawnFloatingPopup(hitPos, lbl, col);
             }
 
             if (BossHp <= 0f)
             {
                 IsVictory = true;
+                _bossBurnTimer = 0f;
                 _pendingEruptions.Clear();
                 for (int i = 0; i < _hazards.Count; i++)
                     if (_hazards[i].go != null) _hazards[i].go.SetActive(false);
+
+                // Award progressive Hero XP & Rift Shards upon completing the Boss!
+                HeroProgressionAndArmory.AwardBossVictory(IsCoopActive, RunElapsedSeconds, _bestComboThisRun);
+                RefreshHeroMaxStatsOnLevelUp();
 
                 _activeBoss.TriggerDefeat();
                 if (heroMotor != null) heroMotor.SetVictory(true);

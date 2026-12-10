@@ -4,7 +4,8 @@
   "references": [
     "TezosArena.Core",
     "TezosArena.Input",
-    "TezosArena.Player"
+    "TezosArena.Player",
+    "Unity.InputSystem"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

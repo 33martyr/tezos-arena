@@ -576,6 +576,17 @@ namespace TezosArena.Editor
                     flashRoot.transform.localScale = Vector3.zero;
                     heroAnim.gunMuzzleFlash = flashRoot.transform;
 
+                    // 3D Elemental Barrel Coils & Energy Core mounted along the rifle barrel (re-tints live per equipped element!)
+                    GameObject coreRingA = TestArenaBuilder.AddPart(muzzleGo.transform, "ElementalBarrelRingA", PrimitiveType.Cylinder, new Vector3(0f, -0.01f, -0.08f), new Vector3(0.11f, 0.025f, 0.11f), muzzleFlashMat, new Vector3(90f, 0f, 0f), true, IgnoreRaycastLayer);
+                    GameObject coreRingB = TestArenaBuilder.AddPart(muzzleGo.transform, "ElementalBarrelRingB", PrimitiveType.Cylinder, new Vector3(0f, -0.01f, -0.20f), new Vector3(0.13f, 0.025f, 0.13f), muzzleFlashMat, new Vector3(90f, 0f, 0f), true, IgnoreRaycastLayer);
+                    GameObject coreOrb   = TestArenaBuilder.AddPart(muzzleGo.transform, "ElementalPowerCell",   PrimitiveType.Sphere,   new Vector3(0f, 0.05f, -0.15f),  new Vector3(0.085f, 0.085f, 0.16f), muzzleFlashMat, null, true, IgnoreRaycastLayer);
+                    heroAnim.weaponGlowRenderers = new[]
+                    {
+                        coreRingA.GetComponent<Renderer>(),
+                        coreRingB.GetComponent<Renderer>(),
+                        coreOrb.GetComponent<Renderer>()
+                    };
+
                     GameObject wrenchTrailGo = new GameObject("GunMeleePlasmaTrail");
                     wrenchTrailGo.layer = IgnoreRaycastLayer;
                     wrenchTrailGo.transform.SetParent(muzzleGo.transform, false);

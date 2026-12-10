@@ -386,6 +386,39 @@ namespace TezosArena.Editor
             }
 
             // =========================================================================
+            // 2B. PHYSICAL 3D ELEMENTAL WEAPON ARMORY & COUNTER-BOSS SHOP KIOSK
+            // =========================================================================
+            Material matHydroOrb = MakeUrpMat("Mat_ShopHydroOrb", new Color(0.08f, 0.58f, 1.0f), 0.90f, 0f, new Color(0.15f, 1.45f, 3.20f));
+            Material matFireOrb  = MakeUrpMat("Mat_ShopFireOrb",  new Color(1.0f, 0.38f, 0.06f), 0.90f, 0f, new Color(3.20f, 1.05f, 0.12f));
+            Material matIceOrb   = MakeUrpMat("Mat_ShopIceOrb",   new Color(0.55f, 0.96f, 1.0f), 0.92f, 0f, new Color(0.85f, 2.55f, 3.20f));
+            Material matElectroOrb = MakeUrpMat("Mat_ShopElectroOrb", new Color(1.0f, 0.84f, 0.16f), 0.90f, 0f, new Color(3.10f, 2.25f, 0.22f));
+
+            GameObject armoryKiosk = new GameObject("ElementalWeaponArmoryKiosk");
+            armoryKiosk.transform.SetParent(env.transform, false);
+            armoryKiosk.transform.position = new Vector3(-6.8f, 0f, -6.5f);
+            armoryKiosk.transform.rotation = Quaternion.Euler(0f, 38f, 0f);
+
+            AddPart(armoryKiosk.transform, "KioskBasePad", PrimitiveType.Cylinder, new Vector3(0f, 0.08f, 0f), new Vector3(4.6f, 0.08f, 4.6f), matWallMetal, null, false);
+            AddPart(armoryKiosk.transform, "KioskGlowRing", PrimitiveType.Cylinder, new Vector3(0f, 0.17f, 0f), new Vector3(4.2f, 0.03f, 4.2f), matHazardAmber, null, true);
+            AddPart(armoryKiosk.transform, "KioskCounter", PrimitiveType.Cube, new Vector3(0f, 0.75f, 0f), new Vector3(2.8f, 1.2f, 1.4f), matBossIron, null, false);
+            AddPart(armoryKiosk.transform, "KioskPillarL", PrimitiveType.Cube, new Vector3(-1.35f, 1.85f, -0.45f), new Vector3(0.32f, 3.4f, 0.32f), matWallMetal, null, true);
+            AddPart(armoryKiosk.transform, "KioskPillarR", PrimitiveType.Cube, new Vector3( 1.35f, 1.85f, -0.45f), new Vector3(0.32f, 3.4f, 0.32f), matWallMetal, null, true);
+            AddPart(armoryKiosk.transform, "KioskCanopy",  PrimitiveType.Cube, new Vector3(0f, 3.55f, -0.15f), new Vector3(3.4f, 0.36f, 1.6f), matBossBrass, null, true);
+
+            GameObject holoCore = AddPart(armoryKiosk.transform, "HoloWeaponCore", PrimitiveType.Cube, new Vector3(0f, 2.15f, 0f), new Vector3(1.25f, 0.34f, 0.28f), matGlowPurple, new Vector3(0f, 0f, 14f), true);
+            GameObject holoOrbit = new GameObject("HoloElementalOrbit");
+            holoOrbit.transform.SetParent(armoryKiosk.transform, false);
+            holoOrbit.transform.localPosition = new Vector3(0f, 2.15f, 0f);
+            AddPart(holoOrbit.transform, "Orb_Water",   PrimitiveType.Sphere, new Vector3( 1.15f, 0f, 0f), Vector3.one * 0.36f, matHydroOrb, null, true);
+            AddPart(holoOrbit.transform, "Orb_Fire",    PrimitiveType.Sphere, new Vector3(-1.15f, 0f, 0f), Vector3.one * 0.36f, matFireOrb,  null, true);
+            AddPart(holoOrbit.transform, "Orb_Ice",     PrimitiveType.Sphere, new Vector3(0f, 0f,  1.15f), Vector3.one * 0.36f, matIceOrb,   null, true);
+            AddPart(holoOrbit.transform, "Orb_Electro", PrimitiveType.Sphere, new Vector3(0f, 0f, -1.15f), Vector3.one * 0.36f, matElectroOrb, null, true);
+
+            BossTotemSpinner kioskSpinner = armoryKiosk.AddComponent<BossTotemSpinner>();
+            kioskSpinner.ringTransform = holoOrbit.transform;
+            kioskSpinner.coreTransform = holoCore.transform;
+
+            // =========================================================================
             // 3. REAL UPGRADED BLENDER 3D ORIGINAL HERO (SKINNED ALIEN-FOX MECHANIC)
             // =========================================================================
             GameObject heroGo = PremiumVisualsFactory.BuildUpgraded3DHero(
@@ -447,6 +480,7 @@ namespace TezosArena.Editor
             hud.cameraRig = camRig;
             hud.riftGate = riftController;
             hud.combat = hubCombat;
+            hud.armoryKioskTransform = armoryKiosk.transform;
 
             AssetDatabase.SaveAssets();
             Directory.CreateDirectory(Path.GetDirectoryName(TestArenaScenePath) ?? "Assets/_Project/Scenes");

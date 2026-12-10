@@ -46,6 +46,7 @@ namespace TezosArena.Player
         public Transform wrenchPivot;
         public Transform gunMuzzlePoint;
         public Transform gunMuzzleFlash;
+        public Renderer[] weaponGlowRenderers;
         public Transform[] tailSegments;
         public TrailRenderer acrobaticTrail;
         public TrailRenderer wrenchArcTrail;
@@ -132,6 +133,35 @@ namespace TezosArena.Player
             {
                 gunMuzzleFlash.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
                 gunMuzzleFlash.localScale = Vector3.one;
+            }
+        }
+
+        public void ApplyWeaponElementVisuals(Material elemMat, Color elemColor)
+        {
+            if (elemMat != null)
+            {
+                if (weaponGlowRenderers != null)
+                {
+                    for (int i = 0; i < weaponGlowRenderers.Length; i++)
+                    {
+                        if (weaponGlowRenderers[i] != null)
+                            weaponGlowRenderers[i].sharedMaterial = elemMat;
+                    }
+                }
+                if (gunMuzzleFlash != null)
+                {
+                    Renderer[] flashRends = gunMuzzleFlash.GetComponentsInChildren<Renderer>(true);
+                    for (int i = 0; i < flashRends.Length; i++)
+                    {
+                        if (flashRends[i] != null)
+                            flashRends[i].sharedMaterial = elemMat;
+                    }
+                }
+            }
+            if (wrenchArcTrail != null)
+            {
+                wrenchArcTrail.startColor = elemColor;
+                wrenchArcTrail.endColor = new Color(elemColor.r, elemColor.g, elemColor.b, 0f);
             }
         }
 

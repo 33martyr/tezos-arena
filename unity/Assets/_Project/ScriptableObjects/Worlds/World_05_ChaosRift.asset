@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: World_05_ChaosRift
   m_EditorClassIdentifier: TezosArena.Core::TezosArena.Core.RiftWorldDefinition
   worldId: chaos-rift
-  displayName: 'CHAOS RIFT [CO-OP RANDOM]'
-  biomeTag: 3-Player Co-Op Squad Raid + Randomized Boss & Realm
-  description: "Fuses all 4 realms! Randomizes Sky, Ocean, Modifiers & any of the 8 animated 3D Bosses \u2014 play Solo or with a 3P Co-Op Squad!"
+  displayName: 'CHAOS RIFT [HARDCORE RANDOM]'
+  biomeTag: Hardcore 14-Boss Raid Pool (Implemented + Unreleased Titans)
+  description: Hardcore Remix (+55% HP / +35% DMG / 1.75x XP)! Randomizes Realm, Modifiers & all 14 Bosses (8 Core + 6 Unreleased Titans)!
   targetSceneName: PiratesCove
   defaultBossName: RANDOMIZED BOSS
   defaultBossSubtitle: Chaos Dimension Remix

@@ -27,8 +27,10 @@ namespace TezosArena.UI
         public RiftGateController riftGate;
         public SiegeCombatController combat;
         public Transform armoryKioskTransform;
+        public Transform combatRangeTransform;
+        public Transform squadBriefingTransform;
         public bool isBossArenaScene = false;
-        public string sceneBannerTitle = "TEZOS ARENA — GRAND SANCTUARY";
+        public string sceneBannerTitle = "SANCTUARY SKY-CITADEL";
 
         private GameSettings _settings;
         private bool _isPaused;
@@ -126,7 +128,84 @@ namespace TezosArena.UI
         private bool IsNearArmoryKiosk =>
             armoryKioskTransform != null &&
             heroMotor != null &&
-            Vector3.Distance(heroMotor.transform.position, armoryKioskTransform.position) <= 5.4f;
+            Vector3.Distance(heroMotor.transform.position, armoryKioskTransform.position) <= 6.8f;
+
+        private void DrawLobbyDistrictWaypoints()
+        {
+            UnityEngine.Camera cam = cameraRig != null && cameraRig.targetCamera != null
+                ? cameraRig.targetCamera
+                : (combat != null ? combat.mainCamera : UnityEngine.Camera.main);
+            if (cam == null || heroMotor == null) return;
+
+            if (riftGate != null && riftGate.portalCenter != null && !riftGate.IsStandingInsidePortal)
+            {
+                Color gateCol = riftGate.CurrentWorld != null ? riftGate.CurrentWorld.edgeColor : new Color(0.18f, 0.94f, 1.00f);
+                DrawWorldWaypointBadge(cam, riftGate.portalCenter.position + Vector3.up * 6.85f, "RIFT GATE ALTAR", "Walk Inside Portal to Deploy", gateCol);
+            }
+            if (armoryKioskTransform != null)
+            {
+                DrawWorldWaypointBadge(cam, armoryKioskTransform.position + Vector3.up * 5.05f, "ELEMENTAL ARMORY [B]", "Weapons & Shard Upgrade Forge", new Color(1.00f, 0.74f, 0.18f));
+            }
+            if (combatRangeTransform != null)
+            {
+                DrawWorldWaypointBadge(cam, combatRangeTransform.position + Vector3.up * 5.55f, "LIVE-FIRE COMBAT RANGE", "3D Holo-Boss & Barrel Targets", new Color(0.20f, 0.96f, 0.62f));
+            }
+            if (squadBriefingTransform != null)
+            {
+                DrawWorldWaypointBadge(cam, squadBriefingTransform.position + Vector3.up * 3.85f, "CO-OP SQUAD BRIEFING", "Rangers VEX & KORA On Standby", new Color(0.76f, 0.42f, 1.00f));
+            }
+        }
+
+        private void DrawWorldWaypointBadge(UnityEngine.Camera cam, Vector3 worldAnchor, string title, string subtitle, Color accent)
+        {
+            float dist = Vector3.Distance(heroMotor.transform.position, worldAnchor);
+            if (dist < 4.2f || dist > 66f) return;
+
+            Vector3 sp = cam.WorldToScreenPoint(worldAnchor);
+            if (sp.z <= 2.0f) return;
+
+            float sx = sp.x;
+            float sy = Screen.height - sp.y;
+
+            // Keep 3D badges cleanly clear of corner HUD panels so the viewport stays crisp
+            if (sx < 490f && sy < 215f) return;
+            if (sx > Screen.width - 430f && sy < 405f) return;
+            if (sx < 490f && sy > Screen.height - 185f) return;
+            if (sx < 95f || sx > Screen.width - 95f || sy < 30f || sy > Screen.height - 75f) return;
+
+            float fade = Mathf.Clamp01(Mathf.InverseLerp(66f, 46f, dist));
+            float bw = 204f;
+            float bh = 40f;
+            Rect r = new Rect(sx - bw * 0.5f, sy - bh * 0.5f, bw, bh);
+
+            Color prev = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, 0.88f * fade);
+            GUI.Box(r, GUIContent.none, _cardStyle);
+
+            GUI.color = new Color(accent.r, accent.g, accent.b, 0.96f * fade);
+            GUI.DrawTexture(new Rect(r.x, r.y, r.width, 3f), _whiteTex);
+
+            GUIStyle tStyle = new GUIStyle(_labelStyle)
+            {
+                fontSize = 11,
+                fontStyle = FontStyle.Bold,
+                alignment = TextAnchor.UpperCenter,
+                wordWrap = false
+            };
+            tStyle.normal.textColor = Color.Lerp(accent, Color.white, 0.35f);
+
+            GUIStyle sStyle = new GUIStyle(_smallMutedStyle)
+            {
+                fontSize = 10,
+                alignment = TextAnchor.LowerCenter,
+                wordWrap = false
+            };
+
+            GUI.color = new Color(1f, 1f, 1f, 0.96f * fade);
+            GUI.Label(new Rect(r.x + 4f, r.y + 4f, r.width - 8f, 17f), $"{title}  ({Mathf.RoundToInt(dist)}m)", tStyle);
+            GUI.Label(new Rect(r.x + 4f, r.y + 20f, r.width - 8f, 16f), subtitle, sStyle);
+            GUI.color = prev;
+        }
 
         private void Update()
         {
@@ -306,6 +385,11 @@ namespace TezosArena.UI
 
             // Minecraft-style swirling dimensional vortex shimmer while standing inside the portal!
             DrawMinecraftPortalSwirlOverlay();
+
+            if (!isBossArenaScene && !_isPaused && !_isShopOpen && (riftGate == null || !riftGate.IsEnteringRift))
+            {
+                DrawLobbyDistrictWaypoints();
+            }
 
             DrawTopLeftStatus();
             if (isBossArenaScene && combat != null && combat.IsCoopActive)

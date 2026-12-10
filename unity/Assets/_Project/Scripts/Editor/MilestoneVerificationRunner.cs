@@ -218,9 +218,30 @@ namespace TezosArena.Editor
 
             Assert(gate != null, "RiftGateController missing in TestArena.unity");
             Assert(gate.portalSurfaceRenderer != null && gate.portalBackSurfaceRenderer != null, "Double-sided Minecraft portal surfaces missing in TestArena.unity");
+            Assert(gate.frameAccentRenderers != null && gate.frameAccentRenderers.Length >= 16, $"Expected >=16 world-reactive rune renderers across Sanctuary Altar & Promenade, got {(gate.frameAccentRenderers != null ? gate.frameAccentRenderers.Length : 0)}");
             Assert(Mathf.Abs(gate.portalDwellDuration - 2.25f) < 0.01f, $"Expected portalDwellDuration=2.25s, got {gate.portalDwellDuration}");
             Assert(inputMon != null && !inputMon.IsPureGamepadAimAssistEligible, "Keyboard/Mouse default state must NOT be eligible for Gamepad Aim Assist");
             Assert(camRig != null && camRig.CurrentLockTarget == null, "Hard Boss Lock-On must be null/disabled");
+
+            // Ensure ALL Milestone-2 WIP greybox test stubs are completely gone and replaced by finished Sanctuary Sky-Citadel districts!
+            Assert(GameObject.Find("DodgeGate_Beam") == null &&
+                   GameObject.Find("CaptainScrapbeard_TrainingTotem") == null &&
+                   GameObject.Find("JumpStep_1_Low") == null &&
+                   GameObject.Find("CollisionWall_SW") == null,
+                "Old Milestone-2 WIP greybox test objects still exist in TestArena.unity!");
+
+            Assert(GameObject.Find("GrandSanctuaryCitadel") != null &&
+                   GameObject.Find("ElementalWeaponArmoryPavilion") != null &&
+                   GameObject.Find("CombatRange_HoloBossTarget") != null &&
+                   GameObject.Find("SanctuaryRanger_VEX") != null &&
+                   GameObject.Find("SanctuaryRanger_KORA") != null &&
+                   GameObject.Find("DockedRaiderFlagship") != null,
+                "Missing upgraded Sanctuary Sky-Citadel districts / 3D NPCs / Holo-Boss / Skyship in TestArena.unity!");
+
+            ArenaJumpPad[] hubJumpPads = UnityEngine.Object.FindObjectsByType<ArenaJumpPad>(FindObjectsSortMode.None);
+            FloatingSpectatorBarge[] hubSkyships = UnityEngine.Object.FindObjectsByType<FloatingSpectatorBarge>(FindObjectsSortMode.None);
+            Assert(hubJumpPads.Length >= 4 && hubSkyships.Length >= 5,
+                $"Expected >=4 Sanctuary Jump Pads & >=5 Sky-Vessels, got {hubJumpPads.Length} pads & {hubSkyships.Length} skyships!");
 
             // Initialize gate state in EditMode & test Minecraft-style walk-inside dwell + step-out cancel + warp trigger
             MethodInfo awakeMethod = typeof(RiftGateController).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance);

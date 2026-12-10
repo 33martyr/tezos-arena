@@ -4,6 +4,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using TezosArena.Core;
 using TezosArena.Player;
 using TezosArena.RiftGate;
 
@@ -678,6 +679,138 @@ namespace TezosArena.Editor
             bot.orbitSpeed = orbitSpeed;
             bot.phaseOffset = phaseOffset;
             return bot;
+        }
+
+        /// <summary>
+        /// Spawns a stationed 3D animated Co-Op Squad Ranger NPC in the Grand Sanctuary Lobby (playing Hero_Idle
+        /// around the Tactical Raid Holo-Briefing Table with custom squad armor colors).
+        /// </summary>
+        public static GameObject BuildLobbySquadNpc(
+            Transform parent,
+            string callsign,
+            Vector3 worldPos,
+            Vector3 lookAtWorldPos,
+            Color armorTint)
+        {
+            GameObject npcGo = new GameObject($"SanctuaryRanger_{callsign}");
+            if (parent != null) npcGo.transform.SetParent(parent, false);
+            npcGo.transform.position = worldPos;
+            Vector3 lookDir = lookAtWorldPos - worldPos;
+            lookDir.y = 0f;
+            if (lookDir.sqrMagnitude > 0.001f)
+            {
+                npcGo.transform.rotation = Quaternion.LookRotation(lookDir.normalized, Vector3.up);
+            }
+
+            CapsuleCollider col = npcGo.AddComponent<CapsuleCollider>();
+            col.height = 1.8f;
+            col.radius = 0.42f;
+            col.center = new Vector3(0f, 0.9f, 0f);
+
+            RuntimeAnimatorController heroCtrl = AnimationRigFactory.EnsureHeroAnimatorController(HeroFbxPath);
+            GameObject heroFbx = AssetDatabase.LoadAssetAtPath<GameObject>(HeroFbxPath);
+            if (heroFbx != null)
+            {
+                GameObject facingPivot = new GameObject("BotFacingPivot");
+                facingPivot.transform.SetParent(npcGo.transform, false);
+                facingPivot.transform.localPosition = Vector3.zero;
+                facingPivot.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                facingPivot.transform.localScale = Vector3.one;
+
+                GameObject inst = UnityEngine.Object.Instantiate(heroFbx, facingPivot.transform);
+                inst.name = $"LobbyNpcMesh_{callsign}";
+                inst.transform.localPosition = Vector3.zero;
+                inst.transform.localRotation = Quaternion.identity;
+                inst.transform.localScale = Vector3.one * 0.98f;
+                ApplyUrpMaterialsToInstance(inst, squadArmorOverride: armorTint);
+
+                Animator anim = inst.GetComponent<Animator>();
+                if (anim == null) anim = inst.AddComponent<Animator>();
+                anim.runtimeAnimatorController = heroCtrl;
+                anim.applyRootMotion = false;
+                anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            }
+
+            Material ringMat = TestArenaBuilder.MakeUrpMat("Mat_LobbyRangerRing_" + callsign, armorTint, 0.88f, 0f, armorTint * 2.1f);
+            TestArenaBuilder.AddPart(npcGo.transform, "RangerFootHalo", PrimitiveType.Cylinder, new Vector3(0f, 0.03f, 0f), new Vector3(1.15f, 0.02f, 1.15f), ringMat, null, true);
+            return npcGo;
+        }
+
+        /// <summary>
+        /// Spawns a real rigged & animated 3D Holographic Boss Sparring Target (using Boss1A_CaptainScrapbeard.fbx
+        /// in sleek glowing Cyan/Gold Holo-Sim materials) for the East Wing Live-Fire Combat Range!
+        /// </summary>
+        public static LockOnTarget BuildLobbyHoloBossTarget(
+            Transform parent,
+            Vector3 worldPos,
+            Vector3 lookAtWorldPos)
+        {
+            const string scrapFbxPath = "Assets/_Project/Art/Models/Bosses/CaptainScrapbeard/Boss1A_CaptainScrapbeard.fbx";
+
+            GameObject root = new GameObject("CombatRange_HoloBossTarget");
+            if (parent != null) root.transform.SetParent(parent, false);
+            root.transform.position = worldPos;
+            Vector3 lookDir = lookAtWorldPos - worldPos;
+            lookDir.y = 0f;
+            if (lookDir.sqrMagnitude > 0.001f)
+            {
+                root.transform.rotation = Quaternion.LookRotation(lookDir.normalized, Vector3.up);
+            }
+
+            Material matHoloArmor = TestArenaBuilder.MakeUrpMat("Mat_HoloSimArmor", new Color(0.08f, 0.56f, 0.86f), 0.88f, 0.35f, new Color(0.14f, 0.95f, 1.55f));
+            Material matHoloEdge  = TestArenaBuilder.MakeUrpMat("Mat_HoloSimEdge",  new Color(0.24f, 0.96f, 1.00f), 0.92f, 0.10f, new Color(0.35f, 2.25f, 2.95f));
+            Material matHoloCore  = TestArenaBuilder.MakeUrpMat("Mat_HoloSimCore",  new Color(1.00f, 0.68f, 0.16f), 0.92f, 0f,    new Color(2.75f, 1.45f, 0.25f));
+
+            GameObject modelPivot = new GameObject("BossModelPivot");
+            modelPivot.transform.SetParent(root.transform, false);
+            modelPivot.transform.localPosition = Vector3.zero;
+            modelPivot.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            modelPivot.transform.localScale = Vector3.one * 0.95f;
+
+            RuntimeAnimatorController bossCtrl = AnimationRigFactory.EnsureBossAnimatorController("Scrapbeard", scrapFbxPath);
+            GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(scrapFbxPath);
+            if (fbx != null)
+            {
+                GameObject inst = UnityEngine.Object.Instantiate(fbx, modelPivot.transform);
+                inst.name = "HoloScrapbeard_SimMesh";
+                inst.transform.localPosition = Vector3.zero;
+                inst.transform.localRotation = Quaternion.identity;
+                inst.transform.localScale = Vector3.one;
+
+                Animator anim = inst.GetComponent<Animator>();
+                if (anim == null) anim = inst.AddComponent<Animator>();
+                anim.runtimeAnimatorController = bossCtrl;
+                anim.applyRootMotion = false;
+                anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+                Renderer[] rends = inst.GetComponentsInChildren<Renderer>(true);
+                for (int i = 0; i < rends.Length; i++)
+                {
+                    Material[] src = rends[i].sharedMaterials;
+                    Material[] holoMats = new Material[src.Length];
+                    for (int m = 0; m < src.Length; m++)
+                    {
+                        string sn = src[m] != null ? src[m].name : "";
+                        if (sn.Contains("Core") || sn.Contains("Gold")) holoMats[m] = matHoloCore;
+                        else if (sn.Contains("Cyan") || sn.Contains("Brass")) holoMats[m] = matHoloEdge;
+                        else holoMats[m] = matHoloArmor;
+                    }
+                    rends[i].sharedMaterials = holoMats;
+                }
+            }
+
+            GameObject colGo = new GameObject("HoloTargetCollider");
+            colGo.transform.SetParent(root.transform, false);
+            colGo.transform.localPosition = new Vector3(0f, 2.2f, 0f);
+            SphereCollider sc = colGo.AddComponent<SphereCollider>();
+            sc.radius = 2.35f;
+
+            LockOnTarget target = root.AddComponent<LockOnTarget>();
+            target.displayName = "HOLO-DREADNOUGHT SPARRING SIM";
+            target.aimOffset = new Vector3(0f, 2.65f, 0f);
+            target.maxLockDistance = 48f;
+            target.isBoss = true;
+            return target;
         }
     }
 }

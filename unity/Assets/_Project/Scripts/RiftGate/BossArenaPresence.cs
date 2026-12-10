@@ -30,6 +30,7 @@ namespace TezosArena.RiftGate
         public Animator bossAnimator;
         public Transform modelPivot;
         public Transform attackMuzzleBone;
+        public Transform secondaryAttackBone;
         public Transform attackChargeGlow;
         public Transform shockwaveRing;
         public Transform rotatingRing;
@@ -51,6 +52,14 @@ namespace TezosArena.RiftGate
                 ? attackMuzzleBone.position
                 : (transform.position + transform.rotation * new Vector3(0f, 2.8f, 2.4f));
 
+        public Vector3 SecondaryMuzzlePosition =>
+            secondaryAttackBone != null
+                ? secondaryAttackBone.position
+                : AttackMuzzlePosition;
+
+        public bool IsSpecialActionActive => _isCurrentActionSpecial && _actionLockTimer > 0f;
+        public bool IsLungingMeleeActive => !IsDefeated && _pounceLungeTimer > 0.04f && _pounceLungeTimer < 0.64f;
+
         private static readonly int HashIdle    = Animator.StringToHash("Boss_Idle");
         private static readonly int HashStalk   = Animator.StringToHash("Boss_Stalk");
         private static readonly int HashAttack  = Animator.StringToHash("Boss_Attack");
@@ -66,6 +75,7 @@ namespace TezosArena.RiftGate
         private float _chargeGlowTimer;
         private float _chargeGlowDuration = 0.30f;
         private float _pounceLungeTimer;
+        private bool _isCurrentActionSpecial;
         private float _shockwaveTimer;
         private float _stalkPhase;
         private int _currentAnimHash;
@@ -130,12 +140,13 @@ namespace TezosArena.RiftGate
         public void TriggerAttackAnim(bool isSpecial)
         {
             if (IsDefeated) return;
+            _isCurrentActionSpecial = isSpecial;
             if (isSpecial)
             {
                 _actionLockTimer = 1.28f;
                 _chargeGlowDuration = 0.42f;
                 _chargeGlowTimer = 0.42f;
-                _pounceLungeTimer = 0.82f;
+                _pounceLungeTimer = 0.86f;
                 _shockwaveTimer = 0f;
                 if (HasSkeletalAnimator) PlayBossClip(HashSpecial, 0.07f, forceRestart: true);
             }
@@ -170,6 +181,7 @@ namespace TezosArena.RiftGate
             _actionLockTimer = 0f;
             _chargeGlowTimer = 0f;
             _pounceLungeTimer = 0f;
+            _isCurrentActionSpecial = false;
             _shockwaveTimer = 0f;
             transform.position = _basePos;
             if (attackChargeGlow != null) attackChargeGlow.localScale = Vector3.zero;
@@ -281,16 +293,24 @@ namespace TezosArena.RiftGate
             else if (_pounceLungeTimer > 0f)
             {
                 _pounceLungeTimer = Mathf.Max(0f, _pounceLungeTimer - dt);
-                // Physical forward lunge during claw/pounce/slam peak so boss attacks feel ferocious & dodgeable!
-                if (_pounceLungeTimer < 0.56f && distToHero > 5.2f)
+                // Physical forward lunge / bull-charge / sky-pounce during boss melee & special attacks!
+                float minStopDist = _isCurrentActionSpecial ? 2.4f : 4.8f;
+                if (_pounceLungeTimer < 0.64f && distToHero > minStopDist)
                 {
-                    float lungeSpeed = (archetype == BossAnimArchetype.JumpingSpider || archetype == BossAnimArchetype.VolcanicBeast ||
-                                        archetype == BossAnimArchetype.EmberDemonHound || archetype == BossAnimArchetype.FrostApexPredator ||
-                                        archetype == BossAnimArchetype.XenoStalker) ? 13.5f : 6.5f;
+                    float lungeSpeed = 7.0f;
+                    if (_isCurrentActionSpecial && archetype == BossAnimArchetype.EmberDemonHound)
+                        lungeSpeed = 18.8f; // Horned Demon Bull-Charge Gore!
+                    else if (_isCurrentActionSpecial && (archetype == BossAnimArchetype.FrostApexPredator || archetype == BossAnimArchetype.XenoStalker || archetype == BossAnimArchetype.JumpingSpider))
+                        lungeSpeed = 16.8f; // Apex Pounce / Corkscrew Scythe Rend!
+                    else if (archetype == BossAnimArchetype.JumpingSpider || archetype == BossAnimArchetype.VolcanicBeast ||
+                             archetype == BossAnimArchetype.EmberDemonHound || archetype == BossAnimArchetype.FrostApexPredator ||
+                             archetype == BossAnimArchetype.XenoStalker)
+                        lungeSpeed = 13.0f;
+
                     Vector3 nextPos = transform.position + toHeroPlanar * (lungeSpeed * EnrageMultiplier * dt);
                     nextPos.y = _basePos.y;
                     Vector2 planar = new Vector2(nextPos.x, nextPos.z);
-                    if (planar.magnitude <= 35f && nextPos.z >= -25f)
+                    if (planar.magnitude <= 36f && nextPos.z >= -26f)
                     {
                         transform.position = nextPos;
                     }

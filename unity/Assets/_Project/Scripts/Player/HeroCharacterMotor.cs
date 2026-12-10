@@ -78,6 +78,8 @@ namespace TezosArena.Player
         private bool _wasGrounded;
         private bool _isVictory;
         private bool _isPaused;
+        private Vector3 _externalImpulse;
+        private float _slowTimer;
 
         // Driven each frame by ThirdPersonCameraRig before or alongside motor tick
         public Vector3 CameraForwardPlanar { get; set; } = Vector3.forward;
@@ -100,6 +102,7 @@ namespace TezosArena.Player
                     _novaCastTimer = 0f;
                     _dodgeTimer = 0f;
                     IsAiming = false;
+                    _externalImpulse = Vector3.zero;
                     SetColliderDucked(false);
                 }
             }
@@ -130,6 +133,8 @@ namespace TezosArena.Player
         public HeroDodgeStyle ActiveDodgeStyle { get; private set; } = HeroDodgeStyle.ForwardRoll;
         public int DodgeSequence => _dodgeSequence;
         public float DodgeNormalized => dodgeDuration > 0f && _dodgeTimer > 0f ? 1f - (_dodgeTimer / dodgeDuration) : 0f;
+        public bool IsSlowed => _slowTimer > 0f;
+        public float SpeedMultiplier => _slowTimer > 0f ? 0.58f : 1.0f;
 
         private void Awake()
         {
@@ -150,6 +155,16 @@ namespace TezosArena.Player
             _coyoteTimer = 0f;
             _airJumpsRemaining = maxAirJumps;
             _usedAirDodge = false;
+        }
+
+        public void ApplyExternalPush(Vector3 worldPush)
+        {
+            _externalImpulse = Vector3.ClampMagnitude(_externalImpulse + worldPush, 22f);
+        }
+
+        public void ApplySlowEffect(float duration)
+        {
+            _slowTimer = Mathf.Max(_slowTimer, duration);
         }
 
         public void TriggerNovaCast()
@@ -182,6 +197,8 @@ namespace TezosArena.Player
             _isVictory = false;
             _airJumpsRemaining = maxAirJumps;
             _usedAirDodge = false;
+            _externalImpulse = Vector3.zero;
+            _slowTimer = 0f;
             SetColliderDucked(false);
         }
 
@@ -222,6 +239,11 @@ namespace TezosArena.Player
             if (_novaCastTimer > 0f) _novaCastTimer = Mathf.Max(0f, _novaCastTimer - dt);
             if (_shootPulseTimer > 0f) _shootPulseTimer = Mathf.Max(0f, _shootPulseTimer - dt);
             if (_landPulseTimer > 0f) _landPulseTimer = Mathf.Max(0f, _landPulseTimer - dt);
+            if (_slowTimer > 0f) _slowTimer = Mathf.Max(0f, _slowTimer - dt);
+            if (_externalImpulse.sqrMagnitude > 0.0001f)
+            {
+                _externalImpulse = Vector3.MoveTowards(_externalImpulse, Vector3.zero, 28f * dt);
+            }
 
             IsAiming = input.AimHeld;
 
@@ -273,6 +295,7 @@ namespace TezosArena.Player
             {
                 _dodgeSequence++;
                 _wrenchSwingTimer = 0f; // Responsive dodge-cancel out of melee recovery!
+                _slowTimer = 0f; // Rolling breaks free of sticky spiderwebs & frost chill!
                 _dodgeTimer = dodgeDuration;
                 _invulnTimer = dodgeInvulnDuration;
                 _dodgeCooldownTimer = dodgeCooldown;
@@ -311,7 +334,7 @@ namespace TezosArena.Player
             else
             {
                 SetColliderDucked(false);
-                float targetSpeed = maxRunSpeed * moveMag * (IsAiming ? aimMoveMultiplier : 1f);
+                float targetSpeed = maxRunSpeed * moveMag * SpeedMultiplier * (IsAiming ? aimMoveMultiplier : 1f);
                 Vector3 targetVel = moveDir * targetSpeed;
                 float accel = IsGrounded
                     ? (moveMag > 0.01f ? groundAcceleration : groundDeceleration)
@@ -357,7 +380,8 @@ namespace TezosArena.Player
             }
 
             // Move via CharacterController
-            Vector3 motion = (_horizontalVelocity + Vector3.up * _verticalVelocity) * dt;
+            Vector3 planarImpulse = new Vector3(_externalImpulse.x, 0f, _externalImpulse.z);
+            Vector3 motion = (_horizontalVelocity + planarImpulse + Vector3.up * (_verticalVelocity + _externalImpulse.y)) * dt;
             CollisionFlags flags = _controller.Move(motion);
             bool nowGrounded = (flags & CollisionFlags.Below) != 0 || _controller.isGrounded;
 

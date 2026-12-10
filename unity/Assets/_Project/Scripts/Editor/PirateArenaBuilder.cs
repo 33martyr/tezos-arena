@@ -458,6 +458,7 @@ namespace TezosArena.Editor
             Material matBossVenom      = TestArenaBuilder.MakeUrpMat("Mat_BossVenomOrb",   new Color(0.18f, 1.00f, 0.45f), 0.90f, 0f, new Color(0.32f, 2.65f, 0.95f));
             Material matBossIceShard   = TestArenaBuilder.MakeUrpMat("Mat_BossIceShard",   new Color(0.38f, 0.94f, 1.00f), 0.94f, 0.15f, new Color(0.55f, 2.45f, 3.10f));
             Material matBossVoidPlasma = TestArenaBuilder.MakeUrpMat("Mat_BossVoidPlasma", new Color(0.76f, 0.22f, 1.00f), 0.90f, 0f, new Color(2.25f, 0.45f, 3.00f));
+            Material matBossSilkWeb    = TestArenaBuilder.MakeUrpMat("Mat_BossSilkWeb",    new Color(0.92f, 0.98f, 0.94f), 0.74f, 0f, new Color(0.50f, 1.35f, 0.85f));
 
             combat.inputMonitor = input;
             combat.heroMotor = motor;
@@ -474,6 +475,10 @@ namespace TezosArena.Editor
             combat.venomOrbMat = matBossVenom;
             combat.iceShardMat = matBossIceShard;
             combat.voidPlasmaMat = matBossVoidPlasma;
+            combat.ironDarkMat = matBossIron;
+            combat.brassGoldMat = matBossBrass;
+            combat.barrelRedMat = matBarrelRed;
+            combat.silkWebMat = matBossSilkWeb;
             combat.barrels = barrelTargets.ToArray();
             combat.coopBots = new[] { botVex, botKora };
 
@@ -540,6 +545,7 @@ namespace TezosArena.Editor
             Renderer[] flashRends = null;
             Animator bossAnimator = null;
             Transform attackMuzzle = null;
+            Transform secondaryMuzzle = null;
             Transform chargeGlow = null;
             if (fbx != null)
             {
@@ -577,6 +583,15 @@ namespace TezosArena.Editor
                         hostBone = FindBoneRecursive(inst.transform, "Arm_R") ?? FindBoneRecursive(inst.transform, "Torso");
                         fwdOffset = bossRoot.transform.forward * 2.15f + Vector3.up * 0.15f;
                         chargeCol = new Color(1.0f, 0.72f, 0.18f);
+                        Transform leftAnchorBone = FindBoneRecursive(inst.transform, "Arm_L");
+                        if (leftAnchorBone != null)
+                        {
+                            GameObject anchorMuzzleGo = new GameObject("BossAnchorMuzzle");
+                            anchorMuzzleGo.transform.position = leftAnchorBone.position + bossRoot.transform.forward * 1.95f + Vector3.up * 0.22f;
+                            anchorMuzzleGo.transform.rotation = bossRoot.transform.rotation;
+                            anchorMuzzleGo.transform.SetParent(leftAnchorBone, true);
+                            secondaryMuzzle = anchorMuzzleGo.transform;
+                        }
                         break;
                     case BossAnimArchetype.JumpingSpider:
                         hostBone = FindBoneRecursive(inst.transform, "HeadFangs") ?? FindBoneRecursive(inst.transform, "Thorax");
@@ -661,6 +676,7 @@ namespace TezosArena.Editor
             presence.isJumpingSpiderMode = (archetype == BossAnimArchetype.JumpingSpider);
             presence.modelPivot = modelPivot.transform;
             presence.attackMuzzleBone = attackMuzzle;
+            presence.secondaryAttackBone = secondaryMuzzle;
             presence.attackChargeGlow = chargeGlow;
             presence.flashRenderers = flashRends;
 

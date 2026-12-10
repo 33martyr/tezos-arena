@@ -7,12 +7,13 @@ This file is kept updated at the end of every milestone and work session.
 ## Active Verification Items
 
 - **[M3-VERIFY-001] DualShock 4 & Firefox hands-on check pending:**
-  - *Status:* Hero v4 + 8-Boss Grand Siege WebGL build (`16.49 MiB` total; `WebGL.wasm.br` = `8.24 MiB`, `WebGL.data.br` = `8.15 MiB`) verified live in Chromium at **`230–240 FPS` (`4.2–4.3 ms`)** with **`0` console errors across both Hub and Arena scene load**, **`0` JS alerts**, Hero v4 Space-Raider redesign (16 authored clips including true 360° `Shift` ground roll & directional strafe flips + plasma trails), both animated Co-Op Squad Bots (`[BOT] VEX` & `[BOT] KORA`), and all 8 rigged & animated 3D World Bosses (6 clips each = 48 boss clips). Ready for hands-on DualShock 4 testing in Chrome & Firefox!
+  - *Status:* Hero v4 + 8-Boss Signature Arsenal WebGL build (`16.54 MiB` total; `WebGL.wasm.br` = `8.24 MiB`, `WebGL.data.br` = `8.20 MiB`) verified live in Chromium at **`175–240 FPS` (`4.2–5.7 ms`)** with **`0` console errors across Hub, Pirate's Cove, and Infernal Realm**, **`0` JS alerts**, all 8 bosses dealing lore-accurate 3D signature weapon, ground-hazard, and physical lunge/charge damage with exact `Slain By:` defeat attribution. Ready for hands-on DualShock 4 testing in Chrome & Firefox!
 
 ---
 
 ## Recently Fixed Bugs & Visual Polish
 
+- **[BOSS-ARSENAL-001] Completed:** Replaced generic elemental boss projectiles with dedicated zero-GC 3D signature weapons, lingering ground hazards (`MoltenLavaPool`, `StickySpiderWeb`, `ImpalingIceSpire`, `CorrosiveAcidPool`), Black-Hole gravity pull, knockback/charge hits, tailored Blender combat animations, live Boss Banner attack callouts, and `Slain By:` defeat attribution across all 8 World Bosses (`1A`–`4B`).
 - **[BOSS-ANIM-002] Fixed:** Removed `BossStagePad` and `BossSlamShockwave` circular discs underneath all 8 World Bosses, upgraded Blender FBX animation export fidelity (`bake_anim_simplify_factor = 0.05` + 2-joint quadruped legs & articulated `Neck + Head` whip rigs), added active arena pursuit/flanking/pounce-lunge AI, and wired bone-attached elemental projectiles (Infernal Realm bosses charging molten fire in their jaws and spitting streams of blazing Fireballs & arcing Hellfire Meteors with flame trails and floor explosions).
 - **[RUN-GUN-001] Fixed:** Added 2-layer `AC_TezosHero.controller` (`Mask_HeroUpperBody.mask` on `Spine` & descendants) and continuous `_shootPulseTimer` refresh so clicking or holding `LMB` while walking/running keeps legs striding smoothly in `Walk`/`Run` while the upper body aims and fires the 3D Heavy Plasma Rifle.
 - **[PAUSE-STOP-001] Fixed:** Zeroed horizontal velocity and reset active timers on `HeroCharacterMotor.IsPaused = true` while transitioning `HeroProceduralAnimator` directly to `Hero_Idle` (weight `0` on upper-body gun layer) so pausing mid-sprint immediately stops the character instead of jogging in place.

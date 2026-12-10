@@ -259,7 +259,7 @@ def export_animated_boss(arm_obj, mesh_objs, out_folder, base_name, blend_out, p
 # SHARED REUSABLE QUADRUPED BOSS ANIMATION SET (Magma Hound 2A, Ember Hellhound 2B, Frost Predator 3B)
 # Upgraded to 16-Bone Articulated Quadruped (2-joint Upper+Lower legs + Neck + Head fireball-spit whip!)
 # ==============================================================================
-def build_quadruped_actions(has_tail3=False, scale_bob=0.28):
+def build_quadruped_actions(has_tail3=False, scale_bob=0.28, mode="lava"):
     def q_idle(a, u):
         s = math.sin(u * TAU); s2 = math.sin(u * TAU * 2.0)
         set_pose_bone(a, "Pelvis",   rx=-5.0 + s2*4.5, ry=s*3.5, loc=(s*0.08, 0, -0.06 + s2*scale_bob*0.55))
@@ -296,20 +296,56 @@ def build_quadruped_actions(has_tail3=False, scale_bob=0.28):
         if has_tail3: set_pose_bone(a, "Tail_3", rx=8.0, rz=math.sin(p-1.4)*38.0)
 
     def q_attack(a, u):
-        # SIGNATURE HELLFIRE FIREBALL SPIT & CLAW LUNGE!
-        # Phase 1 (0..0.34): Deep crouch, Neck & Head coil way back inhaling molten fire!
-        # Phase 2 (0.34..0.64): Explosive forward lunge + violent Neck/Head flamethrower snap spitting Fireballs!
-        # Phase 3 (0.64..1.0): Follow-through snarl & recovery!
+        if mode == "frostclaw":
+            # 3B GLACIER STALKER: Alternating Front Ice-Claw Horizontal Crescent Slash!
+            if u < 0.30:
+                t = u / 0.30
+                pel_z = 0.25*t; yaw = -32.0*t; fr_rx = 108.0*t; fr_ry = 48.0*t; fl_rx = 24.0*t; fl_ry = -12.0*t; hd_rz = -24.0*t
+            elif u < 0.66:
+                t = (u - 0.30) / 0.36; s = t*t*(3-2*t)
+                pel_z = 0.25 + 0.35*math.sin(t*math.pi); yaw = -32.0 + 72.0*s
+                fr_rx = 108.0 - 85.0*s; fr_ry = 48.0 - 88.0*s
+                fl_rx = 24.0 + 82.0*math.sin(t*math.pi); fl_ry = -12.0 - 42.0*math.sin(t*math.pi); hd_rz = -24.0 + 52.0*s
+            else:
+                t = (u - 0.66) / 0.34; e = 1.0 - t
+                pel_z = 0.0; yaw = 40.0*e; fr_rx = 23.0*e; fr_ry = -40.0*e; fl_rx = 0.0; fl_ry = 0.0; hd_rz = 28.0*e
+            p = math.sin(u * math.pi)
+            set_pose_bone(a, "Pelvis", rx=14.0*p, rz=yaw*0.45, loc=(0, 0.75*p, pel_z))
+            set_pose_bone(a, "Spine",  rx=12.0*p, rz=yaw*0.55)
+            set_pose_bone(a, "Chest",  rx=12.0*p, rz=yaw*0.65)
+            set_pose_bone(a, "Neck",   rx=-14.0*p, rz=hd_rz*0.5)
+            set_pose_bone(a, "Head",   rx=-16.0*p, rz=hd_rz)
+            set_pose_bone(a, "Leg_FR", rx=fr_rx, ry=fr_ry); set_pose_bone(a, "Leg_FR_Lo", rx=-24.0*p)
+            set_pose_bone(a, "Leg_FL", rx=fl_rx, ry=fl_ry); set_pose_bone(a, "Leg_FL_Lo", rx=-24.0*p)
+            set_pose_bone(a, "Tail_1", rx=24.0*p, rz=-yaw*0.7)
+            return
+
+        if mode == "hellfire":
+            # 2B EMBER HELLHOUND: Wide-Sweeping Hellfire Flamethrower Jaw Cone!
+            p = math.sin(u * math.pi)
+            sweep = math.sin((u - 0.22) * math.pi * 2.2) * 36.0 * p
+            set_pose_bone(a, "Pelvis", rx=-10.0*p, rz=sweep*0.25, loc=(0, 0.45*p, -0.28*p))
+            set_pose_bone(a, "Spine",  rx=-8.0*p,  rz=sweep*0.35)
+            set_pose_bone(a, "Chest",  rx=-12.0*p, rz=sweep*0.50)
+            set_pose_bone(a, "Neck",   rx=-22.0*p, rz=sweep*0.85)
+            set_pose_bone(a, "Head",   rx=-20.0*p, rz=sweep)
+            set_pose_bone(a, "Leg_FL", rx=34.0*p, ry=-18.0*p); set_pose_bone(a, "Leg_FL_Lo", rx=-28.0*p)
+            set_pose_bone(a, "Leg_FR", rx=34.0*p, ry= 18.0*p); set_pose_bone(a, "Leg_FR_Lo", rx=-28.0*p)
+            set_pose_bone(a, "Leg_BL", rx=-24.0*p); set_pose_bone(a, "Leg_BR", rx=-24.0*p)
+            set_pose_bone(a, "Tail_1", rx=30.0*p, rz=-sweep*0.6)
+            return
+
+        # 2A CINDERFANG MAGMA HOUND: Deep Gullet Heave -> Vomiting Arcing Molten Lava Globs!
         if u < 0.34:
             t = u / 0.34; s = t*t*(3-2*t)
-            pel_z = -0.46*s; sp_rx = 26.0*s; nk_rx = 32.0*s; hd_rx = 28.0*s; fl = 44.0*s; fr = 36.0*s; y_shift = -0.58*s
+            pel_z = -0.48*s; sp_rx = 28.0*s; nk_rx = 38.0*s; hd_rx = 34.0*s; fl = 44.0*s; fr = 36.0*s; y_shift = -0.58*s
         elif u < 0.64:
             t = (u - 0.34) / 0.30; s = t*t*(3-2*t)
-            pel_z = -0.46 + 1.05*s; sp_rx = 26.0 - 48.0*s; nk_rx = 32.0 - 66.0*s; hd_rx = 28.0 - 58.0*s
+            pel_z = -0.48 + 1.05*s; sp_rx = 28.0 - 52.0*s; nk_rx = 38.0 - 74.0*s; hd_rx = 34.0 - 66.0*s
             fl = 44.0 + 42.0*s; fr = 36.0 + 48.0*s; y_shift = -0.58 + 1.65*s
         else:
             t = (u - 0.64) / 0.36; e = 1.0 - t*t*(3-2*t)
-            pel_z = 0.59*e; sp_rx = -22.0*e; nk_rx = -34.0*e; hd_rx = -30.0*e; fl = 86.0*e; fr = 84.0*e; y_shift = 1.07*e
+            pel_z = 0.57*e; sp_rx = -24.0*e; nk_rx = -36.0*e; hd_rx = -32.0*e; fl = 86.0*e; fr = 84.0*e; y_shift = 1.07*e
         set_pose_bone(a, "Pelvis",   rx=sp_rx*0.50, loc=(0, y_shift, pel_z))
         set_pose_bone(a, "Spine",    rx=sp_rx*0.60)
         set_pose_bone(a, "Chest",    rx=sp_rx*0.65)
@@ -323,14 +359,47 @@ def build_quadruped_actions(has_tail3=False, scale_bob=0.28):
         set_pose_bone(a, "Tail_2", rx=28.0*math.sin(u*math.pi))
 
     def q_special(a, u):
-        # Towering Hellfire Meteor Roar -> Sky Leap -> Seismic Ground Slam!
+        if mode == "hellfire":
+            # 2B EMBER HELLHOUND: Lowered Blazing Horns -> Ferocious Demon Bull-Charge Gore!
+            p = math.sin(u * math.pi)
+            g = math.sin(u * TAU * 2.0)
+            set_pose_bone(a, "Pelvis", rx=-16.0*p + g*10.0, loc=(0, 1.45*p, abs(g)*0.42*p - 0.18*p))
+            set_pose_bone(a, "Spine",  rx=-16.0*p)
+            set_pose_bone(a, "Chest",  rx=-22.0*p)
+            set_pose_bone(a, "Neck",   rx=-34.0*p)
+            set_pose_bone(a, "Head",   rx=-38.0*p)  # Horns aimed dead-level forward for gore ram!
+            set_pose_bone(a, "Leg_FL", rx=g*58.0*p); set_pose_bone(a, "Leg_FL_Lo", rx=-max(0.0, g)*62.0*p)
+            set_pose_bone(a, "Leg_FR", rx=-g*58.0*p); set_pose_bone(a, "Leg_FR_Lo", rx=-max(0.0,-g)*62.0*p)
+            set_pose_bone(a, "Leg_BL", rx=-g*54.0*p); set_pose_bone(a, "Leg_BR", rx=g*54.0*p)
+            set_pose_bone(a, "Tail_1", rx=28.0*p, rz=g*24.0*p)
+            return
+
+        if mode == "frostclaw":
+            # 3B GLACIER STALKER: Deep Panther Crouch -> High Horizontal Throat-Pounce Maul!
+            if u < 0.30:
+                t = u / 0.30; z = -0.62*t; y = -0.55*t; pitch = -14.0*t; claw = 32.0*t
+            elif u < 0.74:
+                t = (u - 0.30) / 0.44; arc = math.sin(t * math.pi)
+                z = 2.25*arc; y = -0.55 + 2.15*t; pitch = 28.0 - 56.0*t; claw = 94.0*arc
+            else:
+                t = (u - 0.74) / 0.26; e = 1.0 - t; z = -0.35*e; y = 1.60*e; pitch = -28.0*e; claw = 24.0*e
+            set_pose_bone(a, "Pelvis", rx=pitch*0.55, loc=(0, y, z))
+            set_pose_bone(a, "Spine",  rx=pitch*0.45)
+            set_pose_bone(a, "Neck",   rx=-pitch*0.5)
+            set_pose_bone(a, "Head",   rx=-pitch*0.5)
+            set_pose_bone(a, "Leg_FL", rx=claw, ry=-26.0*math.sin(u*math.pi)); set_pose_bone(a, "Leg_FL_Lo", rx=-28.0*math.sin(u*math.pi))
+            set_pose_bone(a, "Leg_FR", rx=claw, ry= 26.0*math.sin(u*math.pi)); set_pose_bone(a, "Leg_FR_Lo", rx=-28.0*math.sin(u*math.pi))
+            set_pose_bone(a, "Leg_BL", rx=-claw*0.65); set_pose_bone(a, "Leg_BR", rx=-claw*0.65)
+            return
+
+        # 2A CINDERFANG MAGMA HOUND: Towering Volcanic Eruption Roar -> Seismic Lava Slam!
         if u < 0.44:
             t = u / 0.44; s = t*t*(3-2*t)
-            rear = 52.0 * s; lift = 1.35 * s; nk = 28.0 * s; fl = 82.0 * s; fr = 76.0 * s; y_shift = -0.25*s
+            rear = 54.0 * s; lift = 1.38 * s; nk = 32.0 * s; fl = 84.0 * s; fr = 78.0 * s; y_shift = -0.25*s
         elif u < 0.72:
             t = (u - 0.44) / 0.28; arc = math.sin(t * math.pi); s = t*t
-            rear = 52.0 - 78.0*s; lift = 1.35*(1-s) + 1.15*arc - 0.42*s; nk = 28.0 - 62.0*s
-            fl = 82.0 - 68.0*s; fr = 76.0 - 62.0*s; y_shift = -0.25 + 1.10*s
+            rear = 54.0 - 80.0*s; lift = 1.38*(1-s) + 1.15*arc - 0.42*s; nk = 32.0 - 66.0*s
+            fl = 84.0 - 70.0*s; fr = 78.0 - 64.0*s; y_shift = -0.25 + 1.10*s
         else:
             t = (u - 0.72) / 0.28; e = 1.0 - t
             rear = -26.0*e; lift = -0.42*e; nk = -34.0*e; fl = 14.0*e; fr = 14.0*e; y_shift = 0.85*e
@@ -527,18 +596,24 @@ def sb_attack(a, u):
     set_pose_bone(a, "Arm_R",  rx=aim, ry=12.0)
     set_pose_bone(a, "Arm_L",  rx=anc, ry=-24.0*math.sin(u*math.pi))
 def sb_special(a, u):
-    # Rocket-Assisted High-Jump Anchor + Cannon Overhead Seismic Smash!
-    if u < 0.44:
-        t = u/0.44; s = t*t*(3-2*t); lift = 148.0*s; torso = 28.0*s; z = 2.05*math.sin(t*math.pi*0.65)
-    elif u < 0.70:
-        t = (u-0.44)/0.26; s = t*t; lift = 148.0 - 178.0*s; torso = 28.0 - 66.0*s; z = 1.82*(1-s) - 0.42*s
+    # CAPTAIN SCRAPBEARD SIGNATURE: Wind Back Left Pirate Anchor Arm & Hurl Giant Spinning Pirate Anchor!
+    if u < 0.40:
+        t = u/0.40; s = t*t*(3-2*t)
+        yaw = 54.0*s; arm_l_rx = 148.0*s; arm_l_ry = -42.0*s; torso_rx = 22.0*s; y_lunge = -0.35*s
+    elif u < 0.68:
+        t = (u-0.40)/0.28; s = t*t*(3-2*t)
+        yaw = 54.0 - 118.0*s; arm_l_rx = 148.0 - 186.0*s; arm_l_ry = -42.0 + 62.0*s; torso_rx = 22.0 - 54.0*s; y_lunge = -0.35 + 1.25*s
     else:
-        t = (u-0.70)/0.30; lift = -30.0*(1-t); torso = -38.0*(1-t); z = -0.42*(1-t)
-    set_pose_bone(a, "Pelvis", rx=torso*0.45, loc=(0, 0.35*math.sin(u*math.pi), z))
-    set_pose_bone(a, "Torso",  rx=torso*0.65)
-    set_pose_bone(a, "Arm_L",  rx=lift, ry=-16.0); set_pose_bone(a, "Arm_R", rx=lift*0.95, ry=16.0)
-    set_pose_bone(a, "Leg_L",  rx=34.0*math.sin(u*math.pi)); set_pose_bone(a, "Shin_L", rx=-52.0*math.sin(u*math.pi))
-    set_pose_bone(a, "Leg_R",  rx=-22.0*math.sin(u*math.pi)); set_pose_bone(a, "Shin_R", rx=-38.0*math.sin(u*math.pi))
+        t = (u-0.68)/0.32; e = 1.0 - t
+        yaw = -64.0*e; arm_l_rx = -38.0*e; arm_l_ry = 20.0*e; torso_rx = -32.0*e; y_lunge = 0.90*e
+    p = math.sin(u*math.pi)
+    set_pose_bone(a, "Pelvis", rx=torso_rx*0.40, rz=yaw*0.45, loc=(0, y_lunge, -0.18*p))
+    set_pose_bone(a, "Torso",  rx=torso_rx*0.60, rz=yaw)
+    set_pose_bone(a, "HeadHat", rx=-torso_rx*0.4, rz=-yaw*0.65)
+    set_pose_bone(a, "Arm_L",  rx=arm_l_rx, ry=arm_l_ry)
+    set_pose_bone(a, "Arm_R",  rx=-32.0*p, ry=28.0*p)
+    set_pose_bone(a, "Leg_R",  rx=42.0*p); set_pose_bone(a, "Shin_R", rx=-46.0*p)
+    set_pose_bone(a, "Leg_L",  rx=-28.0*p); set_pose_bone(a, "Shin_L", rx=-24.0*p)
 def sb_hit(a, u):
     p = math.sin(u*math.pi)
     set_pose_bone(a, "Torso", rx=28.0*p, rz=24.0*p)
@@ -777,7 +852,7 @@ def make_quad_weight_fn(mn, mx, leg_cut_z, head_y, tail_y, front_leg_y):
     return wf
 
 bind_smooth_weights(o2, arm2a, make_quad_weight_fn(mn2, mx2, leg_cut_z=1.75, head_y=1.35, tail_y=-1.45, front_leg_y=0.15), 4)
-bake_boss_actions(arm2a, build_quadruped_actions(has_tail3=False, scale_bob=0.28))
+bake_boss_actions(arm2a, build_quadruped_actions(has_tail3=False, scale_bob=0.28, mode="lava"))
 export_animated_boss(arm2a, [o2], os.path.join(UNITY_BOSS, "MagmaHound"), "Boss2A_MagmaHound", os.path.join(ART_BOSS, "infernal_magma_hound", "Boss2A_MagmaHound.blend"), "Boss_Special", 16)
 
 # ==============================================================================
@@ -846,7 +921,7 @@ arm2b = create_armature("EmberHellhound_Armature", [
     ("Leg_BR_Lo",  ( 0.55,-0.9, 0.88), ( 0.55,-0.9, 0.0), "Leg_BR"),
 ])
 bind_smooth_weights(o2b, arm2b, make_quad_weight_fn(mn2b, mx2b, leg_cut_z=1.70, head_y=1.35, tail_y=-1.40, front_leg_y=0.15), 4)
-bake_boss_actions(arm2b, build_quadruped_actions(has_tail3=False, scale_bob=0.30))
+bake_boss_actions(arm2b, build_quadruped_actions(has_tail3=False, scale_bob=0.30, mode="hellfire"))
 export_animated_boss(arm2b, [o2b], os.path.join(UNITY_BOSS, "EmberHellhound"), "Boss2B_EmberHellhound", os.path.join(ART_BOSS, "ember_hellhound", "Boss2B_EmberHellhound.blend"), "Boss_Special", 16)
 
 # ==============================================================================
@@ -1056,7 +1131,7 @@ def w_frost_pred(p):
     return {"Spine": t, "Pelvis": 1.0 - t}
 
 bind_smooth_weights(o3b, arm3b, w_frost_pred, 4)
-bake_boss_actions(arm3b, build_quadruped_actions(has_tail3=True, scale_bob=0.30))
+bake_boss_actions(arm3b, build_quadruped_actions(has_tail3=True, scale_bob=0.30, mode="frostclaw"))
 export_animated_boss(arm3b, [o3b], os.path.join(UNITY_BOSS, "FrostPredator"), "Boss3B_FrostPredator", os.path.join(ART_BOSS, "frost_predator", "Boss3B_FrostPredator.blend"), "Boss_Attack", 14)
 
 # ==============================================================================

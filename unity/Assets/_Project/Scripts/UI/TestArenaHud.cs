@@ -407,8 +407,15 @@ namespace TezosArena.UI
                 GUI.DrawTexture(new Rect(barRect.x, barRect.y, barRect.width * heroMotor.DodgeCooldownNormalized, barRect.height),
                     heroMotor.IsInvulnerable ? _amberTex : _cyanTex);
                 GUILayout.Space(10f);
-                bool airReady = heroMotor.AirJumpsRemaining > 0;
-                GUILayout.Label(airReady ? "2x JUMP: READY" : "2x JUMP: USED", airReady ? _okStyle : _smallMutedStyle, GUILayout.Width(130f));
+                if (heroMotor.IsSlowed)
+                {
+                    GUILayout.Label("SNARED (ROLL!)", _warnStyle, GUILayout.Width(130f));
+                }
+                else
+                {
+                    bool airReady = heroMotor.AirJumpsRemaining > 0;
+                    GUILayout.Label(airReady ? "2x JUMP: READY" : "2x JUMP: USED", airReady ? _okStyle : _smallMutedStyle, GUILayout.Width(130f));
+                }
                 GUILayout.EndHorizontal();
             }
 
@@ -437,10 +444,11 @@ namespace TezosArena.UI
 
         private void DrawBossArenaBanner()
         {
-            float bw = Mathf.Min(450f, Screen.width - 820f);
-            if (bw < 280f) bw = 340f;
+            float bw = Mathf.Min(480f, Screen.width - 800f);
+            if (bw < 300f) bw = 350f;
             bool hasMod = !string.IsNullOrEmpty(RiftRunContext.ChaosModifierLabel);
-            float bh = hasMod ? 92f : 74f;
+            bool hasAttackCallout = combat != null && combat.BossAttackCalloutTimer > 0f && !string.IsNullOrEmpty(combat.ActiveBossAttackCallout);
+            float bh = 74f + (hasMod ? 18f : 0f) + (hasAttackCallout ? 20f : 0f);
             float bx = (Screen.width - bw) * 0.5f;
             float by = Screen.width < 1180f ? 150f : 14f;
 
@@ -468,6 +476,12 @@ namespace TezosArena.UI
             GUIStyle subStyle = new GUIStyle(_smallMutedStyle) { alignment = TextAnchor.MiddleCenter };
             string hpTxt = combat != null ? $"{bossSub}   ({Mathf.CeilToInt(combat.BossHp)} / {Mathf.RoundToInt(combat.BossMaxHp)} HP)" : bossSub;
             GUILayout.Label(hpTxt, subStyle);
+            if (hasAttackCallout)
+            {
+                GUIStyle atkStyle = new GUIStyle(_warnStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 11 };
+                atkStyle.normal.textColor = new Color(1.0f, 0.48f, 0.18f);
+                GUILayout.Label(combat.ActiveBossAttackCallout, atkStyle);
+            }
             if (hasMod)
             {
                 GUIStyle modStyle = new GUIStyle(_okStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 11 };
@@ -628,12 +642,16 @@ namespace TezosArena.UI
 
         private void DrawVictoryDefeatModal()
         {
-            float mw = 460f;
-            float mh = 285f;
+            float mw = 480f;
+            float mh = combat.IsDefeat ? 315f : 285f;
             GUILayout.BeginArea(new Rect((Screen.width - mw) * 0.5f, (Screen.height - mh) * 0.5f, mw, mh), _modalStyle);
             GUILayout.Label(combat.IsVictory ? "BOSS DEFEATED — VICTORY!" : "HERO DOWN — DEFEAT", _headerStyle);
             GUILayout.Space(8f);
             GUILayout.Label($"Encounter: [{RiftRunContext.ActiveBossVariantCode}] {RiftRunContext.BossDisplayName}", _warnStyle);
+            if (combat.IsDefeat && !string.IsNullOrEmpty(combat.LastDamageSourceDescription))
+            {
+                GUILayout.Label($"Slain By: {combat.LastDamageSourceDescription}", _labelStyle);
+            }
             GUILayout.Label($"Clear Time: {combat.RunElapsedSeconds:F1}s   |   Your Damage: {Mathf.RoundToInt(combat.PlayerDamageDealt)}", _labelStyle);
             if (combat.IsCoopActive && combat.coopBots != null)
             {

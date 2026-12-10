@@ -309,9 +309,9 @@ namespace TezosArena.Editor
             }
 
             // =========================================================================
-            // 8. ALL 8 REAL RIGGED & ANIMATED 3D WORLD BOSSES ON THE NORTH GRAND STAGE!
+            // 8. ALL 8 REAL RIGGED & ANIMATED 3D WORLD BOSSES (GROUNDED DIRECTLY ON DECK — NO PEDESTAL CIRCLE!)
             // =========================================================================
-            Vector3 bossStagePos = new Vector3(0f, 0.35f, 22f);
+            Vector3 bossStagePos = new Vector3(0f, 0.04f, 20f);
             List<BossRosterSlot> roster = new List<BossRosterSlot>
             {
                 BuildReal3DBossSlot("pirate-scrapbeard", "Boss1A_CaptainScrapbeard", ScrapbeardFbxPath, "Scrapbeard", BossAnimArchetype.HeavyPirateMech,
@@ -452,6 +452,13 @@ namespace TezosArena.Editor
             themeApplier.arenaSkyboxMaterial = matArenaSky;
             themeApplier.bossRoster = roster.ToArray();
 
+            Material matBossFireball   = TestArenaBuilder.MakeUrpMat("Mat_BossFireball",   new Color(1.00f, 0.42f, 0.05f), 0.90f, 0f, new Color(3.40f, 1.15f, 0.10f));
+            Material matBossFireBlast  = TestArenaBuilder.MakeUrpMat("Mat_BossFireBlast",  new Color(1.00f, 0.28f, 0.04f), 0.88f, 0f, new Color(3.10f, 0.85f, 0.08f));
+            Material matBossCannonball = TestArenaBuilder.MakeUrpMat("Mat_BossCannonball", new Color(1.00f, 0.68f, 0.16f), 0.86f, 0.35f, new Color(2.60f, 1.45f, 0.22f));
+            Material matBossVenom      = TestArenaBuilder.MakeUrpMat("Mat_BossVenomOrb",   new Color(0.18f, 1.00f, 0.45f), 0.90f, 0f, new Color(0.32f, 2.65f, 0.95f));
+            Material matBossIceShard   = TestArenaBuilder.MakeUrpMat("Mat_BossIceShard",   new Color(0.38f, 0.94f, 1.00f), 0.94f, 0.15f, new Color(0.55f, 2.45f, 3.10f));
+            Material matBossVoidPlasma = TestArenaBuilder.MakeUrpMat("Mat_BossVoidPlasma", new Color(0.76f, 0.22f, 1.00f), 0.90f, 0f, new Color(2.25f, 0.45f, 3.00f));
+
             combat.inputMonitor = input;
             combat.heroMotor = motor;
             combat.heroAnimator = heroAnim;
@@ -461,6 +468,12 @@ namespace TezosArena.Editor
             combat.novaRocketMat = matNovaRocket;
             combat.bossOrbMat = matBossOrb;
             combat.blastVfxMat = matBlastVfx;
+            combat.fireballMat = matBossFireball;
+            combat.fireBlastMat = matBossFireBlast;
+            combat.cannonballMat = matBossCannonball;
+            combat.venomOrbMat = matBossVenom;
+            combat.iceShardMat = matBossIceShard;
+            combat.voidPlasmaMat = matBossVoidPlasma;
             combat.barrels = barrelTargets.ToArray();
             combat.coopBots = new[] { botVex, botKora };
 
@@ -477,6 +490,18 @@ namespace TezosArena.Editor
             AssetDatabase.SaveAssets();
             Directory.CreateDirectory(Path.GetDirectoryName(PirateArenaScenePath) ?? "Assets/_Project/Scenes");
             EditorSceneManager.SaveScene(scene, PirateArenaScenePath);
+        }
+
+        private static Transform FindBoneRecursive(Transform root, string exactName)
+        {
+            if (root == null) return null;
+            if (string.Equals(root.name, exactName, System.StringComparison.OrdinalIgnoreCase)) return root;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                Transform hit = FindBoneRecursive(root.GetChild(i), exactName);
+                if (hit != null) return hit;
+            }
+            return null;
         }
 
         private static BossRosterSlot BuildReal3DBossSlot(
@@ -501,13 +526,7 @@ namespace TezosArena.Editor
             bossRoot.transform.position = worldPos;
             bossRoot.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
 
-            GameObject pedestal = TestArenaBuilder.AddPart(bossRoot.transform, "BossStagePad", PrimitiveType.Cylinder, new Vector3(0f, -0.22f, 0f), new Vector3(9.6f, 0.22f, 9.6f), matIron, null, true);
-            pedestal.AddComponent<MeshCollider>();
-
-            GameObject shockRing = TestArenaBuilder.AddPart(bossRoot.transform, "BossSlamShockwave", PrimitiveType.Cylinder, new Vector3(0f, -0.05f, 0f), new Vector3(1.8f, 0.08f, 1.8f), matPrimaryGlow, null, true);
-            primaryRenderers.Add(shockRing.GetComponent<Renderer>());
-            shockRing.SetActive(false);
-
+            // NO BossStagePad cylinder or ground disc under the boss — bosses walk directly on their own feet/paws/claws!
             GameObject modelPivot = new GameObject("BossModelPivot");
             modelPivot.transform.SetParent(bossRoot.transform, false);
             modelPivot.transform.localPosition = Vector3.zero;
@@ -520,6 +539,8 @@ namespace TezosArena.Editor
             GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(fbxPath);
             Renderer[] flashRends = null;
             Animator bossAnimator = null;
+            Transform attackMuzzle = null;
+            Transform chargeGlow = null;
             if (fbx != null)
             {
                 GameObject inst = UnityEngine.Object.Instantiate(fbx, modelPivot.transform);
@@ -545,6 +566,64 @@ namespace TezosArena.Editor
                     PremiumVisualsFactory.ApplyUrpMaterialsToInstance(inst);
                     flashRends = inst.GetComponentsInChildren<Renderer>(true);
                 }
+
+                // Wire animated Mouth / Jaw / Cannon muzzle bone so fireballs & projectiles erupt straight out of the boss's jaws or cannon!
+                Transform hostBone = null;
+                Vector3 fwdOffset = bossRoot.transform.forward * 1.25f;
+                Color chargeCol = new Color(1.0f, 0.45f, 0.08f);
+                switch (archetype)
+                {
+                    case BossAnimArchetype.HeavyPirateMech:
+                        hostBone = FindBoneRecursive(inst.transform, "Arm_R") ?? FindBoneRecursive(inst.transform, "Torso");
+                        fwdOffset = bossRoot.transform.forward * 2.15f + Vector3.up * 0.15f;
+                        chargeCol = new Color(1.0f, 0.72f, 0.18f);
+                        break;
+                    case BossAnimArchetype.JumpingSpider:
+                        hostBone = FindBoneRecursive(inst.transform, "HeadFangs") ?? FindBoneRecursive(inst.transform, "Thorax");
+                        fwdOffset = bossRoot.transform.forward * 1.45f;
+                        chargeCol = new Color(0.20f, 1.0f, 0.48f);
+                        break;
+                    case BossAnimArchetype.VolcanicBeast:
+                    case BossAnimArchetype.EmberDemonHound:
+                        hostBone = FindBoneRecursive(inst.transform, "Head") ?? FindBoneRecursive(inst.transform, "Neck");
+                        fwdOffset = bossRoot.transform.forward * 1.35f - Vector3.up * 0.12f;
+                        chargeCol = new Color(1.0f, 0.36f, 0.04f);
+                        break;
+                    case BossAnimArchetype.GlacialColossus:
+                        hostBone = FindBoneRecursive(inst.transform, "Forearm_R") ?? FindBoneRecursive(inst.transform, "Torso");
+                        fwdOffset = bossRoot.transform.forward * 1.15f;
+                        chargeCol = new Color(0.35f, 0.94f, 1.0f);
+                        break;
+                    case BossAnimArchetype.FrostApexPredator:
+                        hostBone = FindBoneRecursive(inst.transform, "Head") ?? FindBoneRecursive(inst.transform, "Neck");
+                        fwdOffset = bossRoot.transform.forward * 1.45f - Vector3.up * 0.10f;
+                        chargeCol = new Color(0.35f, 0.94f, 1.0f);
+                        break;
+                    case BossAnimArchetype.FloatingVoidMonolith:
+                        hostBone = FindBoneRecursive(inst.transform, "CoreBody");
+                        fwdOffset = bossRoot.transform.forward * 1.45f;
+                        chargeCol = new Color(0.76f, 0.24f, 1.0f);
+                        break;
+                    case BossAnimArchetype.XenoStalker:
+                        hostBone = FindBoneRecursive(inst.transform, "Head") ?? FindBoneRecursive(inst.transform, "Chest");
+                        fwdOffset = bossRoot.transform.forward * 1.05f;
+                        chargeCol = new Color(0.22f, 1.0f, 0.50f);
+                        break;
+                }
+
+                if (hostBone != null)
+                {
+                    GameObject muzzleGo = new GameObject("BossAttackMuzzle");
+                    muzzleGo.transform.position = hostBone.position + fwdOffset;
+                    muzzleGo.transform.rotation = bossRoot.transform.rotation;
+                    muzzleGo.transform.SetParent(hostBone, true);
+                    attackMuzzle = muzzleGo.transform;
+
+                    Material chargeMat = TestArenaBuilder.MakeUrpMat($"Mat_BossCharge_{animCtrlKey}", chargeCol, 0.92f, 0f, chargeCol * 3.2f);
+                    GameObject glowOrb = TestArenaBuilder.AddPart(muzzleGo.transform, "BossMouthChargeOrb", PrimitiveType.Sphere, Vector3.zero, Vector3.one * 0.72f, chargeMat, null, true, IgnoreRaycastLayer);
+                    glowOrb.transform.localScale = Vector3.zero;
+                    chargeGlow = glowOrb.transform;
+                }
             }
             else
             {
@@ -569,18 +648,6 @@ namespace TezosArena.Editor
             bossLight.intensity = 15f;
             bossLight.color = new Color(0.96f, 0.90f, 1.0f);
 
-            // Orbiting Battleplex energy halo nodes
-            GameObject ring = new GameObject("BossEnergyHalo");
-            ring.transform.SetParent(bossRoot.transform, false);
-            ring.transform.localPosition = new Vector3(0f, 5.2f, 0f);
-            for (int n = 0; n < 4; n++)
-            {
-                float a = n * 90f * Mathf.Deg2Rad;
-                GameObject node = TestArenaBuilder.AddPart(ring.transform, $"HaloNode_{n}", PrimitiveType.Cube, new Vector3(Mathf.Cos(a) * 5.8f, 0f, Mathf.Sin(a) * 5.8f), new Vector3(0.55f, 0.55f, 0.55f), n % 2 == 0 ? matPrimaryGlow : matAccent, null, true);
-                if (n % 2 == 0) primaryRenderers.Add(node.GetComponent<Renderer>());
-                else accentRenderers.Add(node.GetComponent<Renderer>());
-            }
-
             LockOnTarget lockTarget = bossRoot.AddComponent<LockOnTarget>();
             lockTarget.displayName = rootName;
             lockTarget.aimOffset = aimOffset;
@@ -593,8 +660,8 @@ namespace TezosArena.Editor
             presence.archetype = archetype;
             presence.isJumpingSpiderMode = (archetype == BossAnimArchetype.JumpingSpider);
             presence.modelPivot = modelPivot.transform;
-            presence.shockwaveRing = shockRing.transform;
-            presence.rotatingRing = ring.transform;
+            presence.attackMuzzleBone = attackMuzzle;
+            presence.attackChargeGlow = chargeGlow;
             presence.flashRenderers = flashRends;
 
             return new BossRosterSlot

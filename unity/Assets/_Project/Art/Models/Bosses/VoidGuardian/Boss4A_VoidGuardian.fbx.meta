@@ -36,7 +36,7 @@ ModelImporter:
       takeName: VoidGuardian_Armature|Boss_Attack
       internalID: -6891300583570959254
       firstFrame: 0
-      lastFrame: 28
+      lastFrame: 26
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -123,7 +123,7 @@ ModelImporter:
       takeName: VoidGuardian_Armature|Boss_Idle
       internalID: 4556302802624337639
       firstFrame: 0
-      lastFrame: 60
+      lastFrame: 48
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -152,7 +152,7 @@ ModelImporter:
       takeName: VoidGuardian_Armature|Boss_Special
       internalID: 7544729522006020075
       firstFrame: 0
-      lastFrame: 40
+      lastFrame: 38
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -181,7 +181,7 @@ ModelImporter:
       takeName: VoidGuardian_Armature|Boss_Stalk
       internalID: -4244818699164385481
       firstFrame: 0
-      lastFrame: 30
+      lastFrame: 26
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

@@ -334,7 +334,8 @@ namespace TezosArena.Editor
             // =========================================================================
             GameObject bossGo = new GameObject("CaptainScrapbeard_TrainingTotem");
             bossGo.transform.position = new Vector3(0f, 0f, 13.0f);
-            AddPart(bossGo.transform, "Pedestal", PrimitiveType.Cylinder, new Vector3(0f, 0.4f, 0f), new Vector3(4.4f, 0.4f, 4.4f), matWallMetal, null, false);
+            AddPart(bossGo.transform, "MechLegLeft",  PrimitiveType.Cube, new Vector3(-0.78f, 0.52f, 0f), new Vector3(0.85f, 1.04f, 0.95f), matWallMetal, null, false);
+            AddPart(bossGo.transform, "MechLegRight", PrimitiveType.Cube, new Vector3( 0.78f, 0.52f, 0f), new Vector3(0.85f, 1.04f, 0.95f), matWallMetal, null, false);
             AddPart(bossGo.transform, "MechTorso", PrimitiveType.Cube, new Vector3(0f, 2.5f, 0f), new Vector3(2.8f, 3.0f, 2.0f), matBossIron, null, false);
             AddPart(bossGo.transform, "PirateCrestHat", PrimitiveType.Cube, new Vector3(0f, 4.55f, 0f), new Vector3(3.4f, 0.85f, 1.4f), matBossIron, new Vector3(0f, 0f, 6f), false);
             AddPart(bossGo.transform, "PirateHatTrim", PrimitiveType.Cube, new Vector3(0f, 4.2f, -0.72f), new Vector3(3.2f, 0.20f, 0.14f), matBossBrass, null, true);

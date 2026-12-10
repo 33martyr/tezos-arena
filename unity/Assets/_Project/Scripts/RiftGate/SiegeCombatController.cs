@@ -36,6 +36,12 @@ namespace TezosArena.RiftGate
         public Material novaRocketMat;
         public Material bossOrbMat;
         public Material blastVfxMat;
+        public Material fireballMat;
+        public Material fireBlastMat;
+        public Material cannonballMat;
+        public Material venomOrbMat;
+        public Material iceShardMat;
+        public Material voidPlasmaMat;
         public ExplosiveBarrelTarget[] barrels;
         public CoopSquadBot[] coopBots;
 
@@ -66,8 +72,11 @@ namespace TezosArena.RiftGate
         private float _blasterTimer;
         private float _novaCooldown;
         private float _wrenchDamageCooldown;
-        private float _bossAttackTimer = 2.6f;
+        private float _bossAttackTimer = 2.2f;
         private int _bossAttackCount;
+        private float _pendingBossBurstDelay;
+        private int _pendingBossStreamShots;
+        private bool _pendingBossIsSpecial;
         private float _shieldDelayTimer;
         private float _comboDecayTimer;
 
@@ -79,17 +88,20 @@ namespace TezosArena.RiftGate
             public GameObject go;
             public TrailRenderer trail;
             public Vector3 velocity;
+            public float gravityAccel;
             public float life;
             public float damage;
             public float radius;
             public bool isPlayerSide;
             public bool isExplosive;
+            public Material impactBlastMat;
             public CoopSquadBot ownerBot;
         }
 
         private sealed class PooledBlast
         {
             public GameObject go;
+            public Renderer rend;
             public float timer;
             public float duration;
             public float maxScale;
@@ -155,7 +167,7 @@ namespace TezosArena.RiftGate
         private void CreatePools()
         {
             GameObject poolRoot = new GameObject("CombatVfxPool");
-            for (int i = 0; i < 42; i++)
+            for (int i = 0; i < 48; i++)
             {
                 GameObject g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 g.name = $"Bolt_{i}";
@@ -164,9 +176,9 @@ namespace TezosArena.RiftGate
                 Destroy(g.GetComponent<Collider>());
 
                 TrailRenderer tr = g.AddComponent<TrailRenderer>();
-                tr.time = 0.09f;
+                tr.time = 0.12f;
                 tr.minVertexDistance = 0.05f;
-                tr.startWidth = 0.16f;
+                tr.startWidth = 0.18f;
                 tr.endWidth = 0.01f;
                 tr.numCornerVertices = 2;
                 tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -176,7 +188,7 @@ namespace TezosArena.RiftGate
                 g.SetActive(false);
                 _bolts.Add(new PooledBolt { go = g, trail = tr });
             }
-            for (int i = 0; i < 16; i++)
+            for (int i = 0; i < 20; i++)
             {
                 GameObject g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 g.name = $"Blast_{i}";
@@ -186,7 +198,7 @@ namespace TezosArena.RiftGate
                 Renderer r = g.GetComponent<Renderer>();
                 if (blastVfxMat != null) r.sharedMaterial = blastVfxMat;
                 g.SetActive(false);
-                _blasts.Add(new PooledBlast { go = g });
+                _blasts.Add(new PooledBlast { go = g, rend = r });
             }
         }
 
@@ -201,7 +213,9 @@ namespace TezosArena.RiftGate
             PlayerDamageDealt = 0f;
             ComboHits = 0;
             RunElapsedSeconds = 0f;
-            _bossAttackTimer = 2.4f;
+            _bossAttackTimer = 1.8f;
+            _pendingBossStreamShots = 0;
+            _pendingBossBurstDelay = 0f;
             if (_activeBoss != null)
             {
                 _activeBoss.EnrageMultiplier = 1.0f;
@@ -223,6 +237,7 @@ namespace TezosArena.RiftGate
 
         private void Update()
         {
+            if (_activeBoss != null) _activeBoss.IsPaused = IsPaused;
             if (IsPaused) return;
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
 
@@ -369,31 +384,159 @@ namespace TezosArena.RiftGate
             BossPhase = hpPct > 0.60f ? 1 : (hpPct > 0.25f ? 2 : 3);
             _activeBoss.EnrageMultiplier = BossPhase == 1 ? 1.0f : (BossPhase == 2 ? 1.25f : 1.55f);
 
+            // Emit queued elemental projectiles right at the jaw-snap / cannon-blast peak of the boss animation!
+            if (_pendingBossStreamShots > 0)
+            {
+                _pendingBossBurstDelay -= dt;
+                if (_pendingBossBurstDelay <= 0f)
+                {
+                    EmitBossElementalVolley(_pendingBossIsSpecial, _pendingBossStreamShots);
+                    _pendingBossStreamShots--;
+                    _pendingBossBurstDelay = 0.11f;
+                }
+            }
+
             _bossAttackTimer -= dt;
             if (_bossAttackTimer > 0f) return;
 
-            _bossAttackTimer = BossPhase == 1 ? 2.55f : (BossPhase == 2 ? 1.85f : 1.35f);
+            _bossAttackTimer = BossPhase == 1 ? 2.45f : (BossPhase == 2 ? 1.85f : 1.38f);
             _bossAttackCount++;
-            bool isSpecialAttack = (BossPhase >= 2 && _bossAttackCount % 3 == 0) || (BossPhase == 1 && _bossAttackCount % 4 == 0);
+            bool isSpecialAttack = (BossPhase >= 2 && _bossAttackCount % 3 == 0) || (BossPhase == 1 && _bossAttackCount % 3 == 0);
             _activeBoss.TriggerAttackAnim(isSpecialAttack);
 
+            BossAnimArchetype arch = _activeBoss.archetype;
+            bool isInfernalFireSpitter = (arch == BossAnimArchetype.VolcanicBeast || arch == BossAnimArchetype.EmberDemonHound);
+            _pendingBossIsSpecial = isSpecialAttack;
+            _pendingBossBurstDelay = isSpecialAttack ? 0.40f : 0.28f;
+            // Infernal Hounds spit a rapid flamethrower stream of blazing Fireballs across their jaw-whip!
+            _pendingBossStreamShots = (!isSpecialAttack && isInfernalFireSpitter) ? (BossPhase + 2) : 1;
+        }
+
+        private void EmitBossElementalVolley(bool isSpecial, int streamRemaining)
+        {
+            if (_activeBoss == null || heroMotor == null) return;
+
+            BossAnimArchetype arch = _activeBoss.archetype;
             Vector3 muzzle = _activeBoss.AttackMuzzlePosition;
-            Vector3 target = heroMotor.transform.position + Vector3.up * 1.0f;
-            Vector3 baseDir = (target - muzzle).normalized;
+            Vector3 target = heroMotor.transform.position + Vector3.up * 1.05f;
+            Vector3 toTarget = target - muzzle;
+            float dist = Mathf.Max(toTarget.magnitude, 1f);
+            Vector3 baseDir = toTarget / dist;
 
-            int orbCount = isSpecialAttack ? (BossPhase == 3 ? 9 : 7) : (BossPhase == 1 ? 3 : (BossPhase == 2 ? 5 : 7));
-            float spreadTotal = isSpecialAttack ? 84f : (BossPhase == 1 ? 26f : (BossPhase == 2 ? 48f : 66f));
-            float speed = BossPhase == 1 ? 23f : (BossPhase == 2 ? 27f : 31f);
+            // 1. INFERNAL REALM BOSSES (2A Magma Hound & 2B Ember Hellhound) -> SPITTING BLAZING FIREBALLS & METEORS!
+            if (arch == BossAnimArchetype.VolcanicBeast || arch == BossAnimArchetype.EmberDemonHound)
+            {
+                Material fMat = fireballMat != null ? fireballMat : bossOrbMat;
+                Material fBlast = fireBlastMat != null ? fireBlastMat : blastVfxMat;
+                SpawnBlast(muzzle, 1.9f, 0.14f, fBlast); // Fiery breath flash right at the open jaws!
 
+                if (isSpecial)
+                {
+                    // Hellfire Meteor Roar: arcing molten fireballs raining across the arena!
+                    int meteorCount = BossPhase == 1 ? 6 : (BossPhase == 2 ? 8 : 10);
+                    for (int i = 0; i < meteorCount; i++)
+                    {
+                        float ang = ((float)i / meteorCount - 0.5f) * 96f;
+                        Vector3 horizDir = Quaternion.Euler(0f, ang, 0f) * new Vector3(baseDir.x, 0f, baseDir.z).normalized;
+                        float spd = Random.Range(21f, 29f);
+                        Vector3 vel = horizDir * spd + Vector3.up * Random.Range(6.5f, 9.8f);
+                        SpawnBolt(muzzle, vel, 18f, 0.96f, false, true, fMat, null, gravityAccel: -16.5f, trailWidth: 0.62f, trailTime: 0.28f, customBlastMat: fBlast);
+                    }
+                }
+                else
+                {
+                    // Rapid Jaw-Whip Fireball Spit Stream (slight sweeping weave across the player!)
+                    float sweepYaw = ((streamRemaining % 3) - 1) * 9.5f + Random.Range(-3.5f, 3.5f);
+                    float speed = BossPhase == 1 ? 28f : (BossPhase == 2 ? 32f : 36f);
+                    // Compensate slight gravity arc so spat fireballs land right at player chest height!
+                    float flightT = dist / speed;
+                    Vector3 arcVel = Quaternion.Euler(0f, sweepYaw, 0f) * (baseDir * speed) + Vector3.up * (0.5f * 5.2f * flightT);
+                    SpawnBolt(muzzle, arcVel, 15f, 0.88f, false, true, fMat, null, gravityAccel: -5.2f, trailWidth: 0.54f, trailTime: 0.24f, customBlastMat: fBlast);
+                }
+                return;
+            }
+
+            // 2. PIRATE'S COVE 1A CAPTAIN SCRAPBEARD -> HEAVY ARCING PIRATE CANNONBALL BROADSIDE!
+            if (arch == BossAnimArchetype.HeavyPirateMech)
+            {
+                Material cMat = cannonballMat != null ? cannonballMat : bossOrbMat;
+                Material cBlast = fireBlastMat != null ? fireBlastMat : blastVfxMat;
+                SpawnBlast(muzzle, 2.2f, 0.15f, cBlast);
+                int count = isSpecial ? (BossPhase + 5) : (BossPhase + 2);
+                float spread = isSpecial ? 72f : 28f;
+                float spd = 27f + BossPhase * 2.5f;
+                for (int i = 0; i < count; i++)
+                {
+                    float frac = count > 1 ? ((float)i / (count - 1) - 0.5f) : 0f;
+                    Vector3 dir = Quaternion.Euler(0f, frac * spread, 0f) * baseDir;
+                    Vector3 vel = dir * spd + Vector3.up * 2.2f;
+                    SpawnBolt(muzzle, vel, 16f, 0.84f, false, true, cMat, null, gravityAccel: -4.2f, trailWidth: 0.42f, trailTime: 0.20f, customBlastMat: cBlast);
+                }
+                return;
+            }
+
+            // 3. PIRATE'S COVE 1B ARACHNO-CORSAIR -> TOXIC BIO-VENOM ACID SPIT!
+            if (arch == BossAnimArchetype.JumpingSpider)
+            {
+                Material vMat = venomOrbMat != null ? venomOrbMat : bossOrbMat;
+                SpawnBlast(muzzle, 1.6f, 0.12f, vMat);
+                int count = isSpecial ? 7 : (BossPhase + 2);
+                float spread = isSpecial ? 80f : 34f;
+                float spd = 26f + BossPhase * 3f;
+                for (int i = 0; i < count; i++)
+                {
+                    float frac = count > 1 ? ((float)i / (count - 1) - 0.5f) : 0f;
+                    Vector3 dir = Quaternion.Euler(0f, frac * spread, 0f) * baseDir;
+                    SpawnBolt(muzzle, dir * spd + Vector3.up * 1.4f, 14f, 0.72f, false, false, vMat, null, gravityAccel: -3.2f, trailWidth: 0.36f, trailTime: 0.18f, customBlastMat: vMat);
+                }
+                return;
+            }
+
+            // 4. FROZEN WASTES (3A Cryo-Leviathan & 3B Glacier Stalker) -> ELONGATED RAZOR CRYO-ICE COMET SHARDS!
+            if (arch == BossAnimArchetype.GlacialColossus || arch == BossAnimArchetype.FrostApexPredator)
+            {
+                Material iMat = iceShardMat != null ? iceShardMat : bossOrbMat;
+                SpawnBlast(muzzle, 1.8f, 0.14f, iMat);
+                int count = isSpecial ? (BossPhase + 6) : (BossPhase + 2);
+                float spread = isSpecial ? 88f : 36f;
+                float spd = 30f + BossPhase * 3f;
+                for (int i = 0; i < count; i++)
+                {
+                    float frac = count > 1 ? ((float)i / (count - 1) - 0.5f) : 0f;
+                    Vector3 dir = Quaternion.Euler(0f, frac * spread, 0f) * baseDir;
+                    SpawnBolt(muzzle, dir * spd, 15f, 0.68f, false, false, iMat, null, gravityAccel: 0f, trailWidth: 0.32f, trailTime: 0.18f, customBlastMat: iMat, elongatedShard: true);
+                }
+                return;
+            }
+
+            // 5. ALIEN DIMENSION (4A Astral Voidlord & 4B Xeno-Stalker) -> COSMIC VOID PLASMA VOLLEY!
+            Material aMat = voidPlasmaMat != null ? voidPlasmaMat : bossOrbMat;
+            SpawnBlast(muzzle, 1.8f, 0.14f, aMat);
+            int orbCount = isSpecial ? (BossPhase == 3 ? 9 : 7) : (BossPhase == 1 ? 3 : (BossPhase == 2 ? 5 : 7));
+            float spreadTotal = isSpecial ? 86f : (BossPhase == 1 ? 26f : (BossPhase == 2 ? 48f : 66f));
+            float speedVoid = BossPhase == 1 ? 25f : (BossPhase == 2 ? 29f : 33f);
             for (int i = 0; i < orbCount; i++)
             {
                 float frac = orbCount > 1 ? ((float)i / (orbCount - 1) - 0.5f) : 0f;
                 Vector3 dir = Quaternion.Euler(0f, frac * spreadTotal, 0f) * baseDir;
-                SpawnBolt(muzzle, dir * speed, 14f, 0.72f, isPlayerSide: false, isExplosive: false, bossOrbMat, null);
+                SpawnBolt(muzzle, dir * speedVoid, 14f, 0.74f, false, false, aMat, null, gravityAccel: 0f, trailWidth: 0.38f, trailTime: 0.20f, customBlastMat: aMat);
             }
         }
 
-        private void SpawnBolt(Vector3 pos, Vector3 vel, float dmg, float radius, bool isPlayerSide, bool isExplosive, Material mat, CoopSquadBot owner)
+        private void SpawnBolt(
+            Vector3 pos,
+            Vector3 vel,
+            float dmg,
+            float radius,
+            bool isPlayerSide,
+            bool isExplosive,
+            Material mat,
+            CoopSquadBot owner,
+            float gravityAccel = 0f,
+            float trailWidth = 0.18f,
+            float trailTime = 0.10f,
+            Material customBlastMat = null,
+            bool elongatedShard = false)
         {
             for (int i = 0; i < _bolts.Count; i++)
             {
@@ -404,31 +547,34 @@ namespace TezosArena.RiftGate
                 {
                     b.go.transform.rotation = Quaternion.LookRotation(vel.normalized, Vector3.up);
                 }
-                b.go.transform.localScale = (isPlayerSide && !isExplosive)
-                    ? new Vector3(radius * 0.65f, radius * 0.65f, radius * 3.4f)
+                b.go.transform.localScale = ((isPlayerSide && !isExplosive) || elongatedShard)
+                    ? new Vector3(radius * 0.62f, radius * 0.62f, radius * 3.5f)
                     : Vector3.one * radius;
                 Renderer r = b.go.GetComponent<Renderer>();
                 if (mat != null) r.sharedMaterial = mat;
                 if (b.trail != null)
                 {
-                    b.trail.emitting = isPlayerSide;
+                    b.trail.emitting = true;
                     if (mat != null) b.trail.sharedMaterial = mat;
-                    b.trail.startWidth = isExplosive ? 0.34f : 0.16f;
+                    b.trail.time = isPlayerSide ? (isExplosive ? 0.16f : 0.09f) : trailTime;
+                    b.trail.startWidth = isPlayerSide ? (isExplosive ? 0.34f : 0.16f) : trailWidth;
                     b.trail.Clear();
                 }
                 b.velocity = vel;
-                b.life = 2.6f;
+                b.gravityAccel = gravityAccel;
+                b.life = 3.0f;
                 b.damage = dmg;
                 b.radius = radius;
                 b.isPlayerSide = isPlayerSide;
                 b.isExplosive = isExplosive;
+                b.impactBlastMat = customBlastMat != null ? customBlastMat : blastVfxMat;
                 b.ownerBot = owner;
                 b.go.SetActive(true);
                 return;
             }
         }
 
-        private void SpawnBlast(Vector3 pos, float maxScale, float duration)
+        private void SpawnBlast(Vector3 pos, float maxScale, float duration, Material overrideMat = null)
         {
             for (int i = 0; i < _blasts.Count; i++)
             {
@@ -436,6 +582,11 @@ namespace TezosArena.RiftGate
                 if (bl.go.activeSelf) continue;
                 bl.go.transform.position = pos;
                 bl.go.transform.localScale = Vector3.one * 0.4f;
+                if (bl.rend != null)
+                {
+                    Material m = overrideMat != null ? overrideMat : blastVfxMat;
+                    if (m != null) bl.rend.sharedMaterial = m;
+                }
                 bl.timer = 0f;
                 bl.duration = duration;
                 bl.maxScale = maxScale;
@@ -461,6 +612,14 @@ namespace TezosArena.RiftGate
                     continue;
                 }
 
+                if (b.gravityAccel != 0f)
+                {
+                    b.velocity += Vector3.up * (b.gravityAccel * dt);
+                    if (b.velocity.sqrMagnitude > 0.01f)
+                    {
+                        b.go.transform.rotation = Quaternion.LookRotation(b.velocity.normalized, Vector3.up);
+                    }
+                }
                 Vector3 prevPos = b.go.transform.position;
                 Vector3 step = b.velocity * dt;
                 Vector3 pos = prevPos + step;
@@ -515,16 +674,31 @@ namespace TezosArena.RiftGate
                 }
                 else
                 {
-                    // Boss projectile vs Hero (Dodge i-Frames completely evade!)
-                    if (heroMotor != null && Vector3.Distance(pos, heroCenter) <= (1.15f + b.radius * 0.5f))
+                    // Boss elemental projectile vs Hero (Dodge i-Frames completely evade!)
+                    float hitRad = b.isExplosive ? (1.35f + b.radius * 0.55f) : (1.15f + b.radius * 0.5f);
+                    if (heroMotor != null && Vector3.Distance(pos, heroCenter) <= hitRad)
                     {
                         if (!heroMotor.IsInvulnerable)
                         {
                             DamageHero(b.damage);
-                            SpawnBlast(pos, 2.2f, 0.22f);
+                            SpawnBlast(pos, b.isExplosive ? 4.2f : 2.4f, b.isExplosive ? 0.30f : 0.20f, b.impactBlastMat);
                             b.go.SetActive(false);
                             continue;
                         }
+                    }
+
+                    // Explode fireballs / meteors / cannonballs cleanly when hitting the coliseum floor or tactical cover!
+                    if (pos.y <= 0.25f)
+                    {
+                        Vector3 floorHit = new Vector3(pos.x, 0.15f, pos.z);
+                        SpawnBlast(floorHit, b.isExplosive ? 4.6f : 2.2f, b.isExplosive ? 0.34f : 0.18f, b.impactBlastMat);
+                        if (b.isExplosive && heroMotor != null && !heroMotor.IsInvulnerable &&
+                            Vector3.Distance(floorHit, heroMotor.transform.position) <= 2.6f)
+                        {
+                            DamageHero(b.damage * 0.65f);
+                        }
+                        b.go.SetActive(false);
+                        continue;
                     }
                 }
 

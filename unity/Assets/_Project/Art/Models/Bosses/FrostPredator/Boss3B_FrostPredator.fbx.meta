@@ -36,7 +36,7 @@ ModelImporter:
       takeName: FrostPredator_Armature|Boss_Attack
       internalID: -2510259338174864690
       firstFrame: 0
-      lastFrame: 32
+      lastFrame: 26
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -123,7 +123,7 @@ ModelImporter:
       takeName: FrostPredator_Armature|Boss_Idle
       internalID: -6078864731604448758
       firstFrame: 0
-      lastFrame: 60
+      lastFrame: 48
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -152,7 +152,7 @@ ModelImporter:
       takeName: FrostPredator_Armature|Boss_Special
       internalID: 1223692942469684067
       firstFrame: 0
-      lastFrame: 42
+      lastFrame: 38
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -181,7 +181,7 @@ ModelImporter:
       takeName: FrostPredator_Armature|Boss_Stalk
       internalID: 309605913665765972
       firstFrame: 0
-      lastFrame: 30
+      lastFrame: 24
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

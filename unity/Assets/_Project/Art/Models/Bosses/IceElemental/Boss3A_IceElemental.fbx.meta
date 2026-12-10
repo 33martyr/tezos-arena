@@ -36,7 +36,7 @@ ModelImporter:
       takeName: IceElemental_Armature|Boss_Attack
       internalID: -6812760369944927106
       firstFrame: 0
-      lastFrame: 30
+      lastFrame: 28
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -123,7 +123,7 @@ ModelImporter:
       takeName: IceElemental_Armature|Boss_Idle
       internalID: 4872960659540437861
       firstFrame: 0
-      lastFrame: 60
+      lastFrame: 48
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -152,7 +152,7 @@ ModelImporter:
       takeName: IceElemental_Armature|Boss_Special
       internalID: -8510550614347845336
       firstFrame: 0
-      lastFrame: 42
+      lastFrame: 40
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -181,7 +181,7 @@ ModelImporter:
       takeName: IceElemental_Armature|Boss_Stalk
       internalID: 4920588655771784440
       firstFrame: 0
-      lastFrame: 34
+      lastFrame: 28
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

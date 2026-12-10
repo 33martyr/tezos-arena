@@ -36,7 +36,7 @@ ModelImporter:
       takeName: Spider_Armature|Boss_Attack
       internalID: 4432646269394657460
       firstFrame: 0
-      lastFrame: 28
+      lastFrame: 26
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -123,7 +123,7 @@ ModelImporter:
       takeName: Spider_Armature|Boss_Idle
       internalID: -6028163977707023512
       firstFrame: 0
-      lastFrame: 60
+      lastFrame: 46
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -152,7 +152,7 @@ ModelImporter:
       takeName: Spider_Armature|Boss_Special
       internalID: 5923174541612602084
       firstFrame: 0
-      lastFrame: 40
+      lastFrame: 38
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -181,7 +181,7 @@ ModelImporter:
       takeName: Spider_Armature|Boss_Stalk
       internalID: -1887846051217437620
       firstFrame: 0
-      lastFrame: 24
+      lastFrame: 20
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

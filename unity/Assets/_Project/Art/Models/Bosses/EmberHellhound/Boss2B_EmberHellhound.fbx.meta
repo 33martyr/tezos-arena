@@ -36,7 +36,7 @@ ModelImporter:
       takeName: EmberHellhound_Armature|Boss_Attack
       internalID: 1052218074505821834
       firstFrame: 0
-      lastFrame: 32
+      lastFrame: 26
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -123,7 +123,7 @@ ModelImporter:
       takeName: EmberHellhound_Armature|Boss_Idle
       internalID: 3166856543799431283
       firstFrame: 0
-      lastFrame: 60
+      lastFrame: 48
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -152,7 +152,7 @@ ModelImporter:
       takeName: EmberHellhound_Armature|Boss_Special
       internalID: -8261932801988053100
       firstFrame: 0
-      lastFrame: 42
+      lastFrame: 38
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -181,7 +181,7 @@ ModelImporter:
       takeName: EmberHellhound_Armature|Boss_Stalk
       internalID: -7957805649608769940
       firstFrame: 0
-      lastFrame: 30
+      lastFrame: 24
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

@@ -36,7 +36,7 @@ ModelImporter:
       takeName: MagmaHound_Armature|Boss_Attack
       internalID: -3848063607796017716
       firstFrame: 0
-      lastFrame: 32
+      lastFrame: 26
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -123,7 +123,7 @@ ModelImporter:
       takeName: MagmaHound_Armature|Boss_Idle
       internalID: -4602956742287414085
       firstFrame: 0
-      lastFrame: 60
+      lastFrame: 48
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -152,7 +152,7 @@ ModelImporter:
       takeName: MagmaHound_Armature|Boss_Special
       internalID: 948456799729379250
       firstFrame: 0
-      lastFrame: 42
+      lastFrame: 38
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -181,7 +181,7 @@ ModelImporter:
       takeName: MagmaHound_Armature|Boss_Stalk
       internalID: -2285602171457411816
       firstFrame: 0
-      lastFrame: 30
+      lastFrame: 24
       wrapMode: 0
       orientationOffsetY: 0
       level: 0

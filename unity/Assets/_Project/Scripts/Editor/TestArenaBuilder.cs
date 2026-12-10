@@ -295,6 +295,19 @@ namespace TezosArena.Editor
             portalRenderer.shadowCastingMode = ShadowCastingMode.Off;
             portalRenderer.receiveShadows = false;
 
+            GameObject portalQuadBack = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            portalQuadBack.name = "RiftPortalSurface_Back";
+            portalQuadBack.layer = IgnoreRaycastLayer;
+            portalQuadBack.transform.SetParent(riftRoot.transform, false);
+            portalQuadBack.transform.localPosition = new Vector3(0f, 2.40f, 0.02f);
+            portalQuadBack.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            portalQuadBack.transform.localScale = new Vector3(7.65f, 4.55f, 1f);
+            UnityEngine.Object.DestroyImmediate(portalQuadBack.GetComponent<Collider>());
+            Renderer portalBackRenderer = portalQuadBack.GetComponent<Renderer>();
+            portalBackRenderer.sharedMaterial = matPortalSurface;
+            portalBackRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            portalBackRenderer.receiveShadows = false;
+
             // Dynamic Portal Point Light illuminating the hero & stone deck in the selected world's colors
             GameObject portalLightGo = new GameObject("RiftPortalLight");
             portalLightGo.transform.SetParent(riftRoot.transform, false);
@@ -313,6 +326,7 @@ namespace TezosArena.Editor
             riftController.catalog = worldCatalog;
             riftController.portalCenter = riftRoot.transform;
             riftController.portalSurfaceRenderer = portalRenderer;
+            riftController.portalBackSurfaceRenderer = portalBackRenderer;
             riftController.frameAccentRenderers = new[]
             {
                 runeTop.GetComponent<Renderer>(),

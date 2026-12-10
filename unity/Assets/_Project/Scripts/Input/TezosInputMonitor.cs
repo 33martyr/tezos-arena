@@ -33,7 +33,8 @@ namespace TezosArena.Input
         public bool RiftPrevPressed;
         public bool RiftNextPressed;
         public bool RiftInteractPressed;
-        public int RiftDirectSlot; // -1 if none, 0..3 for quick world select keys 1..4
+        public int RiftDirectSlot; // -1 if none, 0..4 for quick world select keys 1..5
+        public bool UsedKeyboardOrMouseThisFrame;
     }
 
     /// <summary>
@@ -47,10 +48,20 @@ namespace TezosArena.Input
 
         private const int MaxLogEntries = 8;
         private readonly List<string> _deviceEvents = new List<string>(MaxLogEntries);
+        private float _timeSinceKeyboardOrMouseInput = 99f;
 
         public InputSnapshot Current { get; private set; }
         public bool HasUserInteracted { get; private set; }
         public bool HasActiveGamepad { get; private set; }
+        /// <summary>
+        /// True ONLY when playing exclusively on a Gamepad with zero WASD / Keyboard / Mouse input.
+        /// Touching WASD, any keyboard key, or the mouse immediately blocks aim assist!
+        /// </summary>
+        public bool IsPureGamepadAimAssistEligible =>
+            HasActiveGamepad &&
+            ActiveGlyphSet != InputGlyphSet.KeyboardMouse &&
+            !Current.UsedKeyboardOrMouseThisFrame &&
+            _timeSinceKeyboardOrMouseInput > 1.25f;
         public string ActiveGamepadName { get; private set; } = "None detected (press a controller button)";
         public string ActiveSourceLabel { get; private set; } = "Waiting for input";
         public InputGlyphSet ActiveGlyphSet { get; private set; } = InputGlyphSet.KeyboardMouse;
@@ -86,6 +97,7 @@ namespace TezosArena.Input
                 ActiveGlyphSet = InputGlyphSet.KeyboardMouse;
                 LogEvent("Unlocked via canvas click.");
             }
+            _timeSinceKeyboardOrMouseInput = 0f;
         }
 
         private void HandleDeviceChange(InputDevice device, InputDeviceChange change)
@@ -306,18 +318,10 @@ namespace TezosArena.Input
                 }
             }
 
-            if (gamepadActiveThisFrame)
+            snap.UsedKeyboardOrMouseThisFrame = kbmActiveThisFrame;
+            if (kbmActiveThisFrame)
             {
-                ActiveGlyphSet = DetectGamepadGlyphSet(pad);
-                if (!HasUserInteracted)
-                {
-                    HasUserInteracted = true;
-                    LogEvent($"Unlocked via Gamepad ({ActiveGamepadName}).");
-                }
-                ActiveSourceLabel = $"{ActiveGlyphSet} ({ActiveGamepadName})";
-            }
-            else if (kbmActiveThisFrame)
-            {
+                _timeSinceKeyboardOrMouseInput = 0f;
                 ActiveGlyphSet = InputGlyphSet.KeyboardMouse;
                 if (!HasUserInteracted)
                 {
@@ -325,6 +329,20 @@ namespace TezosArena.Input
                     LogEvent("Unlocked via Keyboard & Mouse.");
                 }
                 ActiveSourceLabel = "Keyboard & Mouse";
+            }
+            else
+            {
+                _timeSinceKeyboardOrMouseInput += Time.unscaledDeltaTime;
+                if (gamepadActiveThisFrame)
+                {
+                    ActiveGlyphSet = DetectGamepadGlyphSet(pad);
+                    if (!HasUserInteracted)
+                    {
+                        HasUserInteracted = true;
+                        LogEvent($"Unlocked via Gamepad ({ActiveGamepadName}).");
+                    }
+                    ActiveSourceLabel = $"{ActiveGlyphSet} ({ActiveGamepadName})";
+                }
             }
 
             Current = snap;

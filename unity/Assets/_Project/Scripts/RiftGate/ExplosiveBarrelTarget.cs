@@ -4,9 +4,9 @@ namespace TezosArena.RiftGate
 {
     public sealed class ExplosiveBarrelTarget : MonoBehaviour
     {
-        public float blastRadius = 11.5f;
-        public float bossDamage = 340f;
-        public float respawnTime = 16f;
+        public float blastRadius = 10.5f;
+        public float bossDamage = 210f;
+        public float respawnTime = 22f;
         public bool IsIntact => _intact;
 
         private bool _intact = true;

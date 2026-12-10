@@ -10,13 +10,12 @@ using TezosArena.RiftGate;
 namespace TezosArena.UI
 {
     /// <summary>
-    /// Premium TEZOS ARENA Gameplay, RPG Progression & Elemental Armory HUD:
-    /// - Hero Level 1+ Progressive XP Bar, Rift Shards Wallet & Level-Up Celebration Banner
-    /// - Interactive Elemental Counter-Boss Weapon Shop [B] (6 Elemental Weapons, Buy/Equip, Counter Guide)
-    /// - Hero HP + Energy Shield + Equipped Elemental Weapon & Counter Multiplier + Rift Nova + Dodge / 2x Jump
-    /// - Live 3-Phase / 3P Raid Boss HP Bar, Boss Weakness Hints, Damage Popups, OTS Crosshair & Lock-On
-    /// - Co-Op Squad Live Raid Panel (YOU / VEX / KORA with live HP, Dodge Rolls, Aggro & Proximity Revive)
-    /// - Victory XP/Shards Reward Breakdown + Defeat Attribution + Pause & Camera/Controller Settings
+    /// Premium TEZOS ARENA Gameplay, Lv.1-50 RPG Progression, Replayability & Elemental Armory HUD:
+    /// - Skill-based Manual Crosshair Aiming (no Boss Lock-On; slight controller-only friction, 0% on WASD/Mouse)
+    /// - Minecraft-style Walk-Inside Portal Immersion Swirl + Bespoke Animated Map Loading Transitions per Realm
+    /// - Hero Level 1..50 Grindable XP Bar, Prestige Raider Titles, Win-Streak Multiplier & 3 Rotating Raid Bounties
+    /// - Ascension Threat Tiers (Tier I..V) & Hardcore 14-Boss Chaos Rift (Implemented + Unreleased Raid Bosses!)
+    /// - Balanced 8-Weapon Elemental Counter Shop [B] with Mk-I..Mk-V Shard Upgrade Forge & Boss Mastery Grades (S/A/B/C)
     /// </summary>
     public sealed class TestArenaHud : MonoBehaviour
     {
@@ -34,6 +33,7 @@ namespace TezosArena.UI
         private GameSettings _settings;
         private bool _isPaused;
         private bool _isShopOpen;
+        private int _shopTabIndex; // 0 = Elemental Weapons & Mk Upgrades, 1 = Raid Bounties & Boss Mastery
         private Vector2 _shopScrollPos;
         private bool _wasPointerLocked;
         private float _pointerLockHeldTime;
@@ -64,7 +64,6 @@ namespace TezosArena.UI
         private GUIStyle _buttonStyle;
         private GUIStyle _activeButtonStyle;
         private GUIStyle _centerBannerStyle;
-        private GUIStyle _lockLabelStyle;
         private GUIStyle _popupStyle;
 
         private void Awake()
@@ -134,7 +133,6 @@ namespace TezosArena.UI
             if (inputMonitor == null) return;
             if (_suppressLockClickTimer > 0f) _suppressLockClickTimer = Mathf.Max(0f, _suppressLockClickTimer - Time.unscaledDeltaTime);
 
-            // Toggle Elemental Weapon Shop anytime with [B]!
             if (Keyboard.current != null && Keyboard.current.bKey.wasPressedThisFrame)
             {
                 inputMonitor.NotifyPointerUnlockInteraction();
@@ -150,7 +148,6 @@ namespace TezosArena.UI
                 return;
             }
 
-            // Unlock cursor automatically on Victory / Defeat modal
             if (combat != null && (combat.IsVictory || combat.IsDefeat) && !_isShopOpen)
             {
                 if (Cursor.lockState == CursorLockMode.Locked)
@@ -189,8 +186,8 @@ namespace TezosArena.UI
             {
                 Vector2 mPos = Mouse.current.position.ReadValue();
                 float guiY = Screen.height - mPos.y;
-                bool clickingTopLeftBtn = mPos.x < 465f && guiY < 180f;
-                bool clickingRiftCard = riftGate != null && mPos.x > Screen.width - 405f && guiY < 360f;
+                bool clickingTopLeftBtn = mPos.x < 475f && guiY < 195f;
+                bool clickingRiftCard = riftGate != null && mPos.x > Screen.width - 415f && guiY < 395f;
                 if (!clickingTopLeftBtn && !clickingRiftCard)
                 {
                     inputMonitor.NotifyPointerUnlockInteraction();
@@ -268,9 +265,6 @@ namespace TezosArena.UI
             _centerBannerStyle.normal.background = _modalBg;
             _centerBannerStyle.normal.textColor = Color.white;
 
-            _lockLabelStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-            _lockLabelStyle.normal.textColor = new Color(1.00f, 0.78f, 0.20f);
-
             _popupStyle = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
         }
 
@@ -310,6 +304,9 @@ namespace TezosArena.UI
                 GUI.color = prev;
             }
 
+            // Minecraft-style swirling dimensional vortex shimmer while standing inside the portal!
+            DrawMinecraftPortalSwirlOverlay();
+
             DrawTopLeftStatus();
             if (isBossArenaScene && combat != null && combat.IsCoopActive)
             {
@@ -322,19 +319,17 @@ namespace TezosArena.UI
             if (!_isPaused && !_isShopOpen)
             {
                 DrawAimCrosshair();
-                DrawBossLockOnMarker();
                 DrawDamagePopups();
             }
 
             if (_settings != null && _settings.showDiagnostics) DrawDiagnosticsDrawer();
 
-            // Celebratory LEVEL UP! golden banner
             if (HeroProgressionAndArmory.LevelUpBannerTimer > 0f && !string.IsNullOrEmpty(HeroProgressionAndArmory.LevelUpBannerText))
             {
-                float lw = Mathf.Min(560f, Screen.width - 40f);
+                float lw = Mathf.Min(600f, Screen.width - 40f);
                 GUIStyle lvlBanner = new GUIStyle(_centerBannerStyle);
                 lvlBanner.normal.textColor = new Color(1.0f, 0.82f, 0.20f);
-                GUI.Box(new Rect((Screen.width - lw) * 0.5f, 136f, lw, 46f), HeroProgressionAndArmory.LevelUpBannerText, lvlBanner);
+                GUI.Box(new Rect((Screen.width - lw) * 0.5f, 142f, lw, 46f), HeroProgressionAndArmory.LevelUpBannerText, lvlBanner);
             }
 
             if (riftGate != null && riftGate.StatusNoticeTimer > 0f && !string.IsNullOrEmpty(riftGate.StatusNotice))
@@ -344,10 +339,10 @@ namespace TezosArena.UI
             }
             else if (!_isShopOpen && !_isPaused && IsNearArmoryKiosk)
             {
-                float tw = Mathf.Min(640f, Screen.width - 40f);
+                float tw = Mathf.Min(650f, Screen.width - 40f);
                 GUI.Box(
                     new Rect((Screen.width - tw) * 0.5f, Screen.height - 86f, tw, 48f),
-                    "ELEMENTAL WEAPON ARMORY — PRESS [B] OR CLICK 'SHOP [B]' FOR COUNTER-BOSS WEAPONS",
+                    "ELEMENTAL ARMORY & BOUNTIES — PRESS [B] FOR WEAPONS, UPGRADES & RAID CONTRACTS",
                     _centerBannerStyle);
             }
             else if (inputMonitor != null && inputMonitor.ToastTimer > 0f && !string.IsNullOrEmpty(inputMonitor.LastToastMessage))
@@ -358,7 +353,7 @@ namespace TezosArena.UI
 
             if (_isShopOpen)
             {
-                DrawWeaponShopModal();
+                DrawWeaponShopAndBountiesModal();
             }
             else if (combat != null && (combat.IsVictory || combat.IsDefeat))
             {
@@ -377,12 +372,13 @@ namespace TezosArena.UI
                     _centerBannerStyle);
             }
 
+            // Full-screen Bespoke Map Loading Animation per Realm!
             DrawRiftWarpOverlay();
         }
 
         private void DrawTopLeftStatus()
         {
-            GUILayout.BeginArea(new Rect(14f, 14f, 446f, 162f), _panelStyle);
+            GUILayout.BeginArea(new Rect(14f, 14f, 462f, 182f), _panelStyle);
             GUILayout.BeginHorizontal();
             string headerLabel = isBossArenaScene && RiftRunContext.HasActiveRun ? RiftRunContext.ArenaDisplayName : sceneBannerTitle;
             GUILayout.Label(headerLabel, _titleStyle);
@@ -397,11 +393,15 @@ namespace TezosArena.UI
                 SetPaused(!_isPaused);
             GUILayout.EndHorizontal();
 
-            // Hero Level 1+ Progressive XP Bar & Rift Shards Counter!
+            // Hero Level 1..50 Grindable XP Bar, Prestige Title, Win Streak & Rift Shards!
             GUILayout.Space(2f);
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"HERO LVL {HeroProgressionAndArmory.HeroLevel}", _warnStyle, GUILayout.Width(96f));
-            GUILayout.Label($"XP {HeroProgressionAndArmory.CurrentXp}/{HeroProgressionAndArmory.XpToNextLevel}", _labelStyle, GUILayout.Width(98f));
+            int lvl = HeroProgressionAndArmory.HeroLevel;
+            GUILayout.Label($"LVL {lvl}/{HeroProgressionAndArmory.MaxHeroLevel}", _warnStyle, GUILayout.Width(76f));
+            string xpLabel = lvl >= HeroProgressionAndArmory.MaxHeroLevel
+                ? "MAX LEVEL"
+                : $"XP {HeroProgressionAndArmory.CurrentXp}/{HeroProgressionAndArmory.XpToNextLevel}";
+            GUILayout.Label(xpLabel, _labelStyle, GUILayout.Width(114f));
             Rect xpBar = GUILayoutUtility.GetRect(108f, 11f);
             GUI.DrawTexture(xpBar, _barBgTex);
             GUI.DrawTexture(new Rect(xpBar.x, xpBar.y, xpBar.width * HeroProgressionAndArmory.XpProgress01, xpBar.height), _amberTex);
@@ -409,24 +409,27 @@ namespace TezosArena.UI
             GUILayout.Label($"SHARDS: {HeroProgressionAndArmory.RiftShards}", _okStyle);
             GUILayout.EndHorizontal();
 
+            int streak = HeroProgressionAndArmory.WinStreak;
+            string streakTxt = streak > 0 ? $"  |  STREAK x{streak} (+{Mathf.Min(50, streak * 10)}% XP)" : "";
+            GUILayout.Label($"Title: {HeroProgressionAndArmory.HeroPrestigeTitle}  |  Clears: {HeroProgressionAndArmory.TotalBossClears}{streakTxt}", _smallMutedStyle);
+
             if (perfMonitor != null)
             {
                 GUIStyle fs = perfMonitor.CurrentFps >= 55f ? _okStyle : _warnStyle;
                 GUILayout.Label($"FPS: {perfMonitor.CurrentFps:F1} ({perfMonitor.AverageFrameMs:F1} ms)  |  State: {(heroAnimator != null ? heroAnimator.CurrentState.ToString() : "-")}", fs);
             }
-            GUILayout.Label($"Camera: {(cameraRig != null ? cameraRig.ActiveModeSummary : "-")}", _labelStyle);
-            GUILayout.Label($"Input: {(inputMonitor != null ? inputMonitor.ActiveSourceLabel : "-")}", _smallMutedStyle);
+            GUILayout.Label($"Camera: {(cameraRig != null ? cameraRig.ActiveModeSummary : "-")}  |  Input: {(inputMonitor != null ? inputMonitor.ActiveSourceLabel : "-")}", _smallMutedStyle);
             GUILayout.EndArea();
         }
 
         private void DrawCoopSquadPanel()
         {
-            float w = 348f;
-            float h = 152f;
+            float w = 356f;
+            float h = 158f;
             float y = Mathf.Max(140f, Screen.height - h - 56f);
             GUILayout.BeginArea(new Rect(Screen.width - w - 14f, y, w, h), _panelStyle);
             string aggroTag = combat != null ? $"  |  AGGRO: {combat.ActiveAggroTargetLabel}" : "";
-            GUILayout.Label($"3P CO-OP RAID (+30% DMG){aggroTag}", _titleStyle);
+            GUILayout.Label($"3P CO-OP RAID (+45% XP){aggroTag}", _titleStyle);
             GUILayout.Space(2f);
             GUILayout.Label($"YOU (LVL {HeroProgressionAndArmory.HeroLevel}):  {Mathf.RoundToInt(combat.PlayerDamageDealt)} DMG  (x{combat.ComboHits})", _okStyle);
             if (combat.coopBots != null)
@@ -456,22 +459,25 @@ namespace TezosArena.UI
 
         private void DrawBottomLeftCombatAndControls()
         {
-            float w = 496f;
-            float h = isBossArenaScene && combat != null ? 194f : 158f;
+            float w = 504f;
+            float h = isBossArenaScene && combat != null ? 196f : 160f;
             GUILayout.BeginArea(new Rect(14f, Screen.height - h - 14f, w, h), _panelStyle);
 
-            // Equipped Elemental Weapon + Live Counter-Boss Effectiveness Badge!
+            int eqIdx = HeroProgressionAndArmory.EquippedWeaponIndex;
             HeroWeaponDefinition wep = HeroProgressionAndArmory.EquippedWeapon;
+            string rankLbl = HeroProgressionAndArmory.GetWeaponRankLabel(eqIdx);
+            float mult = HeroProgressionAndArmory.LevelDamageMultiplier * HeroProgressionAndArmory.GetWeaponUpgradeMultiplier(eqIdx);
+
             GUILayout.BeginHorizontal();
             GUIStyle wepStyle = new GUIStyle(_titleStyle) { fontSize = 13 };
             wepStyle.normal.textColor = Color.Lerp(wep.primaryColor, Color.white, 0.32f);
-            int shotDmg = Mathf.RoundToInt(wep.pelletDamage * wep.pelletCount * HeroProgressionAndArmory.LevelDamageMultiplier);
-            GUILayout.Label($"GUN [C]: {wep.displayName} ({wep.elementBadge} | {shotDmg} DMG)", wepStyle);
+            int shotDmg = Mathf.RoundToInt(wep.pelletDamage * wep.pelletCount * mult);
+            GUILayout.Label($"GUN [C]: {wep.displayName} {rankLbl} ({wep.elementBadge} | {shotDmg} DMG)", wepStyle);
             GUILayout.FlexibleSpace();
             if (isBossArenaScene && combat != null && !string.IsNullOrEmpty(combat.ActiveElementalRelationTag))
             {
-                bool isSuper = combat.ActiveElementalRelationTag.Contains("SUPER") || combat.ActiveElementalRelationTag.Contains("VOID");
-                GUILayout.Label(isSuper ? "1.65x COUNTER!" : combat.ActiveElementalRelationTag, isSuper ? _okStyle : _warnStyle);
+                bool isCounter = combat.ActiveElementalRelationTag.Contains("EFFECTIVE") || combat.ActiveElementalRelationTag.Contains("VOID");
+                GUILayout.Label(isCounter ? "1.30x COUNTER!" : combat.ActiveElementalRelationTag, isCounter ? _okStyle : _warnStyle);
             }
             GUILayout.EndHorizontal();
             GUILayout.Space(2f);
@@ -495,7 +501,7 @@ namespace TezosArena.UI
                 GUILayout.BeginHorizontal();
                 GUILayout.Label(combat.NovaCooldown01 >= 0.99f ? "RIFT NOVA [Q/R1]: READY" : "RIFT NOVA: CHARGING",
                     combat.NovaCooldown01 >= 0.99f ? _warnStyle : _smallMutedStyle, GUILayout.Width(190f));
-                Rect nvR = GUILayoutUtility.GetRect(265f, 11f);
+                Rect nvR = GUILayoutUtility.GetRect(268f, 11f);
                 GUI.DrawTexture(nvR, _barBgTex);
                 GUI.DrawTexture(new Rect(nvR.x, nvR.y, nvR.width * combat.NovaCooldown01, nvR.height), _purpleTex);
                 GUILayout.EndHorizontal();
@@ -530,37 +536,38 @@ namespace TezosArena.UI
             InputGlyphSet glyphs = inputMonitor != null ? inputMonitor.ActiveGlyphSet : InputGlyphSet.KeyboardMouse;
             if (glyphs == InputGlyphSet.PlayStation)
             {
-                GUILayout.Label("L-Stick: Move  |  R-Stick: Camera  |  Cross: Jump  |  B-Key: Weapon Shop", _labelStyle);
-                GUILayout.Label("Circle: Dodge Roll  |  Square: Rifle Bash  |  Triangle: Lock-On", _labelStyle);
-                GUILayout.Label("L2: Aim  |  R2: Shoot  |  R1: Rift Nova  |  C: Swap Gun  |  Options: Pause", _smallMutedStyle);
+                GUILayout.Label("L-Stick: Move  |  R-Stick: Manual Aim (Slight Pad Assist)  |  Cross: Jump", _labelStyle);
+                GUILayout.Label("Circle: Dodge Roll  |  Square: Rifle Bash  |  B-Key: Shop & Bounties", _labelStyle);
+                GUILayout.Label("L2: OTS Zoom  |  R2: Shoot  |  R1: Rift Nova  |  C: Swap Gun  |  Options: Pause", _smallMutedStyle);
             }
             else if (glyphs == InputGlyphSet.Xbox)
             {
-                GUILayout.Label("L-Stick: Move  |  R-Stick: Camera  |  A: Jump  |  B-Key: Weapon Shop", _labelStyle);
-                GUILayout.Label("B: Dodge Roll  |  X: Rifle Bash  |  Y: Boss Lock-On", _labelStyle);
-                GUILayout.Label("LT: Aim  |  RT: Shoot  |  RB: Rift Nova  |  C: Swap Gun  |  Menu: Pause", _smallMutedStyle);
+                GUILayout.Label("L-Stick: Move  |  R-Stick: Manual Aim (Slight Pad Assist)  |  A: Jump", _labelStyle);
+                GUILayout.Label("B: Dodge Roll  |  X: Rifle Bash  |  B-Key: Shop & Bounties", _labelStyle);
+                GUILayout.Label("LT: OTS Zoom  |  RT: Shoot  |  RB: Rift Nova  |  C: Swap Gun  |  Menu: Pause", _smallMutedStyle);
             }
             else
             {
-                GUILayout.Label("WASD: Move  |  Space: Jump / 2x Jump  |  Shift: Dodge Roll  |  B: Weapon Shop", _labelStyle);
-                GUILayout.Label("LMB: Shoot  |  RMB: OTS Aim  |  Q: Rift Nova  |  F: Rifle Bash", _labelStyle);
-                GUILayout.Label("C (or 1-6 in Arena): Swap Elemental Gun  |  Tab/MMB: Lock-On  |  P: Settings", _smallMutedStyle);
+                GUILayout.Label("WASD: Move  |  Mouse: Manual Crosshair Aim (0% Aim Assist)  |  Space: Jump", _labelStyle);
+                GUILayout.Label("LMB: Shoot  |  RMB: OTS Zoom  |  Shift: Dodge Roll  |  Q: Rift Nova  |  F: Bash", _labelStyle);
+                GUILayout.Label("B: Shop & Bounties  |  C (or 1-8 in Arena): Swap Gun  |  Walk Into Portal to Warp!", _smallMutedStyle);
             }
             GUILayout.EndArea();
         }
 
         private void DrawBossArenaBanner()
         {
-            float bw = Mathf.Min(540f, Screen.width - 760f);
-            if (bw < 380f) bw = 390f;
+            float bw = Mathf.Min(548f, Screen.width - 760f);
+            if (bw < 380f) bw = 396f;
             bool hasMod = !string.IsNullOrEmpty(RiftRunContext.ChaosModifierLabel);
             bool hasAttackCallout = combat != null && combat.BossAttackCalloutTimer > 0f && !string.IsNullOrEmpty(combat.ActiveBossAttackCallout);
             float bh = 90f + (hasMod ? 18f : 0f) + (hasAttackCallout ? 22f : 0f);
             float bx = (Screen.width - bw) * 0.5f;
-            float by = Screen.width < 1260f ? 182f : 14f;
+            float by = Screen.width < 1280f ? 202f : 14f;
 
             GUILayout.BeginArea(new Rect(bx, by, bw, bh), _panelStyle);
             string bossCode = RiftRunContext.HasActiveRun ? RiftRunContext.ActiveBossVariantCode : "1A";
+            string elemCode = RiftRunContext.HasActiveRun ? RiftRunContext.ActiveBossElementCode : "1A";
             string bossName = RiftRunContext.HasActiveRun ? RiftRunContext.BossDisplayName : "CAPTAIN SCRAPBEARD";
             string bossSub = RiftRunContext.HasActiveRun ? RiftRunContext.BossSubtitle : "Dread Steampunk Pirate Captain";
             string raidBadge = (combat != null && combat.IsCoopActive) ? " [3P RAID]" : "";
@@ -568,7 +575,7 @@ namespace TezosArena.UI
             if (combat != null)
             {
                 if (combat.IsBossBurning) statusTags += " [BURNING]";
-                if (combat.IsBossChilled) statusTags += " [CHILLED -18%]";
+                if (combat.IsBossChilled) statusTags += " [CHILLED]";
             }
             string phaseTag = combat != null ? $"  —  PHASE {combat.BossPhase}{raidBadge}{statusTags}" : "";
 
@@ -588,14 +595,13 @@ namespace TezosArena.UI
             GUI.color = prev;
 
             GUIStyle subStyle = new GUIStyle(_smallMutedStyle) { alignment = TextAnchor.MiddleCenter };
-            string weakness = HeroProgressionAndArmory.GetBossWeaknessHint(bossCode);
             string hpTxt = combat != null
                 ? $"{bossSub}   ({Mathf.CeilToInt(combat.BossHp)} / {Mathf.RoundToInt(combat.BossMaxHp)} HP)"
                 : bossSub;
             GUILayout.Label(hpTxt, subStyle);
 
             GUIStyle weakStyle = new GUIStyle(_okStyle) { alignment = TextAnchor.MiddleCenter, fontSize = 11 };
-            GUILayout.Label($"{weakness}   |   Press [B] for Elemental Weapon Shop", weakStyle);
+            GUILayout.Label($"{HeroProgressionAndArmory.GetBossWeaknessHint(elemCode)}   |   Manual Crosshair Aim Active", weakStyle);
 
             if (hasAttackCallout)
             {
@@ -615,35 +621,33 @@ namespace TezosArena.UI
         {
             if (riftGate == null || riftGate.CurrentWorld == null) return;
             RiftWorldDefinition world = riftGate.CurrentWorld;
-            bool inInteract = riftGate.IsInInteractRange;
-            float w = 392f;
+            bool inside = riftGate.IsStandingInsidePortal;
+            float imm = riftGate.PortalImmersion01;
+            float w = 402f;
 
             if (riftGate.isReturnToHubGate)
             {
-                float rh = inInteract ? 152f : 110f;
+                float rh = 132f;
                 GUILayout.BeginArea(new Rect(Screen.width - w - 14f, 14f, w, rh), _panelStyle);
                 Color pc = GUI.color; GUI.color = world.edgeColor;
                 GUI.DrawTexture(GUILayoutUtility.GetRect(w - 24f, 4f), _whiteTex);
                 GUI.color = pc;
                 GUILayout.Space(4f);
                 GUILayout.BeginHorizontal();
-                GUILayout.Label("RETURN RIFT GATE", _titleStyle);
+                GUILayout.Label("SOUTH RETURN RIFT GATE", _titleStyle);
                 GUILayout.FlexibleSpace();
-                GUILayout.Label(inInteract ? "READY" : "SOUTH GATE", inInteract ? _okStyle : _smallMutedStyle);
+                GUILayout.Label(inside ? $"WARPING {Mathf.RoundToInt(imm * 100f)}%" : "WALK INSIDE", inside ? _okStyle : _smallMutedStyle);
                 GUILayout.EndHorizontal();
-                GUILayout.Label("Approach South Rift Gate (or Settings -> Return to Hub) to select another dimension.", _smallMutedStyle);
-                if (inInteract)
-                {
-                    GUILayout.Space(4f);
-                    if (GUILayout.Button("Return to Sanctuary Hub  (E)", _activeButtonStyle))
-                        riftGate.BeginEnterSelectedWorld();
-                }
+                GUILayout.Label("Stand inside the glowing South Rift Portal curtain for 2.2s to warp back to the Sanctuary Hub.", _smallMutedStyle);
+                Rect bar = GUILayoutUtility.GetRect(w - 24f, 10f);
+                GUI.DrawTexture(bar, _barBgTex);
+                GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * imm, bar.height), _cyanTex);
                 GUILayout.EndArea();
                 return;
             }
 
             bool hasAlternating = !world.isRandomizedChaosMode && world.bossVariants != null && world.bossVariants.Count > 1;
-            float h = inInteract ? 346f : 322f;
+            float h = 374f;
             GUILayout.BeginArea(new Rect(Screen.width - w - 14f, 14f, w, h), _panelStyle);
 
             Color prevCol = GUI.color; GUI.color = world.edgeColor;
@@ -654,162 +658,443 @@ namespace TezosArena.UI
             GUILayout.BeginHorizontal();
             GUILayout.Label($"RIFT GATE  [{riftGate.CurrentWorldIndex + 1}/{riftGate.WorldCount}]", _smallMutedStyle);
             GUILayout.FlexibleSpace();
-            GUILayout.Label(inInteract ? "PORTAL ATTUNED" : (riftGate.IsInPresenceRange ? "ENERGY REACTING" : "APPROACH PORTAL"),
-                inInteract ? _okStyle : _smallMutedStyle);
+            GUILayout.Label(inside ? $"IMMERSING {Mathf.RoundToInt(imm * 100f)}%" : "WALK INTO PORTAL",
+                inside ? _okStyle : _warnStyle);
             GUILayout.EndHorizontal();
 
             GUIStyle worldNameStyle = new GUIStyle(_titleStyle) { fontSize = 17 };
             worldNameStyle.normal.textColor = Color.Lerp(world.edgeColor, Color.white, 0.35f);
             GUILayout.Label(world.displayName, worldNameStyle);
-            GUILayout.Label(world.biomeTag, _smallMutedStyle);
 
             if (hasAlternating)
             {
                 BossVariantEntry nextBoss = RiftRunContext.PeekNextBossVariant(world);
-                GUILayout.Space(2f);
                 GUILayout.BeginHorizontal();
                 GUILayout.Label($"Boss [{nextBoss.variantCode}]: {nextBoss.displayName}", _warnStyle);
                 GUILayout.FlexibleSpace();
-                if (GUILayout.Button("Swap A/B", _buttonStyle, GUILayout.Width(88f)))
+                if (GUILayout.Button("Swap A/B", _buttonStyle, GUILayout.Width(86f)))
                     RiftRunContext.CycleNextBossVariant(world);
                 GUILayout.EndHorizontal();
-                GUILayout.Label(HeroProgressionAndArmory.GetBossWeaknessHint(nextBoss.variantCode), _okStyle);
-            }
-            else if (!world.isRandomizedChaosMode)
-            {
-                BossVariantEntry b = RiftRunContext.PeekNextBossVariant(world);
-                if (b != null)
-                {
-                    GUILayout.Label($"Boss [{b.variantCode}]: {b.displayName}", _warnStyle);
-                    GUILayout.Label(HeroProgressionAndArmory.GetBossWeaknessHint(b.variantCode), _okStyle);
-                }
+                string rec = HeroProgressionAndArmory.GetBossBestGrade(nextBoss.variantCode);
+                int kills = HeroProgressionAndArmory.GetBossKillCount(nextBoss.variantCode);
+                GUILayout.Label($"{HeroProgressionAndArmory.GetBossWeaknessHint(nextBoss.variantCode)}  |  Best: [{rec}] ({kills} Kills)", _okStyle);
             }
             else
             {
-                GUILayout.Label("Random Boss (1A-4B) — Bring multiple elements or Void!", _okStyle);
+                GUILayout.Label("HARDCORE 14-BOSS POOL (8 Core + 6 Unreleased Raid Bosses!)", _warnStyle);
+                GUILayout.Label("+55% Boss HP  |  +35% Boss DMG  |  1.75x XP & Shards Bonus!", _okStyle);
             }
+
+            // Co-Op Squad Toggle + Ascension Threat Tier Selector for High Replay Value!
+            GUILayout.Space(3f);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Squad:", _smallMutedStyle, GUILayout.Width(52f));
+            if (GUILayout.Button("3P Co-Op (+45% XP)", RiftRunContext.IsCoopSquadEnabled ? _activeButtonStyle : _buttonStyle))
+                RiftRunContext.IsCoopSquadEnabled = true;
+            if (GUILayout.Button("Solo", !RiftRunContext.IsCoopSquadEnabled ? _activeButtonStyle : _buttonStyle, GUILayout.Width(62f)))
+                RiftRunContext.IsCoopSquadEnabled = false;
+            GUILayout.EndHorizontal();
 
             GUILayout.Space(2f);
             GUILayout.BeginHorizontal();
-            GUILayout.Label("Raid Squad:", _smallMutedStyle, GUILayout.Width(82f));
-            if (GUILayout.Button("3P Co-Op Squad", RiftRunContext.IsCoopSquadEnabled ? _activeButtonStyle : _buttonStyle))
-                RiftRunContext.IsCoopSquadEnabled = true;
-            if (GUILayout.Button("Solo", !RiftRunContext.IsCoopSquadEnabled ? _activeButtonStyle : _buttonStyle, GUILayout.Width(68f)))
-                RiftRunContext.IsCoopSquadEnabled = false;
+            GUILayout.Label("Threat:", _smallMutedStyle, GUILayout.Width(52f));
+            if (GUILayout.Button($"{RiftRunContext.AscensionTierName} ({RiftRunContext.AscensionRewardMultiplier:F2}x XP)", _buttonStyle))
+                RiftRunContext.CycleAscensionTier();
             GUILayout.EndHorizontal();
 
             GUILayout.Space(3f);
             GUILayout.Label(world.description, _labelStyle);
 
-            GUILayout.Space(5f);
+            GUILayout.Space(4f);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("< Prev", _buttonStyle, GUILayout.Width(74f))) riftGate.SelectPreviousWorld();
-            if (GUILayout.Button("Next >", _buttonStyle, GUILayout.Width(74f))) riftGate.SelectNextWorld();
-            GUILayout.Space(6f);
-            GUI.enabled = inInteract && !riftGate.IsEnteringRift;
-            if (GUILayout.Button(inInteract ? "Enter Rift" : "Walk Closer", inInteract ? _activeButtonStyle : _buttonStyle))
-                riftGate.BeginEnterSelectedWorld();
-            GUI.enabled = true;
+            if (GUILayout.Button("< Prev World", _buttonStyle, GUILayout.Width(110f))) riftGate.SelectPreviousWorld();
+            if (GUILayout.Button("Next World >", _buttonStyle, GUILayout.Width(110f))) riftGate.SelectNextWorld();
+            GUILayout.FlexibleSpace();
+            GUILayout.Label("Keys 1-5", _smallMutedStyle);
             GUILayout.EndHorizontal();
 
-            GUILayout.Space(3f);
-            GUILayout.Label("1-5: Switch World  |  E: Enter Rift  |  B: Elemental Weapon Shop", _smallMutedStyle);
+            GUILayout.Space(4f);
+            Rect immBar = GUILayoutUtility.GetRect(w - 24f, 12f);
+            GUI.DrawTexture(immBar, _barBgTex);
+            GUI.DrawTexture(new Rect(immBar.x, immBar.y, immBar.width * imm, immBar.height), _purpleTex);
+            GUILayout.Label(inside
+                ? "Standing inside Rift Curtain... hold position to warp!"
+                : "Walk directly INSIDE the glowing Rift Portal arch to travel!", _smallMutedStyle);
+
             GUILayout.EndArea();
         }
 
-        private void DrawWeaponShopModal()
+        // =========================================================================
+        // MINECRAFT-STYLE PORTAL SWIRL IMMERSION + BESPOKE REALM MAP LOADING SCENES
+        // =========================================================================
+        private void DrawMinecraftPortalSwirlOverlay()
         {
-            float mw = Mathf.Min(690f, Screen.width - 36f);
-            float mh = Mathf.Min(540f, Screen.height - 36f);
+            if (riftGate == null || riftGate.IsEnteringRift) return;
+            float imm = riftGate.PortalImmersion01;
+            if (imm <= 0.01f) return;
+
+            Color prev = GUI.color;
+            Color pCol = riftGate.CurrentWorld != null ? riftGate.CurrentWorld.edgeColor : new Color(0.55f, 0.25f, 1.0f);
+            Color sCol = riftGate.CurrentWorld != null ? riftGate.CurrentWorld.sparkColor : new Color(0.20f, 0.95f, 1.0f);
+
+            // Soft full-screen dimensional nausea/shimmer wash growing as you stand inside the portal
+            GUI.color = new Color(pCol.r * 0.45f, pCol.g * 0.35f, pCol.b * 0.65f, imm * 0.46f);
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _whiteTex);
+
+            // Wobbling concentric swirling portal vortex frames (classic Minecraft Nether/End portal immersion feel!)
+            float cx = Screen.width * 0.5f;
+            float cy = Screen.height * 0.5f;
+            float t = Time.time * (3.5f + imm * 4.5f);
+            for (int r = 0; r < 7; r++)
+            {
+                float phase = t + r * 0.92f;
+                float wobX = Mathf.Sin(phase * 1.4f) * (26f + r * 12f) * imm;
+                float wobY = Mathf.Cos(phase * 1.7f) * (20f + r * 9f) * imm;
+                float rw = Screen.width * (0.18f + r * 0.12f) * (1.12f - imm * 0.22f);
+                float rh = Screen.height * (0.18f + r * 0.12f) * (1.12f - imm * 0.22f);
+                Color ringC = (r % 2 == 0) ? pCol : sCol;
+                ringC.a = imm * (0.24f - r * 0.025f);
+                GUI.color = ringC;
+                float x0 = cx + wobX - rw * 0.5f;
+                float y0 = cy + wobY - rh * 0.5f;
+                float thick = 4f + imm * 5f;
+                GUI.DrawTexture(new Rect(x0, y0, rw, thick), _whiteTex);
+                GUI.DrawTexture(new Rect(x0, y0 + rh - thick, rw, thick), _whiteTex);
+                GUI.DrawTexture(new Rect(x0, y0, thick, rh), _whiteTex);
+                GUI.DrawTexture(new Rect(x0 + rw - thick, y0, thick, rh), _whiteTex);
+            }
+
+            GUI.color = Color.white;
+            float bw = 420f;
+            GUI.Box(
+                new Rect(cx - bw * 0.5f, cy + 125f, bw, 46f),
+                $"RIFT PORTAL IMMERSION... {Mathf.RoundToInt(imm * 100f)}%  (Step Out to Cancel)",
+                _centerBannerStyle);
+            GUI.color = prev;
+        }
+
+        private void DrawRiftWarpOverlay()
+        {
+            if (riftGate == null || riftGate.WarpOverlayAlpha <= 0.01f) return;
+
+            float a = riftGate.WarpOverlayAlpha;
+            float t = riftGate.WarpAnimationTime;
+            float prog = riftGate.WarpLoadingProgress01;
+            float sw = Screen.width;
+            float sh = Screen.height;
+            Color primary = riftGate.WarpOverlayColor;
+            Color accent = riftGate.WarpSecondaryColor;
+            Color prev = GUI.color;
+
+            // Deep atmospheric realm backdrop
+            Color bg = Color.Lerp(primary, new Color(0.02f, 0.03f, 0.08f, 1f), 0.78f);
+            bg.a = a * 0.98f;
+            GUI.color = bg;
+            GUI.DrawTexture(new Rect(0f, 0f, sw, sh), _whiteTex);
+
+            // BESPOKE ANIMATED MAP LOADING SEQUENCE FOR EACH REALM!
+            if (riftGate.IsReturningToHubLoading)
+            {
+                // SANCTUARY HUB: Rising Golden-Cyan Citadel Spire Towers & Calm Coastal Horizon
+                for (int i = 0; i < 7; i++)
+                {
+                    float x = sw * (0.14f + i * 0.12f);
+                    float spireH = (95f + (i == 3 ? 110f : (i % 2) * 45f)) * Mathf.Clamp01(prog * 1.4f);
+                    GUI.color = new Color(0.16f, 0.78f, 0.96f, a * 0.45f);
+                    GUI.DrawTexture(new Rect(x - 18f, sh * 0.76f - spireH, 36f, spireH), _whiteTex);
+                    GUI.color = new Color(1.0f, 0.84f, 0.30f, a * 0.85f);
+                    GUI.DrawTexture(new Rect(x - 7f, sh * 0.76f - spireH - 16f + Mathf.Sin(t * 6f + i) * 5f, 14f, 14f), _whiteTex);
+                }
+            }
+            else
+            {
+                switch (riftGate.WarpLoadingStyle)
+                {
+                    case RiftPatternStyle.OceanVortex:
+                        // PIRATE'S COVE MAP ANIMATION: Rolling Turquoise Ocean Waves + Rocking Armada Pirate Ship + Cannon Sparks!
+                        float shipX = sw * (0.36f + prog * 0.26f);
+                        float shipBob = Mathf.Sin(t * 5.2f) * 12f;
+                        float shipY = sh * 0.66f + shipBob;
+                        GUI.color = new Color(0.24f, 0.16f, 0.10f, a * 0.92f);
+                        GUI.DrawTexture(new Rect(shipX - 75f, shipY, 150f, 34f), _whiteTex); // Hull
+                        GUI.DrawTexture(new Rect(shipX - 48f, shipY - 20f, 96f, 20f), _whiteTex); // Quarterdeck
+                        GUI.DrawTexture(new Rect(shipX - 4f, shipY - 88f, 8f, 88f), _whiteTex); // Main Mast
+                        GUI.color = new Color(0.92f, 0.96f, 1.0f, a * 0.85f);
+                        GUI.DrawTexture(new Rect(shipX + 4f, shipY - 82f, 48f + Mathf.Sin(t * 7f) * 6f, 50f), _whiteTex); // Billowing Sail
+                        GUI.color = new Color(1.0f, 0.78f, 0.20f, a * 0.95f);
+                        for (int p = -2; p <= 2; p++)
+                            GUI.DrawTexture(new Rect(shipX + p * 22f - 4f, shipY + 10f, 8f, 8f), _whiteTex); // Glowing Brass Portholes
+                        // Multi-layer rolling turquoise ocean crests
+                        for (int w = 0; w < 18; w++)
+                        {
+                            float wx = ((w * (sw / 16f) + t * 140f) % (sw + 120f)) - 60f;
+                            float wy = sh * 0.70f + Mathf.Sin(t * 6f + w * 0.7f) * 14f;
+                            GUI.color = new Color(0.08f, 0.82f, 0.95f, a * 0.55f);
+                            GUI.DrawTexture(new Rect(wx, wy, sw / 13f, sh * 0.32f), _whiteTex);
+                        }
+                        break;
+
+                    case RiftPatternStyle.InfernalHellfire:
+                        // INFERNAL REALM MAP ANIMATION: Rising Bubbling Molten Lava Tide + Obsidian Caldera + Rising Embers!
+                        float lavaTop = sh * (0.82f - prog * 0.14f);
+                        GUI.color = new Color(0.95f, 0.24f, 0.04f, a * 0.72f);
+                        GUI.DrawTexture(new Rect(0f, lavaTop, sw, sh - lavaTop), _whiteTex);
+                        for (int b = 0; b < 14; b++)
+                        {
+                            float bx = (b * 97f + t * 65f) % sw;
+                            float by = lavaTop - 8f + Mathf.Sin(t * 8f + b) * 10f;
+                            GUI.color = new Color(1.0f, 0.72f, 0.12f, a * 0.85f);
+                            GUI.DrawTexture(new Rect(bx, by, 34f, 14f), _whiteTex); // Magma Blisters
+                        }
+                        for (int e = 0; e < 26; e++)
+                        {
+                            float ex = (e * 73f + Mathf.Sin(t * 3f + e) * 35f + sw) % sw;
+                            float ey = sh - ((t * (160f + (e % 5) * 35f) + e * 47f) % sh);
+                            GUI.color = new Color(1.0f, 0.55f + (e % 3) * 0.15f, 0.10f, a * 0.88f);
+                            GUI.DrawTexture(new Rect(ex, ey, 7f, 11f), _whiteTex); // Rising Hellfire Embers
+                        }
+                        break;
+
+                    case RiftPatternStyle.FrozenCrystals:
+                        // FROZEN WASTES MAP ANIMATION: Erupting Glacial Ice Spires + Sweeping Arctic Blizzard Gusts!
+                        for (int s = 0; s < 11; s++)
+                        {
+                            float sx = sw * (0.08f + s * 0.084f);
+                            float grow = Mathf.Clamp01((prog * 1.4f) - (Mathf.Abs(s - 5) * 0.08f));
+                            float spireH = (85f + (s % 3) * 55f) * grow;
+                            GUI.color = new Color(0.36f, 0.90f, 1.0f, a * 0.55f);
+                            GUI.DrawTexture(new Rect(sx - 16f, sh * 0.82f - spireH, 32f, spireH), _whiteTex);
+                            GUI.color = new Color(0.85f, 0.98f, 1.0f, a * 0.80f);
+                            GUI.DrawTexture(new Rect(sx - 6f, sh * 0.82f - spireH - 14f, 12f, spireH + 14f), _whiteTex);
+                        }
+                        for (int f = 0; f < 26; f++)
+                        {
+                            float fx = ((f * 89f + t * 320f) % (sw + 80f)) - 40f;
+                            float fy = (f * 53f + t * 145f) % sh;
+                            GUI.color = new Color(0.88f, 0.98f, 1.0f, a * 0.78f);
+                            GUI.DrawTexture(new Rect(fx, fy, 26f, 4f), _whiteTex); // Blizzard Wind Streaks
+                        }
+                        break;
+
+                    case RiftPatternStyle.AlienDistortion:
+                        // ALIEN DIMENSION MAP ANIMATION: Orbiting Black-Hole Accretion Rings & Hyper-Warp Star Streaks!
+                        float acx = sw * 0.5f;
+                        float acy = sh * 0.48f;
+                        for (int st = 0; st < 24; st++)
+                        {
+                            float ang = st * (Mathf.PI * 2f / 24f) + t * 1.6f;
+                            float rad = 45f + ((t * 240f + st * 28f) % (sw * 0.48f));
+                            Color sc = (st % 2 == 0) ? new Color(0.20f, 1.0f, 0.52f, a * 0.82f) : new Color(0.78f, 0.28f, 1.0f, a * 0.82f);
+                            GUI.color = sc;
+                            GUI.DrawTexture(new Rect(acx + Mathf.Cos(ang) * rad, acy + Mathf.Sin(ang) * rad * 0.62f, 14f, 6f), _whiteTex);
+                        }
+                        GUI.color = new Color(0.02f, 0.01f, 0.05f, a * 0.95f);
+                        GUI.DrawTexture(new Rect(acx - 36f, acy - 36f, 72f, 72f), _whiteTex); // Event Horizon Core
+                        break;
+
+                    case RiftPatternStyle.ChaosPrismatic:
+                        // HARDCORE CHAOS RIFT ANIMATION: Prismatic 4-Realm Glitch Rifts & 14-Boss Master Pool Surge!
+                        Color[] realmCols =
+                        {
+                            new Color(0.12f, 0.92f, 1.0f),
+                            new Color(1.0f, 0.34f, 0.06f),
+                            new Color(0.56f, 0.96f, 1.0f),
+                            new Color(0.76f, 0.24f, 1.0f)
+                        };
+                        for (int g = 0; g < 16; g++)
+                        {
+                            Color gc = realmCols[(g + Mathf.FloorToInt(t * 12f)) % 4];
+                            gc.a = a * 0.36f;
+                            GUI.color = gc;
+                            float gy = ((g * 61f + t * 220f) % sh);
+                            float gx = Mathf.Sin(t * 9f + g) * 60f;
+                            GUI.DrawTexture(new Rect(gx, gy, sw, 10f), _whiteTex);
+                        }
+                        break;
+                }
+            }
+
+            // Centered Realm Title, Rolled Boss Identity & Animated Map Loading Progress Bar
+            GUI.color = new Color(1f, 1f, 1f, a);
+            GUIStyle warpTitle = new GUIStyle(_headerStyle) { fontSize = 30 };
+            warpTitle.normal.textColor = Color.white;
+            GUIStyle warpSub = new GUIStyle(_headerStyle) { fontSize = 16 };
+            warpSub.normal.textColor = Color.Lerp(accent, Color.white, 0.45f);
+
+            GUI.Label(new Rect(0f, sh * 0.36f, sw, 46f), riftGate.WarpHeadline, warpTitle);
+            GUI.Label(new Rect(0f, sh * 0.36f + 46f, sw, 32f), riftGate.WarpSubline, warpSub);
+
+            float barW = Mathf.Min(460f, sw - 80f);
+            float barX = (sw - barW) * 0.5f;
+            float barY = sh * 0.36f + 94f;
+            GUI.color = new Color(0.08f, 0.12f, 0.22f, a * 0.95f);
+            GUI.DrawTexture(new Rect(barX, barY, barW, 14f), _whiteTex);
+            GUI.color = new Color(primary.r, primary.g, primary.b, a);
+            GUI.DrawTexture(new Rect(barX, barY, barW * prog, 14f), _whiteTex);
+
+            GUIStyle loadPct = new GUIStyle(_smallMutedStyle) { alignment = TextAnchor.MiddleCenter };
+            loadPct.normal.textColor = new Color(0.92f, 0.96f, 1f, a);
+            GUI.Label(new Rect(0f, barY + 18f, sw, 24f), $"LOADING REALM ENCOUNTER... {Mathf.RoundToInt(prog * 100f)}%", loadPct);
+
+            GUI.color = prev;
+        }
+
+        // =========================================================================
+        // ELEMENTAL WEAPON SHOP (Mk-I..Mk-V UPGRADES) + ROTATING RAID BOUNTIES & MASTERY
+        // =========================================================================
+        private void DrawWeaponShopAndBountiesModal()
+        {
+            float mw = Mathf.Min(730f, Screen.width - 32f);
+            float mh = Mathf.Min(560f, Screen.height - 32f);
             GUILayout.BeginArea(new Rect((Screen.width - mw) * 0.5f, (Screen.height - mh) * 0.5f, mw, mh), _modalStyle);
 
-            GUILayout.Label("ELEMENTAL WEAPON ARMORY & COUNTER-BOSS SHOP", _headerStyle);
+            GUILayout.Label("ELEMENTAL ARMORY, UPGRADE FORGE & CO-OP RAID BOUNTIES", _headerStyle);
             GUILayout.Space(4f);
 
+            int lvl = HeroProgressionAndArmory.HeroLevel;
             GUILayout.BeginHorizontal();
-            GUILayout.Label($"HERO LEVEL {HeroProgressionAndArmory.HeroLevel}  ({HeroProgressionAndArmory.CurrentXp}/{HeroProgressionAndArmory.XpToNextLevel} XP  |  +{Mathf.RoundToInt((HeroProgressionAndArmory.LevelDamageMultiplier - 1f) * 100f)}% Mastery DMG)", _warnStyle);
+            GUILayout.Label($"LVL {lvl}/{HeroProgressionAndArmory.MaxHeroLevel} ({HeroProgressionAndArmory.HeroPrestigeTitle})  |  XP: {HeroProgressionAndArmory.CurrentXp}/{HeroProgressionAndArmory.XpToNextLevel}", _warnStyle);
             GUILayout.FlexibleSpace();
-            GUILayout.Label($"RIFT SHARDS: {HeroProgressionAndArmory.RiftShards}   |   BOSS CLEARS: {HeroProgressionAndArmory.TotalBossClears}", _okStyle);
+            GUILayout.Label($"SHARDS: {HeroProgressionAndArmory.RiftShards}  |  STREAK: x{HeroProgressionAndArmory.WinStreak}  |  REVIVES: {HeroProgressionAndArmory.TotalCoopRevives}", _okStyle);
             GUILayout.EndHorizontal();
 
-            GUILayout.Label("COUNTER WHEEL:  WATER > Fire Bosses (2A/2B)  |  FIRE > Ice Bosses (3A/3B)  |  ICE > Bio/Alien (1B/4B)  |  ELECTRO > Mech/Void (1A/4A)", _smallMutedStyle);
+            GUILayout.Space(4f);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Elemental Weapons & Mk Upgrades (8)", _shopTabIndex == 0 ? _activeButtonStyle : _buttonStyle, GUILayout.Height(30f)))
+                _shopTabIndex = 0;
+            if (GUILayout.Button("Co-Op Raid Bounties & Boss Mastery (14)", _shopTabIndex == 1 ? _activeButtonStyle : _buttonStyle, GUILayout.Height(30f)))
+                _shopTabIndex = 1;
+            GUILayout.EndHorizontal();
             GUILayout.Space(6f);
 
-            _shopScrollPos = GUILayout.BeginScrollView(_shopScrollPos, GUILayout.Height(mh - 142f));
-            float lvlMult = HeroProgressionAndArmory.LevelDamageMultiplier;
+            _shopScrollPos = GUILayout.BeginScrollView(_shopScrollPos, GUILayout.Height(mh - 166f));
 
-            for (int i = 0; i < HeroProgressionAndArmory.Catalog.Length; i++)
+            if (_shopTabIndex == 0)
             {
-                HeroWeaponDefinition def = HeroProgressionAndArmory.Catalog[i];
-                bool owned = HeroProgressionAndArmory.IsWeaponOwned(i);
-                bool equipped = HeroProgressionAndArmory.EquippedWeaponIndex == i;
+                GUILayout.Label("COUNTER WHEEL (+30% DMG):  WATER > Fire (2A/2B/2C)  |  FIRE > Ice (3A/3B/3C)  |  ICE > Bio/Alien (1B/4B/X2)  |  ELECTRO > Mech/Void (1A/4A/1C/4C)", _smallMutedStyle);
+                GUILayout.Space(4f);
+                float lvlMult = HeroProgressionAndArmory.LevelDamageMultiplier;
 
-                GUILayout.BeginVertical(_cardStyle);
-
-                // Colored elemental accent bar across top of weapon card
-                Color prev = GUI.color;
-                GUI.color = def.primaryColor;
-                GUI.DrawTexture(GUILayoutUtility.GetRect(mw - 76f, 3f), _whiteTex);
-                GUI.color = prev;
-
-                GUILayout.BeginHorizontal();
-                GUILayout.BeginVertical(GUILayout.Width(mw - 210f));
-
-                GUIStyle wTitle = new GUIStyle(_titleStyle) { fontSize = 14 };
-                wTitle.normal.textColor = Color.Lerp(def.primaryColor, Color.white, 0.30f);
-                int totalShotDmg = Mathf.RoundToInt(def.pelletDamage * def.pelletCount * lvlMult);
-                int novaDmg = Mathf.RoundToInt(def.novaDamage * lvlMult);
-                string pelletNote = def.pelletCount > 1 ? $" ({def.pelletCount}x{Mathf.RoundToInt(def.pelletDamage * lvlMult)})" : "";
-                GUILayout.Label($"[{i + 1}] {def.displayName}   —   {def.elementBadge}   |   {totalShotDmg} DMG/Shot{pelletNote}  (Nova: {novaDmg})", wTitle);
-                GUILayout.Label(def.skillsetSummary, _labelStyle);
-                GUILayout.Label(def.counterSummary, equipped || owned ? _okStyle : _warnStyle);
-
-                GUILayout.EndVertical();
-                GUILayout.FlexibleSpace();
-
-                GUILayout.BeginVertical(GUILayout.Width(134f));
-                GUILayout.Space(10f);
-                if (equipped)
+                for (int i = 0; i < HeroProgressionAndArmory.Catalog.Length; i++)
                 {
-                    GUILayout.Button("EQUIPPED", _activeButtonStyle, GUILayout.Height(36f));
-                }
-                else if (owned)
-                {
-                    if (GUILayout.Button("EQUIP", _buttonStyle, GUILayout.Height(36f)))
+                    HeroWeaponDefinition def = HeroProgressionAndArmory.Catalog[i];
+                    bool owned = HeroProgressionAndArmory.IsWeaponOwned(i);
+                    bool equipped = HeroProgressionAndArmory.EquippedWeaponIndex == i;
+                    int rank = HeroProgressionAndArmory.GetWeaponUpgradeRank(i);
+                    string rankLbl = HeroProgressionAndArmory.GetWeaponRankLabel(i);
+                    float wepMult = lvlMult * HeroProgressionAndArmory.GetWeaponUpgradeMultiplier(i);
+
+                    GUILayout.BeginVertical(_cardStyle);
+                    Color prev = GUI.color; GUI.color = def.primaryColor;
+                    GUI.DrawTexture(GUILayoutUtility.GetRect(mw - 76f, 3f), _whiteTex);
+                    GUI.color = prev;
+
+                    GUILayout.BeginHorizontal();
+                    GUILayout.BeginVertical(GUILayout.Width(mw - 250f));
+
+                    GUIStyle wTitle = new GUIStyle(_titleStyle) { fontSize = 14 };
+                    wTitle.normal.textColor = Color.Lerp(def.primaryColor, Color.white, 0.30f);
+                    int totalShotDmg = Mathf.RoundToInt(def.pelletDamage * def.pelletCount * wepMult);
+                    int novaDmg = Mathf.RoundToInt(def.novaDamage * wepMult);
+                    string pelletNote = def.pelletCount > 1 ? $" ({def.pelletCount}x{Mathf.RoundToInt(def.pelletDamage * wepMult)})" : "";
+                    GUILayout.Label($"[{i + 1}] {def.displayName} {rankLbl}  —  {def.elementBadge}  |  {totalShotDmg} DMG/Shot{pelletNote} (Nova: {novaDmg})", wTitle);
+                    GUILayout.Label(def.skillsetSummary, _labelStyle);
+                    GUILayout.Label(def.counterSummary, equipped || owned ? _okStyle : _warnStyle);
+
+                    GUILayout.EndVertical();
+                    GUILayout.FlexibleSpace();
+
+                    GUILayout.BeginVertical(GUILayout.Width(172f));
+                    if (equipped)
                     {
-                        HeroProgressionAndArmory.EquipWeapon(i);
-                        if (combat != null) combat.SyncEquippedWeaponVisuals();
+                        GUILayout.Button("EQUIPPED", _activeButtonStyle, GUILayout.Height(28f));
                     }
-                }
-                else
-                {
-                    bool canBuy = HeroProgressionAndArmory.CanPurchaseWeapon(i, out string failReason);
-                    GUI.enabled = canBuy;
-                    string btnLabel = canBuy ? $"BUY ({def.shardCost} Shards)" : failReason;
-                    if (GUILayout.Button(btnLabel, canBuy ? _activeButtonStyle : _buttonStyle, GUILayout.Height(36f)))
+                    else if (owned)
                     {
-                        if (HeroProgressionAndArmory.TryPurchaseAndEquipWeapon(i) && combat != null)
+                        if (GUILayout.Button("EQUIP", _buttonStyle, GUILayout.Height(28f)))
                         {
-                            combat.SyncEquippedWeaponVisuals();
+                            HeroProgressionAndArmory.EquipWeapon(i);
+                            if (combat != null) combat.SyncEquippedWeaponVisuals();
                         }
                     }
-                    GUI.enabled = true;
+                    else
+                    {
+                        bool canBuy = HeroProgressionAndArmory.CanPurchaseWeapon(i, out string failReason);
+                        GUI.enabled = canBuy;
+                        if (GUILayout.Button(canBuy ? $"BUY ({def.shardCost} Shards)" : failReason, canBuy ? _activeButtonStyle : _buttonStyle, GUILayout.Height(28f)))
+                        {
+                            if (HeroProgressionAndArmory.TryPurchaseAndEquipWeapon(i) && combat != null)
+                                combat.SyncEquippedWeaponVisuals();
+                        }
+                        GUI.enabled = true;
+                    }
+
+                    if (owned)
+                    {
+                        if (rank < HeroProgressionAndArmory.MaxWeaponUpgradeRank)
+                        {
+                            int upCost = HeroProgressionAndArmory.GetWeaponNextUpgradeCost(i);
+                            bool canUp = HeroProgressionAndArmory.RiftShards >= upCost;
+                            GUI.enabled = canUp;
+                            if (GUILayout.Button($"Forge +6% ({upCost} Shards)", _buttonStyle, GUILayout.Height(24f)))
+                            {
+                                HeroProgressionAndArmory.TryUpgradeWeaponRank(i);
+                            }
+                            GUI.enabled = true;
+                        }
+                        else
+                        {
+                            GUILayout.Label("MAX FORGE (Mk-V)", _okStyle);
+                        }
+                    }
+                    GUILayout.EndVertical();
+
+                    GUILayout.EndHorizontal();
+                    GUILayout.EndVertical();
                 }
+            }
+            else
+            {
+                GUILayout.Label("ACTIVE ROTATING RAID BOUNTIES (Auto-refresh with fresh contracts upon completion!)", _titleStyle);
+                for (int b = 0; b < 3; b++)
+                {
+                    RaidBountyContract bc = HeroProgressionAndArmory.GetBounty(b);
+                    GUILayout.BeginVertical(_cardStyle);
+                    GUILayout.Label($"CONTRACT #{b + 1}:  {bc.title}", _warnStyle);
+                    GUILayout.Label($"Bounty Payout:  +{bc.bonusXp} XP   |   +{bc.bonusShards} Rift Shards", _okStyle);
+                    GUILayout.EndVertical();
+                }
+
+                GUILayout.Space(8f);
+                GUILayout.Label("CO-OP & ENDGAME REPLAY MULTIPLIERS", _titleStyle);
+                GUILayout.BeginVertical(_cardStyle);
+                GUILayout.Label("• 3-Player Co-Op Raid Synergy: +45% Bonus XP & Shards + Raid MVP (+12%) + Revive Clutch XP (+25 XP/revive)", _okStyle);
+                GUILayout.Label("• Hardcore Chaos Rift (14-Boss Pool incl. Unreleased Raid Bosses!): +55% Boss HP, +75% Bonus XP & Shards", _warnStyle);
+                GUILayout.Label($"• Ascension Threat Tiers Unlocked: Up to Tier {HeroProgressionAndArmory.MaxUnlockedAscensionTier} (up to 3.25x XP & Shards!)", _labelStyle);
+                GUILayout.Label($"• Hot-Streak Bonus: Current x{HeroProgressionAndArmory.WinStreak} (Best: x{HeroProgressionAndArmory.BestWinStreak}) — up to +50% XP/Shards!", _labelStyle);
                 GUILayout.EndVertical();
 
-                GUILayout.EndHorizontal();
-                GUILayout.EndVertical();
+                GUILayout.Space(8f);
+                GUILayout.Label("14-BOSS MASTERY COMPENDIUM (8 Core + 6 Unreleased Chaos Bosses)", _titleStyle);
+                for (int m = 0; m < RiftRunContext.ChaosMasterPool.Length; m++)
+                {
+                    ChaosBossPoolEntry bp = RiftRunContext.ChaosMasterPool[m];
+                    int kills = HeroProgressionAndArmory.GetBossKillCount(bp.variantCode);
+                    float bestSec = HeroProgressionAndArmory.GetBossBestTime(bp.variantCode);
+                    string grade = HeroProgressionAndArmory.GetBossBestGrade(bp.variantCode);
+                    string timeTxt = bestSec > 0.01f ? $"{bestSec:F1}s" : "--";
+                    string tag = bp.isUnreleasedPrototype ? " [CHAOS EXCLUSIVE]" : "";
+                    GUILayout.Label($"[{bp.variantCode}] {bp.displayName}{tag}  —  Grade: [{grade}]  |  Best: {timeTxt}  |  Kills: {kills}", kills > 0 ? _okStyle : _smallMutedStyle);
+                }
             }
 
             GUILayout.EndScrollView();
             GUILayout.Space(8f);
 
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Close Weapon Shop  [B]", _activeButtonStyle, GUILayout.Height(36f)))
+            if (GUILayout.Button("Close Armory & Bounties  [B]", _activeButtonStyle, GUILayout.Height(34f)))
             {
                 SetShopOpen(false);
             }
-            GUILayout.EndHorizontal();
 
             GUILayout.EndArea();
         }
@@ -819,35 +1104,14 @@ namespace TezosArena.UI
             if (cameraRig == null || (inputMonitor != null && !inputMonitor.HasUserInteracted)) return;
             float cx = Screen.width * 0.5f;
             float cy = Screen.height * 0.5f;
-            float gap = cameraRig.IsAiming ? 5f : 9f;
-            float len = cameraRig.IsAiming ? 9f : 6f;
-            GUI.DrawTexture(new Rect(cx - gap - len, cy - 1f, len, 2f), _cyanTex);
-            GUI.DrawTexture(new Rect(cx + gap, cy - 1f, len, 2f), _cyanTex);
-            GUI.DrawTexture(new Rect(cx - 1f, cy - gap - len, 2f, len), _cyanTex);
-            GUI.DrawTexture(new Rect(cx - 1f, cy + gap, 2f, len), _cyanTex);
+            float gap = cameraRig.IsAiming ? 4f : 8f;
+            float len = cameraRig.IsAiming ? 10f : 7f;
+            Texture2D colTex = cameraRig.IsControllerAimAssistActive ? _greenTex : _cyanTex;
+            GUI.DrawTexture(new Rect(cx - gap - len, cy - 1f, len, 2f), colTex);
+            GUI.DrawTexture(new Rect(cx + gap, cy - 1f, len, 2f), colTex);
+            GUI.DrawTexture(new Rect(cx - 1f, cy - gap - len, 2f, len), colTex);
+            GUI.DrawTexture(new Rect(cx - 1f, cy + gap, 2f, len), colTex);
             GUI.DrawTexture(new Rect(cx - 1.5f, cy - 1.5f, 3f, 3f), _amberTex);
-        }
-
-        private void DrawBossLockOnMarker()
-        {
-            if (cameraRig == null || cameraRig.CurrentLockTarget == null || cameraRig.targetCamera == null) return;
-            Vector3 screenPos = cameraRig.targetCamera.WorldToScreenPoint(cameraRig.CurrentLockTarget.AimWorldPosition);
-            if (screenPos.z <= 0.1f) return;
-
-            float sx = screenPos.x;
-            float sy = Screen.height - screenPos.y;
-            float r = 20f + Mathf.Sin(Time.time * 8f) * 2.2f;
-
-            GUI.DrawTexture(new Rect(sx - r, sy - r, 11f, 3f), _amberTex);
-            GUI.DrawTexture(new Rect(sx - r, sy - r, 3f, 11f), _amberTex);
-            GUI.DrawTexture(new Rect(sx + r - 11f, sy - r, 11f, 3f), _amberTex);
-            GUI.DrawTexture(new Rect(sx + r - 3f, sy - r, 3f, 11f), _amberTex);
-            GUI.DrawTexture(new Rect(sx - r, sy + r - 3f, 11f, 3f), _amberTex);
-            GUI.DrawTexture(new Rect(sx - r, sy + r - 11f, 3f, 11f), _amberTex);
-            GUI.DrawTexture(new Rect(sx + r - 11f, sy + r - 3f, 11f, 3f), _amberTex);
-            GUI.DrawTexture(new Rect(sx + r - 3f, sy + r - 11f, 3f, 11f), _amberTex);
-            GUI.DrawTexture(new Rect(sx - 2f, sy - 2f, 4f, 4f), _cyanTex);
-            GUI.Label(new Rect(sx - 180f, sy - r - 26f, 360f, 24f), cameraRig.CurrentLockTarget.displayName, _lockLabelStyle);
         }
 
         private void DrawDamagePopups()
@@ -861,45 +1125,52 @@ namespace TezosArena.UI
                 float alpha = Mathf.Clamp01(1f - p.timer / p.maxTime);
                 Color col = p.color; col.a = alpha;
                 _popupStyle.normal.textColor = col;
-                GUI.Label(new Rect(sp.x - 75f, Screen.height - sp.y - 14f, 150f, 28f), p.text, _popupStyle);
+                GUI.Label(new Rect(sp.x - 80f, Screen.height - sp.y - 14f, 160f, 28f), p.text, _popupStyle);
             }
         }
 
         private void DrawVictoryDefeatModal()
         {
-            float mw = 510f;
-            float mh = combat.IsVictory ? 345f : 325f;
+            float mw = 540f;
+            float mh = combat.IsVictory ? 390f : 335f;
             GUILayout.BeginArea(new Rect((Screen.width - mw) * 0.5f, (Screen.height - mh) * 0.5f, mw, mh), _modalStyle);
-            GUILayout.Label(combat.IsVictory ? "BOSS DEFEATED — VICTORY!" : "HERO DOWN — DEFEAT", _headerStyle);
-            GUILayout.Space(8f);
-            GUILayout.Label($"Encounter: [{RiftRunContext.ActiveBossVariantCode}] {RiftRunContext.BossDisplayName}", _warnStyle);
+            GUILayout.Label(combat.IsVictory ? "BOSS DEFEATED — VICTORY!" : "HERO DOWN — DEFEAT (STREAK RESET)", _headerStyle);
+            GUILayout.Space(6f);
+            GUILayout.Label($"Encounter: [{RiftRunContext.ActiveBossVariantCode}] {RiftRunContext.BossDisplayName}  ({RiftRunContext.AscensionTierName})", _warnStyle);
             if (combat.IsDefeat && !string.IsNullOrEmpty(combat.LastDamageSourceDescription))
             {
                 GUILayout.Label($"Slain By: {combat.LastDamageSourceDescription}", _labelStyle);
-                GUILayout.Label($"Tip: {HeroProgressionAndArmory.GetBossWeaknessHint(RiftRunContext.ActiveBossVariantCode)} in Weapon Shop [B]!", _okStyle);
+                GUILayout.Label($"Tip: {HeroProgressionAndArmory.GetBossWeaknessHint(RiftRunContext.ActiveBossElementCode)} — Team up in 3P Co-Op for +45% XP!", _okStyle);
             }
             if (combat.IsVictory)
             {
                 BossVictoryRewardSummary rw = HeroProgressionAndArmory.LastVictoryReward;
-                GUILayout.Label($"Victory Rewards: +{rw.xpEarned} XP   |   +{rw.shardsEarned} Rift Shards", _okStyle);
+                string recBadge = rw.isNewBestTime ? "  [NEW RECORD!]" : "";
+                string mvpBadge = rw.isCoopMvp ? "  [CO-OP RAID MVP!]" : "";
+                GUILayout.Label($"Combat Grade: [{rw.combatGrade}]  |  Win Streak: x{rw.activeWinStreak}{recBadge}{mvpBadge}", _warnStyle);
+                GUILayout.Label($"Total Earned: +{rw.xpEarned} XP   |   +{rw.shardsEarned} Rift Shards", _okStyle);
+                if (rw.bountiesCompleted > 0)
+                {
+                    GUILayout.Label($"Raid Bounties Completed ({rw.bountiesCompleted}): +{rw.bountyBonusXp} Bonus XP & +{rw.bountyBonusShards} Shards!", _okStyle);
+                }
                 string lvlInfo = rw.leveledUp
-                    ? $"LEVEL UP! Hero Level {rw.previousLevel} -> LEVEL {rw.newLevel}  ({HeroProgressionAndArmory.CurrentXp}/{HeroProgressionAndArmory.XpToNextLevel} XP)"
-                    : $"Hero Level {HeroProgressionAndArmory.HeroLevel}  ({HeroProgressionAndArmory.CurrentXp}/{HeroProgressionAndArmory.XpToNextLevel} XP)   |   Total Shards: {HeroProgressionAndArmory.RiftShards}";
+                    ? $"LEVEL UP! LVL {rw.previousLevel} -> LVL {rw.newLevel}/{HeroProgressionAndArmory.MaxHeroLevel}  ({HeroProgressionAndArmory.CurrentXp}/{HeroProgressionAndArmory.XpToNextLevel} XP)"
+                    : $"Hero Level {HeroProgressionAndArmory.HeroLevel}/{HeroProgressionAndArmory.MaxHeroLevel}  ({HeroProgressionAndArmory.CurrentXp}/{HeroProgressionAndArmory.XpToNextLevel} XP)  |  Shards: {HeroProgressionAndArmory.RiftShards}";
                 GUILayout.Label(lvlInfo, rw.leveledUp ? _warnStyle : _labelStyle);
             }
             GUILayout.Label($"Clear Time: {combat.RunElapsedSeconds:F1}s   |   Your Damage: {Mathf.RoundToInt(combat.PlayerDamageDealt)}", _labelStyle);
             if (combat.IsCoopActive && combat.coopBots != null)
             {
-                GUILayout.Space(3f);
+                GUILayout.Space(2f);
                 for (int i = 0; i < combat.coopBots.Length; i++)
                 {
                     if (combat.coopBots[i] != null && combat.coopBots[i].gameObject.activeInHierarchy)
                         GUILayout.Label($"[BOT] {combat.coopBots[i].callsign}: {Mathf.RoundToInt(combat.coopBots[i].totalDamageDealt)} DMG", _smallMutedStyle);
                 }
             }
-            GUILayout.Space(14f);
+            GUILayout.Space(12f);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Weapon Shop [B]", _buttonStyle, GUILayout.Height(38f)))
+            if (GUILayout.Button("Shop & Bounties [B]", _buttonStyle, GUILayout.Height(38f)))
                 SetShopOpen(true);
             if (GUILayout.Button("Rematch Boss", _activeButtonStyle, GUILayout.Height(38f)))
                 combat.RestartEncounter();
@@ -916,32 +1187,14 @@ namespace TezosArena.UI
         {
             if (inputMonitor == null) return;
             float w = 340f; float h = 300f;
-            GUILayout.BeginArea(new Rect(Screen.width - w - 14f, 346f, w, h), _panelStyle);
+            GUILayout.BeginArea(new Rect(Screen.width - w - 14f, 396f, w, h), _panelStyle);
             GUILayout.Label("Live Input Diagnostics", _titleStyle);
             InputSnapshot s = inputMonitor.Current;
             GUILayout.Label($"Gamepad: {inputMonitor.ActiveGamepadName}", inputMonitor.HasActiveGamepad ? _okStyle : _warnStyle);
+            GUILayout.Label($"Pure Pad Aim Assist Eligible: {inputMonitor.IsPureGamepadAimAssistEligible}", _labelStyle);
             GUILayout.Label($"Move: ({s.Move.x:F2}, {s.Move.y:F2}) | Look: ({s.LookStick.x:F2}, {s.LookStick.y:F2})", _labelStyle);
             GUILayout.Label($"Aim: {s.AimAnalog:F2} | Shoot: {s.ShootAnalog:F2} | Jump: {s.JumpHeld}", _smallMutedStyle);
             GUILayout.EndArea();
-        }
-
-        private void DrawRiftWarpOverlay()
-        {
-            if (riftGate == null || riftGate.WarpOverlayAlpha <= 0.01f) return;
-            Color prev = GUI.color;
-            Color tint = Color.Lerp(riftGate.WarpOverlayColor, Color.black, 0.35f);
-            tint.a = riftGate.WarpOverlayAlpha * 0.94f;
-            GUI.color = tint;
-            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), _whiteTex);
-
-            GUI.color = new Color(1f, 1f, 1f, riftGate.WarpOverlayAlpha);
-            GUIStyle warpTitle = new GUIStyle(_headerStyle) { fontSize = 30 };
-            warpTitle.normal.textColor = Color.white;
-            GUIStyle warpSub = new GUIStyle(_headerStyle) { fontSize = 16 };
-            warpSub.normal.textColor = Color.Lerp(riftGate.WarpOverlayColor, Color.white, 0.65f);
-            GUI.Label(new Rect(0f, Screen.height * 0.42f, Screen.width, 46f), riftGate.WarpHeadline, warpTitle);
-            GUI.Label(new Rect(0f, Screen.height * 0.42f + 46f, Screen.width, 30f), riftGate.WarpSubline, warpSub);
-            GUI.color = prev;
         }
 
         private void DrawPauseSettingsModal()

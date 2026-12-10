@@ -8,8 +8,10 @@ namespace TezosArena.RiftGate
 {
     /// <summary>
     /// Modular controller for TEZOS ARENA's signature Rift Gate dimensional level-select portal.
-    /// Dynamically transforms portal surface shader, lighting, frame runes, and particles per selected
-    /// RiftWorldDefinition, reacts smoothly to hero proximity, and runs the cinematic Rift Entry sequence.
+    /// - Minecraft-style physical walk-inside portal immersion: walk directly INSIDE the glowing portal
+    ///   curtain and stand inside for ~2.25s while swirling dimensional energy builds around you
+    ///   (stepping back out smoothly cancels the warp!).
+    /// - Once immersion reaches 100%, triggers a bespoke animated map loading transition per realm!
     /// </summary>
     public sealed class RiftGateController : MonoBehaviour
     {
@@ -20,19 +22,20 @@ namespace TezosArena.RiftGate
         [Header("Rift Gate Scene References")]
         public Transform portalCenter;
         public Renderer portalSurfaceRenderer;
+        public Renderer portalBackSurfaceRenderer;
         public Renderer[] frameAccentRenderers;
         public Light portalLight;
         public ParticleSystem primaryParticles;
         public ParticleSystem sparkParticles;
 
-        [Header("Presence & Transition Tuning")]
+        [Header("Presence & Minecraft-Style Dwell Tuning")]
         public float presenceRadius = 12.5f;
         public float interactRadius = 6.5f;
+        public float portalDwellDuration = 2.25f;
         public float worldTransitionDuration = 0.65f;
         public bool isReturnToHubGate = false;
         public string hubSceneName = "TestArena";
 
-        // Cached shader property IDs (zero string hashing in Update)
         private static readonly int PropCoreColor = Shader.PropertyToID("_CoreColor");
         private static readonly int PropMidColor = Shader.PropertyToID("_MidColor");
         private static readonly int PropEdgeColor = Shader.PropertyToID("_EdgeColor");
@@ -59,7 +62,6 @@ namespace TezosArena.RiftGate
         private float _transitionTimer = 1f;
         private float _currentPatternStyle;
 
-        // Live blended visual state
         private Color _blendedCore;
         private Color _blendedMid;
         private Color _blendedEdge;
@@ -71,7 +73,8 @@ namespace TezosArena.RiftGate
         private float _blendedWaveScale = 4.2f;
         private float _blendedDistortion = 0.28f;
 
-        // Rift entry cinematic state
+        private float _spawnGraceTimer = 0.9f;
+        private float _immersionTimer;
         private bool _isEntering;
         private float _enterTimer;
         private bool _sceneLoadAttempted;
@@ -84,9 +87,16 @@ namespace TezosArena.RiftGate
         public float Proximity01 { get; private set; }
         public bool IsInPresenceRange => Proximity01 > 0.02f;
         public bool IsInInteractRange { get; private set; }
+        public bool IsStandingInsidePortal { get; private set; }
+        public float PortalImmersion01 => portalDwellDuration > 0.05f ? Mathf.Clamp01(_immersionTimer / portalDwellDuration) : 0f;
         public bool IsEnteringRift => _isEntering;
         public float WarpOverlayAlpha { get; private set; }
         public Color WarpOverlayColor { get; private set; }
+        public Color WarpSecondaryColor { get; private set; }
+        public RiftPatternStyle WarpLoadingStyle { get; private set; } = RiftPatternStyle.OceanVortex;
+        public bool IsReturningToHubLoading => isReturnToHubGate;
+        public float WarpAnimationTime => _enterTimer;
+        public float WarpLoadingProgress01 => Mathf.Clamp01(_enterTimer / 1.55f);
         public string WarpHeadline { get; private set; } = string.Empty;
         public string WarpSubline { get; private set; } = string.Empty;
         public string StatusNotice { get; private set; } = string.Empty;
@@ -131,6 +141,7 @@ namespace TezosArena.RiftGate
             _currentIndex = wrapped;
             _targetWorld = catalog.GetWorld(wrapped);
             _transitionTimer = 0f;
+            _immersionTimer = 0f;
 
             ApplyParticleProfile(_targetWorld, emitSwitchBurst: true);
         }
@@ -147,9 +158,11 @@ namespace TezosArena.RiftGate
             {
                 RiftRunContext.Clear();
                 _pendingSceneToLoad = hubSceneName;
-                WarpOverlayColor = _targetWorld.midColor;
-                WarpHeadline = "RETURNING TO TEZOS ARENA HUB";
-                WarpSubline = "Rift Gate Central Sanctuary";
+                WarpLoadingStyle = RiftPatternStyle.OceanVortex;
+                WarpOverlayColor = new Color(0.10f, 0.76f, 0.96f);
+                WarpSecondaryColor = new Color(1.00f, 0.80f, 0.28f);
+                WarpHeadline = "RETURNING TO SANCTUARY CITADEL";
+                WarpSubline = "Central Rift Plaza & Elemental Armory";
             }
             else if (_targetWorld.isRandomizedChaosMode)
             {
@@ -159,14 +172,16 @@ namespace TezosArena.RiftGate
             {
                 RiftRunContext.ConfigureStandardRun(_targetWorld);
                 _pendingSceneToLoad = _targetWorld.targetSceneName;
-                WarpOverlayColor = _targetWorld.midColor;
-                WarpHeadline = $"ENTERING {_targetWorld.displayName}";
+                WarpLoadingStyle = _targetWorld.patternStyle;
+                WarpOverlayColor = _targetWorld.edgeColor;
+                WarpSecondaryColor = _targetWorld.sparkColor;
+                WarpHeadline = _targetWorld.displayName;
                 WarpSubline = $"[{RiftRunContext.ActiveBossVariantCode}] {RiftRunContext.BossDisplayName} — {RiftRunContext.BossSubtitle}";
             }
 
             if (heroMotor != null) heroMotor.IsPaused = true;
-            if (primaryParticles != null) primaryParticles.Emit(24);
-            if (sparkParticles != null) sparkParticles.Emit(32);
+            if (primaryParticles != null) primaryParticles.Emit(28);
+            if (sparkParticles != null) sparkParticles.Emit(36);
         }
 
         private void ConfigureChaosRollAndScene()
@@ -203,9 +218,11 @@ namespace TezosArena.RiftGate
 
             RiftRunContext.ConfigureChaosRun(chosenMap, chosenPalette, chosenBoss);
             _pendingSceneToLoad = chosenMap != null ? chosenMap.targetSceneName : "PiratesCove";
+            WarpLoadingStyle = RiftPatternStyle.ChaosPrismatic;
             WarpOverlayColor = RiftRunContext.PrimaryEnergyColor;
-            WarpHeadline = $"CHAOS RIFT -> {(chosenMap != null ? chosenMap.displayName : "ARENA")}";
-            WarpSubline = $"Theme: {RiftRunContext.ThemeSourceName}  |  Boss [{RiftRunContext.ActiveBossVariantCode}]: {RiftRunContext.BossDisplayName}";
+            WarpSecondaryColor = RiftRunContext.SecondaryAccentColor;
+            WarpHeadline = $"CHAOS RIFT — {RiftRunContext.ThemeSourceName}";
+            WarpSubline = $"[{RiftRunContext.ActiveBossVariantCode}] {RiftRunContext.BossDisplayName}  |  {RiftRunContext.BossSubtitle}";
         }
 
         private void SnapVisualsToWorld(RiftWorldDefinition w)
@@ -232,30 +249,30 @@ namespace TezosArena.RiftGate
             if (_targetWorld == null) return;
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
 
-            if (_statusNoticeTimer > 0f)
-            {
-                _statusNoticeTimer = Mathf.Max(0f, _statusNoticeTimer - Time.unscaledDeltaTime);
-            }
+            if (_spawnGraceTimer > 0f) _spawnGraceTimer = Mathf.Max(0f, _spawnGraceTimer - dt);
+            if (_statusNoticeTimer > 0f) _statusNoticeTimer = Mathf.Max(0f, _statusNoticeTimer - Time.unscaledDeltaTime);
 
-            UpdateProximity(dt);
+            UpdateProximityAndImmersion(dt);
 
             if (!IsPaused && !_isEntering && inputMonitor != null)
             {
-                HandleInputs(inputMonitor.Current);
+                HandleWorldSelectInputs(inputMonitor.Current);
             }
 
             float transitionFlash = UpdateWorldTransition(dt);
-            float enterCharge = UpdateEnterSequence(dt);
+            float enterCharge = Mathf.Max(PortalImmersion01 * 0.85f, UpdateEnterSequence(dt));
 
             PushVisualsToRenderers(transitionFlash, enterCharge);
         }
 
-        private void UpdateProximity(float dt)
+        private void UpdateProximityAndImmersion(float dt)
         {
             if (heroMotor == null || portalCenter == null)
             {
                 Proximity01 = 0f;
                 IsInInteractRange = false;
+                IsStandingInsidePortal = false;
+                _immersionTimer = 0f;
                 return;
             }
 
@@ -267,40 +284,60 @@ namespace TezosArena.RiftGate
             Proximity01 = Mathf.Lerp(Proximity01, targetProx, 1f - Mathf.Exp(-7f * dt));
             IsInInteractRange = flatDist <= interactRadius;
 
-            // Boost particle emission subtly as the hero approaches
+            // Minecraft-style physical portal threshold box check: stand directly INSIDE the glowing portal curtain!
+            Vector3 localHero = portalCenter.InverseTransformPoint(a);
+            float halfWidth = isReturnToHubGate ? 3.15f : 3.55f;
+            IsStandingInsidePortal = _spawnGraceTimer <= 0f &&
+                                     Mathf.Abs(localHero.x) <= halfWidth &&
+                                     Mathf.Abs(localHero.z) <= 1.70f &&
+                                     localHero.y >= -0.65f && localHero.y <= 4.75f;
+
+            if (!_isEntering && !IsPaused)
+            {
+                if (IsStandingInsidePortal)
+                {
+                    _immersionTimer += dt;
+                    if (_immersionTimer >= portalDwellDuration)
+                    {
+                        _immersionTimer = portalDwellDuration;
+                        BeginEnterSelectedWorld();
+                    }
+                }
+                else if (_immersionTimer > 0f)
+                {
+                    // Stepping back out of the portal smoothly cancels the dimensional shimmer!
+                    _immersionTimer = Mathf.Max(0f, _immersionTimer - dt * 2.4f);
+                }
+            }
+
+            float immersionBoost = 1f + PortalImmersion01 * 1.85f;
             if (primaryParticles != null)
             {
                 var em = primaryParticles.emission;
-                em.rateOverTime = _targetWorld.primaryEmissionRate * (0.75f + Proximity01 * 0.9f);
+                em.rateOverTime = _targetWorld.primaryEmissionRate * (0.75f + Proximity01 * 0.9f) * immersionBoost;
             }
             if (sparkParticles != null)
             {
                 var em = sparkParticles.emission;
-                em.rateOverTime = _targetWorld.sparkEmissionRate * (0.7f + Proximity01 * 1.1f);
+                em.rateOverTime = _targetWorld.sparkEmissionRate * (0.7f + Proximity01 * 1.1f) * immersionBoost;
             }
         }
 
-        private void HandleInputs(InputSnapshot input)
+        private void HandleWorldSelectInputs(InputSnapshot input)
         {
-            if (!isReturnToHubGate)
-            {
-                if (input.RiftDirectSlot >= 0 && input.RiftDirectSlot < WorldCount)
-                {
-                    SelectWorld(input.RiftDirectSlot);
-                }
-                else if (input.RiftNextPressed || (IsInPresenceRange && input.SpecialPressed && inputMonitor.ActiveGlyphSet != InputGlyphSet.KeyboardMouse))
-                {
-                    SelectNextWorld();
-                }
-                else if (input.RiftPrevPressed)
-                {
-                    SelectPreviousWorld();
-                }
-            }
+            if (isReturnToHubGate) return;
 
-            if (IsInInteractRange && input.RiftInteractPressed)
+            if (input.RiftDirectSlot >= 0 && input.RiftDirectSlot < WorldCount)
             {
-                BeginEnterSelectedWorld();
+                SelectWorld(input.RiftDirectSlot);
+            }
+            else if (input.RiftNextPressed)
+            {
+                SelectNextWorld();
+            }
+            else if (input.RiftPrevPressed)
+            {
+                SelectPreviousWorld();
             }
         }
 
@@ -325,7 +362,6 @@ namespace TezosArena.RiftGate
             _blendedWaveScale = Mathf.Lerp(_fromWorld.waveScale, _targetWorld.waveScale, ease);
             _blendedDistortion = Mathf.Lerp(_fromWorld.distortionStrength, _targetWorld.distortionStrength, ease);
 
-            // Switch pattern geometry at the bright peak of the dimensional ripple flash
             if (_transitionTimer >= 0.45f)
             {
                 _currentPatternStyle = (float)_targetWorld.patternStyle;
@@ -343,35 +379,11 @@ namespace TezosArena.RiftGate
             }
 
             _enterTimer += dt;
-            float charge = Mathf.Clamp01(_enterTimer / 0.70f);
 
-            // Hero steps briskly toward the swirling rift core during charge-up
-            if (heroMotor != null && portalCenter != null && _enterTimer < 0.85f)
-            {
-                Vector3 targetPos = new Vector3(portalCenter.position.x, heroMotor.transform.position.y, portalCenter.position.z);
-                Vector3 toPortal = targetPos - heroMotor.transform.position;
-                if (toPortal.sqrMagnitude > 0.04f)
-                {
-                    heroMotor.transform.rotation = Quaternion.Slerp(
-                        heroMotor.transform.rotation,
-                        Quaternion.LookRotation(toPortal.normalized, Vector3.up),
-                        14f * dt);
-                    CharacterController cc = heroMotor.GetComponent<CharacterController>();
-                    if (cc != null)
-                    {
-                        cc.Move(toPortal.normalized * (5.2f * dt));
-                    }
-                }
-            }
+            // Fade into full-screen Realm Map Loading Animation (0.0s -> 0.35s) and hold while map animates (0.35s -> 1.60s)!
+            WarpOverlayAlpha = Mathf.Clamp01(_enterTimer / 0.32f);
 
-            // Fade world-tinted warp flash in (0.55s -> 1.15s)
-            if (_enterTimer >= 0.55f && _enterTimer < 1.35f)
-            {
-                WarpOverlayAlpha = Mathf.Clamp01((_enterTimer - 0.55f) / 0.55f);
-            }
-
-            // At peak flash (1.25s), attempt real scene load if destination exists in Build Settings
-            if (_enterTimer >= 1.25f && !_sceneLoadAttempted)
+            if (_enterTimer >= 1.55f && !_sceneLoadAttempted)
             {
                 _sceneLoadAttempted = true;
                 if (!string.IsNullOrEmpty(_pendingSceneToLoad) &&
@@ -383,7 +395,6 @@ namespace TezosArena.RiftGate
                     return 1f;
                 }
 
-                // Destination world scene is not built yet — gracefully step hero back in front of the Rift Gate
                 if (heroMotor != null && portalCenter != null)
                 {
                     CharacterController cc = heroMotor.GetComponent<CharacterController>();
@@ -393,23 +404,13 @@ namespace TezosArena.RiftGate
                     if (cc != null) cc.enabled = true;
                 }
 
-                StatusNotice = $"{_targetWorld.displayName} dedicated arena is coming next — use Pirate's Cove [1] or Chaos Rift [5] to enter now!";
-                _statusNoticeTimer = 5.0f;
+                _immersionTimer = 0f;
+                _isEntering = false;
+                WarpOverlayAlpha = 0f;
+                if (heroMotor != null) heroMotor.IsPaused = false;
             }
 
-            // Fade back out smoothly (1.35s -> 1.90s)
-            if (_enterTimer >= 1.35f)
-            {
-                WarpOverlayAlpha = Mathf.Clamp01(1f - (_enterTimer - 1.35f) / 0.50f);
-                if (_enterTimer >= 1.90f)
-                {
-                    _isEntering = false;
-                    WarpOverlayAlpha = 0f;
-                    if (heroMotor != null) heroMotor.IsPaused = false;
-                }
-            }
-
-            return charge;
+            return 1f;
         }
 
         private void ApplyParticleProfile(RiftWorldDefinition w, bool emitSwitchBurst)
@@ -436,40 +437,44 @@ namespace TezosArena.RiftGate
             }
         }
 
+        private void ApplyPortalBlockToSurface(Renderer surfRend, float transitionFlash, float enterCharge)
+        {
+            if (surfRend == null) return;
+            surfRend.GetPropertyBlock(_portalMpb);
+            _portalMpb.SetColor(PropCoreColor, _blendedCore);
+            _portalMpb.SetColor(PropMidColor, _blendedMid);
+            _portalMpb.SetColor(PropEdgeColor, _blendedEdge);
+            _portalMpb.SetColor(PropSparkColor, _blendedSpark);
+            _portalMpb.SetFloat(PropPatternStyle, _currentPatternStyle);
+            _portalMpb.SetFloat(PropSwirlSpeed, _blendedSwirl * (1f + enterCharge * 1.4f));
+            _portalMpb.SetFloat(PropTurbulence, _blendedTurbulence * (1f + enterCharge * 0.9f));
+            _portalMpb.SetFloat(PropWaveScale, _blendedWaveScale);
+            _portalMpb.SetFloat(PropDistortion, _blendedDistortion * (1f + enterCharge * 1.2f));
+            _portalMpb.SetFloat(PropProximity, Proximity01);
+            _portalMpb.SetFloat(PropTransitionFlash, transitionFlash);
+            _portalMpb.SetFloat(PropEnterCharge, enterCharge);
+            if (_targetWorld.optionalPreviewTexture != null)
+            {
+                _portalMpb.SetTexture(PropPreviewTex, _targetWorld.optionalPreviewTexture);
+                _portalMpb.SetFloat(PropPreviewBlend, _targetWorld.previewBlend);
+            }
+            else
+            {
+                _portalMpb.SetFloat(PropPreviewBlend, 0f);
+            }
+            surfRend.SetPropertyBlock(_portalMpb);
+        }
+
         private void PushVisualsToRenderers(float transitionFlash, float enterCharge)
         {
-            float pulse = 0.92f + 0.08f * Mathf.Sin(Time.time * (3.2f + Proximity01 * 3.5f));
+            float pulse = 0.92f + 0.08f * Mathf.Sin(Time.time * (3.2f + Proximity01 * 3.5f + enterCharge * 6f));
 
-            if (portalSurfaceRenderer != null)
-            {
-                portalSurfaceRenderer.GetPropertyBlock(_portalMpb);
-                _portalMpb.SetColor(PropCoreColor, _blendedCore);
-                _portalMpb.SetColor(PropMidColor, _blendedMid);
-                _portalMpb.SetColor(PropEdgeColor, _blendedEdge);
-                _portalMpb.SetColor(PropSparkColor, _blendedSpark);
-                _portalMpb.SetFloat(PropPatternStyle, _currentPatternStyle);
-                _portalMpb.SetFloat(PropSwirlSpeed, _blendedSwirl);
-                _portalMpb.SetFloat(PropTurbulence, _blendedTurbulence);
-                _portalMpb.SetFloat(PropWaveScale, _blendedWaveScale);
-                _portalMpb.SetFloat(PropDistortion, _blendedDistortion);
-                _portalMpb.SetFloat(PropProximity, Proximity01);
-                _portalMpb.SetFloat(PropTransitionFlash, transitionFlash);
-                _portalMpb.SetFloat(PropEnterCharge, enterCharge);
-                if (_targetWorld.optionalPreviewTexture != null)
-                {
-                    _portalMpb.SetTexture(PropPreviewTex, _targetWorld.optionalPreviewTexture);
-                    _portalMpb.SetFloat(PropPreviewBlend, _targetWorld.previewBlend);
-                }
-                else
-                {
-                    _portalMpb.SetFloat(PropPreviewBlend, 0f);
-                }
-                portalSurfaceRenderer.SetPropertyBlock(_portalMpb);
-            }
+            ApplyPortalBlockToSurface(portalSurfaceRenderer, transitionFlash, enterCharge);
+            ApplyPortalBlockToSurface(portalBackSurfaceRenderer, transitionFlash, enterCharge);
 
             if (frameAccentRenderers != null)
             {
-                float glowBoost = (1.15f + Proximity01 * 0.95f + transitionFlash * 1.4f + enterCharge * 2.2f) * pulse;
+                float glowBoost = (1.15f + Proximity01 * 0.95f + transitionFlash * 1.4f + enterCharge * 2.4f) * pulse;
                 Color emission = _blendedEdge * glowBoost;
                 for (int i = 0; i < frameAccentRenderers.Length; i++)
                 {
@@ -485,7 +490,7 @@ namespace TezosArena.RiftGate
             if (portalLight != null)
             {
                 portalLight.color = _blendedLight;
-                portalLight.intensity = _blendedLightIntensity * (0.85f + Proximity01 * 0.65f + transitionFlash * 0.8f + enterCharge * 1.6f) * pulse;
+                portalLight.intensity = _blendedLightIntensity * (0.85f + Proximity01 * 0.65f + transitionFlash * 0.8f + enterCharge * 1.9f) * pulse;
             }
         }
     }

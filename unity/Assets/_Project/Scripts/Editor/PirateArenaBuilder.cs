@@ -379,6 +379,18 @@ namespace TezosArena.Editor
             rPortalRenderer.sharedMaterial = matPortalSurface;
             rPortalRenderer.shadowCastingMode = ShadowCastingMode.Off;
 
+            GameObject rQuadBack = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            rQuadBack.name = "ReturnRiftPortalSurface_Back";
+            rQuadBack.layer = IgnoreRaycastLayer;
+            rQuadBack.transform.SetParent(returnRift.transform, false);
+            rQuadBack.transform.localPosition = new Vector3(0f, 2.55f, 0.02f);
+            rQuadBack.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+            rQuadBack.transform.localScale = new Vector3(6.6f, 4.7f, 1f);
+            Object.DestroyImmediate(rQuadBack.GetComponent<Collider>());
+            Renderer rPortalBackRenderer = rQuadBack.GetComponent<Renderer>();
+            rPortalBackRenderer.sharedMaterial = matPortalSurface;
+            rPortalBackRenderer.shadowCastingMode = ShadowCastingMode.Off;
+
             GameObject rLightGo = new GameObject("ReturnRiftLight");
             rLightGo.transform.SetParent(returnRift.transform, false);
             rLightGo.transform.localPosition = new Vector3(0f, 2.6f, -1.3f);
@@ -394,6 +406,7 @@ namespace TezosArena.Editor
             returnGateCtrl.catalog = worldCatalog;
             returnGateCtrl.portalCenter = returnRift.transform;
             returnGateCtrl.portalSurfaceRenderer = rPortalRenderer;
+            returnGateCtrl.portalBackSurfaceRenderer = rPortalBackRenderer;
             returnGateCtrl.frameAccentRenderers = new[] { rRuneTop.GetComponent<Renderer>(), rRuneL.GetComponent<Renderer>(), rRuneR.GetComponent<Renderer>() };
             returnGateCtrl.portalLight = rLight;
             returnGateCtrl.primaryParticles = rPrimaryPs;

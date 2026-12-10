@@ -137,7 +137,10 @@ namespace TezosArena.RiftGate
         private int _nextEvadeHitThreshold = 7;
 
         private int _currentAnimHash;
+        private bool _hasBaseTintOverride;
+        private Color _baseTintOverride = Color.white;
         private MaterialPropertyBlock _mpb;
+        private static readonly int PropBaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly int PropEmissionColor = Shader.PropertyToID("_EmissionColor");
 
         private bool HasSkeletalAnimator =>
@@ -716,6 +719,14 @@ namespace TezosArena.RiftGate
             }
         }
 
+        public void SetBaseTintOverride(Color hdrTint)
+        {
+            _hasBaseTintOverride = true;
+            _baseTintOverride = hdrTint;
+            if (_mpb == null) _mpb = new MaterialPropertyBlock();
+            ApplyFlashOverlay(false);
+        }
+
         private void ApplyFlashOverlay(bool flashing)
         {
             if (flashRenderers == null) return;
@@ -727,6 +738,13 @@ namespace TezosArena.RiftGate
                 {
                     r.GetPropertyBlock(_mpb);
                     _mpb.SetColor(PropEmissionColor, new Color(2.4f, 2.4f, 2.8f, 1f));
+                    r.SetPropertyBlock(_mpb);
+                }
+                else if (_hasBaseTintOverride)
+                {
+                    r.GetPropertyBlock(_mpb);
+                    _mpb.SetColor(PropBaseColor, _baseTintOverride);
+                    _mpb.SetColor(PropEmissionColor, _baseTintOverride * 0.45f);
                     r.SetPropertyBlock(_mpb);
                 }
                 else

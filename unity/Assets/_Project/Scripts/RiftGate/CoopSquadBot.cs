@@ -18,9 +18,10 @@ namespace TezosArena.RiftGate
         public float orbitRadius = 23f;
         public float orbitSpeed = 0.46f;
         public float phaseOffset = 0f;
-        public float fireInterval = 0.56f;
-        public float boltDamage = 30f;
+        public float fireInterval = 0.72f;
+        public float boltDamage = 14f;
         public float totalDamageDealt;
+        public int timesFastRevivedThisRun;
         public float currentHp = 135f;
         public float maxHp = 135f;
 
@@ -62,6 +63,7 @@ namespace TezosArena.RiftGate
         {
             _victory = false;
             totalDamageDealt = 0f;
+            timesFastRevivedThisRun = 0;
             currentHp = maxHp;
             _downedTimer = 0f;
             _dodgeTimer = 0f;
@@ -189,6 +191,11 @@ namespace TezosArena.RiftGate
 
                 if (_downedTimer <= 0f)
                 {
+                    if (IsBeingFastRevived)
+                    {
+                        timesFastRevivedThisRun++;
+                        TezosArena.Core.HeroProgressionAndArmory.RecordCoopTeammateRevive();
+                    }
                     currentHp = IsBeingFastRevived ? maxHp : (maxHp * 0.65f);
                     _invulnTimer = 1.6f;
                     IsBeingFastRevived = false;

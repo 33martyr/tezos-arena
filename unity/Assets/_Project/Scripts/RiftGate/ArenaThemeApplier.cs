@@ -94,6 +94,20 @@ namespace TezosArena.RiftGate
                 {
                     ActiveBossPresence = chosen.presence;
                     ActiveBossLockTarget = chosen.lockTarget;
+
+                    // Apply Titan-scale & prismatic Chaos Armor Tint + Crown Halo for Unreleased Chaos Raid Bosses!
+                    if (ActiveBossPresence != null && RiftRunContext.HasActiveRun)
+                    {
+                        if (ActiveBossPresence.modelPivot != null && RiftRunContext.BossVisualScaleOverride > 1.01f)
+                        {
+                            ActiveBossPresence.modelPivot.localScale *= RiftRunContext.BossVisualScaleOverride;
+                        }
+                        if (RiftRunContext.HasBossTintOverride && ActiveBossPresence.flashRenderers != null)
+                        {
+                            Color tc = RiftRunContext.BossTintOverrideColor;
+                            ActiveBossPresence.SetBaseTintOverride(tc);
+                        }
+                    }
                 }
             }
 
